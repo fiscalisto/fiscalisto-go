@@ -335,6 +335,8 @@ type AnnualReturn struct {
 	SubjectTo78a bool `json:"subject_to_78a"`
 	// El límite del artículo 78-B; null si no aplica.
 	Limit78b *AnnualReturnLimit78b `json:"limit_78b,omitempty"`
+	// El límite de intereses del artículo 28, fracción XXXII, estimado con sus libros; null si sus intereses a cargo no pasan de $20 millones.
+	InterestLimit *AnnualReturnInterestLimit `json:"interest_limit,omitempty"`
 	// La PTU pagada en el ejercicio (artículo 9).
 	PtuPaid float64 `json:"ptu_paid"`
 	// La utilidad fiscal (0 si hubo pérdida).
@@ -461,6 +463,24 @@ type AnnualReturnCarryForwardPendingDeduction struct {
 	Amount float64 `json:"amount"`
 	// AAAA-MM de su última actualización.
 	UpdatedTo string `json:"updated_to"`
+}
+
+// AnnualReturnInterestLimit: AnnualReturnInterestLimit.
+type AnnualReturnInterestLimit struct {
+	// La parte de la utilidad fiscal ajustada que pueden llegar a ser los intereses netos: 0.3, o 0.2 desde 2027.
+	Rate float64 `json:"rate"`
+	// Los intereses a cargo de sus libros (cuentas 701.04 a 701.09).
+	InterestExpense float64 `json:"interest_expense"`
+	// Los intereses a favor de sus libros (cuentas 702.04 a 702.09).
+	InterestIncome float64 `json:"interest_income"`
+	// La utilidad fiscal ajustada: la utilidad fiscal (menos la pérdida) más los intereses a cargo y la deducción de inversiones.
+	AdjustedTaxProfit float64 `json:"adjusted_tax_profit"`
+	// Los intereses a cargo menos los a favor y los $20 millones.
+	NetInterest float64 `json:"net_interest"`
+	// Los intereses netos que sí se deducen.
+	Limit float64 `json:"limit"`
+	// Lo que no sería deducible: estimado, para capturarlo como partida (el grupo comparte los $20 millones).
+	NotDeductible float64 `json:"not_deductible"`
 }
 
 // AnnualReturnItem: AnnualReturnItem.
@@ -781,6 +801,20 @@ type ApplyAdvanceParams struct {
 	//
 	// Valores: 2.7.7.2.1, 2.7.7.2.2, 2.7.7.2.3.
 	CartaPorteExemption *string `json:"carta_porte_exemption,omitempty"`
+	// Complemento Notarios Públicos 1.0 (enajenación o adquisición de bienes inmuebles).
+	Notarios *InvoiceCreateNotarios `json:"notarios,omitempty"`
+	// Complemento Aerolíneas 1.0 (TUA y otros cargos de transporte aéreo).
+	Aerolineas *InvoiceCreateAerolineas `json:"aerolineas,omitempty"`
+	// Complemento Compra-Venta de Divisas 1.0 (centros cambiarios y casas de cambio).
+	Divisas *InvoiceCreateDivisas `json:"divisas,omitempty"`
+	// Complemento Detallista 1.3.1 (sector retail, esquema AMC 8.1).
+	Detallista *InvoiceCreateDetallista `json:"detallista,omitempty"`
+	// Complemento Obras de Arte y Antigüedades 1.0.
+	ObrasArte *InvoiceCreateObrasArte `json:"obras_arte,omitempty"`
+	// Complemento Pago en Especie 1.0 (donación de obras de artistas plásticos).
+	PagoEnEspecie *InvoiceCreatePagoEnEspecie `json:"pago_en_especie,omitempty"`
+	// Complemento Servicios Parciales de Construcción 1.0 (inmuebles destinados a casa habitación).
+	ServicioParcial *InvoiceCreateServicioParcial `json:"servicio_parcial,omitempty"`
 	// Complemento INE (procesos electorales).
 	INE *InvoiceCreateINE `json:"ine,omitempty"`
 	// Complemento de leyendas fiscales.
@@ -807,13 +841,15 @@ type ApplyAdvanceParams struct {
 	PaymentMethod *string `json:"payment_method,omitempty"`
 	// Con PUE: true si aún no le pagan («Por cobrar» en la app) aunque se pagará este mes.
 	PaidLater *bool `json:"paid_later,omitempty"`
+	// Solo con PPD: el día en que vence esta factura (AAAA-MM-DD), no antes de su fecha, en lugar de su fecha más los días de crédito del cliente. Es solo de esta factura: no cambia los días de crédito del cliente. Sin él, vence según esos días.
+	DueDate *string `json:"due_date,omitempty"`
 	// Moneda, clave ISO 4217 de c_Moneda (MXN, USD, EUR…). Por omisión MXN.
 	Currency *string `json:"currency,omitempty"`
 	// Serie (Serie), hasta 25 caracteres. Cada serie lleva sus propios folios.
 	Series *string `json:"series,omitempty"`
 	// Observaciones que aparecen en el PDF (no van en el XML).
 	Notes *string `json:"notes,omitempty"`
-	// Condiciones de pago (CondicionesDePago), hasta 1,000 caracteres sin «|»: «Crédito a 30 días», «50 % anticipo». Van en el XML y en el PDF; solo en ingresos y egresos. No cambian cuándo vence (due_date usa los días de crédito del cliente).
+	// Condiciones de pago (CondicionesDePago), hasta 1,000 caracteres sin «|»: «Crédito a 30 días», «50 % anticipo». Van en el XML y en el PDF; solo en ingresos y egresos. No cambian cuándo vence (due_date).
 	PaymentTerms *string `json:"payment_terms,omitempty"`
 	// Idioma del PDF: es (por omisión) o en.
 	//
@@ -837,7 +873,7 @@ type ApplyAdvanceParams struct {
 	EmailCc *string `json:"email_cc,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
 	Metadata map[string]string `json:"metadata,omitempty"`
-	// Solo en POST /v1/invoices. true: la guarda como borrador (status draft) sin timbrar ni usar timbres, con las mismas revisiones que al timbrar (un error responde invoice_invalid; los avisos vienen en warnings). Se cambia con POST /v1/invoices/{id}, se timbra con POST /v1/invoices/{id}/stamp y se borra con DELETE /v1/invoices/{id}; también aparece en Por facturar de Fiscalisto. Idempotency-Key es opcional: con ella, repetir la solicitud devuelve el mismo borrador. En las demás rutas que reciben una factura no cambia nada.
+	// Solo en POST /v1/invoices. true: la guarda como borrador (status draft) sin timbrar ni usar timbres, con las mismas revisiones que al timbrar (un error responde invoice_invalid; los avisos vienen en warnings). Se cambia con POST /v1/invoices/{id}, se timbra con POST /v1/invoices/{id}/stamp y se borra con DELETE /v1/invoices/{id}; también aparece en Pendientes de Fiscalisto. Idempotency-Key es opcional: con ella, repetir la solicitud devuelve el mismo borrador. En las demás rutas que reciben una factura no cambia nada.
 	Draft *bool `json:"draft,omitempty"`
 	// Solo en POST /v1/invoices. true: responde 202 en cuanto la factura queda guardada con su folio (status processing) y la timbra después de responder; invoice.stamped o invoice.failed dicen cómo terminó. En las demás rutas que reciben una factura no cambia nada.
 	Async *bool `json:"async,omitempty"`
@@ -4763,6 +4799,20 @@ type CreateInvoiceBatchParamsInvoice struct {
 	//
 	// Valores: 2.7.7.2.1, 2.7.7.2.2, 2.7.7.2.3.
 	CartaPorteExemption *string `json:"carta_porte_exemption,omitempty"`
+	// Complemento Notarios Públicos 1.0 (enajenación o adquisición de bienes inmuebles).
+	Notarios *InvoiceCreateNotarios `json:"notarios,omitempty"`
+	// Complemento Aerolíneas 1.0 (TUA y otros cargos de transporte aéreo).
+	Aerolineas *InvoiceCreateAerolineas `json:"aerolineas,omitempty"`
+	// Complemento Compra-Venta de Divisas 1.0 (centros cambiarios y casas de cambio).
+	Divisas *InvoiceCreateDivisas `json:"divisas,omitempty"`
+	// Complemento Detallista 1.3.1 (sector retail, esquema AMC 8.1).
+	Detallista *InvoiceCreateDetallista `json:"detallista,omitempty"`
+	// Complemento Obras de Arte y Antigüedades 1.0.
+	ObrasArte *InvoiceCreateObrasArte `json:"obras_arte,omitempty"`
+	// Complemento Pago en Especie 1.0 (donación de obras de artistas plásticos).
+	PagoEnEspecie *InvoiceCreatePagoEnEspecie `json:"pago_en_especie,omitempty"`
+	// Complemento Servicios Parciales de Construcción 1.0 (inmuebles destinados a casa habitación).
+	ServicioParcial *InvoiceCreateServicioParcial `json:"servicio_parcial,omitempty"`
 	// Complemento INE (procesos electorales).
 	INE *InvoiceCreateINE `json:"ine,omitempty"`
 	// Complemento de leyendas fiscales.
@@ -4789,13 +4839,15 @@ type CreateInvoiceBatchParamsInvoice struct {
 	PaymentMethod *string `json:"payment_method,omitempty"`
 	// Con PUE: true si aún no le pagan («Por cobrar» en la app) aunque se pagará este mes.
 	PaidLater *bool `json:"paid_later,omitempty"`
+	// Solo con PPD: el día en que vence esta factura (AAAA-MM-DD), no antes de su fecha, en lugar de su fecha más los días de crédito del cliente. Es solo de esta factura: no cambia los días de crédito del cliente. Sin él, vence según esos días.
+	DueDate *string `json:"due_date,omitempty"`
 	// Moneda, clave ISO 4217 de c_Moneda (MXN, USD, EUR…). Por omisión MXN.
 	Currency *string `json:"currency,omitempty"`
 	// Serie (Serie), hasta 25 caracteres. Cada serie lleva sus propios folios.
 	Series *string `json:"series,omitempty"`
 	// Observaciones que aparecen en el PDF (no van en el XML).
 	Notes *string `json:"notes,omitempty"`
-	// Condiciones de pago (CondicionesDePago), hasta 1,000 caracteres sin «|»: «Crédito a 30 días», «50 % anticipo». Van en el XML y en el PDF; solo en ingresos y egresos. No cambian cuándo vence (due_date usa los días de crédito del cliente).
+	// Condiciones de pago (CondicionesDePago), hasta 1,000 caracteres sin «|»: «Crédito a 30 días», «50 % anticipo». Van en el XML y en el PDF; solo en ingresos y egresos. No cambian cuándo vence (due_date).
 	PaymentTerms *string `json:"payment_terms,omitempty"`
 	// Idioma del PDF: es (por omisión) o en.
 	//
@@ -4819,7 +4871,7 @@ type CreateInvoiceBatchParamsInvoice struct {
 	EmailCc *string `json:"email_cc,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
 	Metadata map[string]string `json:"metadata,omitempty"`
-	// Solo en POST /v1/invoices. true: la guarda como borrador (status draft) sin timbrar ni usar timbres, con las mismas revisiones que al timbrar (un error responde invoice_invalid; los avisos vienen en warnings). Se cambia con POST /v1/invoices/{id}, se timbra con POST /v1/invoices/{id}/stamp y se borra con DELETE /v1/invoices/{id}; también aparece en Por facturar de Fiscalisto. Idempotency-Key es opcional: con ella, repetir la solicitud devuelve el mismo borrador. En las demás rutas que reciben una factura no cambia nada.
+	// Solo en POST /v1/invoices. true: la guarda como borrador (status draft) sin timbrar ni usar timbres, con las mismas revisiones que al timbrar (un error responde invoice_invalid; los avisos vienen en warnings). Se cambia con POST /v1/invoices/{id}, se timbra con POST /v1/invoices/{id}/stamp y se borra con DELETE /v1/invoices/{id}; también aparece en Pendientes de Fiscalisto. Idempotency-Key es opcional: con ella, repetir la solicitud devuelve el mismo borrador. En las demás rutas que reciben una factura no cambia nada.
 	Draft *bool `json:"draft,omitempty"`
 	// Solo en POST /v1/invoices. true: responde 202 en cuanto la factura queda guardada con su folio (status processing) y la timbra después de responder; invoice.stamped o invoice.failed dicen cómo terminó. En las demás rutas que reciben una factura no cambia nada.
 	Async *bool `json:"async,omitempty"`
@@ -5183,9 +5235,9 @@ type CreatePayrollBankFileParams struct {
 	Issuer *string `json:"issuer,omitempty"`
 	// La fecha de pago de los recibos (FechaPago): se pagan los recibos de nómina timbrados con esa fecha, sumados por empleado. También es el día en que el banco aplica el archivo.
 	PaymentDate string `json:"payment_date"`
-	// El formato del banco: bbva (Net Cash), banamex (BancaNet, layout D), banorte (Banorte en su Empresa), santander (Enlace, solo cuentas Santander) o spei (CSV para cualquier banco). Por omisión, el del banco de account.
+	// El formato del banco: bbva (Net Cash), banamex (BancaNet, layout D), banorte (Banorte en su Empresa), santander (Enlace, solo cuentas Santander), hsbc (HSBCnet), scotiabank (ScotiaWeb), inbursa (Inbursa en la Red), banbajio (BajíoNet), afirme (AfirmeNet) o spei (CSV para cualquier banco). Por omisión, el del banco de account.
 	//
-	// Valores: bbva, banamex, banorte, santander, spei.
+	// Valores: bbva, banamex, banorte, santander, hsbc, scotiabank, inbursa, banbajio, afirme, spei.
 	Layout *string `json:"layout,omitempty"`
 	// La CLABE de la cuenta de cargo del emisor. Por omisión, la que se usó la última vez en la app, o su primera cuenta bancaria.
 	Account *string `json:"account,omitempty"`
@@ -5433,6 +5485,74 @@ type CreatePayrollVacancyParams struct {
 	SalaryMax *float64 `json:"salary_max,omitempty"`
 	// Estado donde trabajará, como c_Estado (NLE, CMX…), para su impuesto sobre nómina; null para el de su jefe o el de la mayoría.
 	State *string `json:"state,omitempty"`
+}
+
+// CreatePosGiftCardParams: los campos de «Emitir una tarjeta de regalo recargable».
+type CreatePosGiftCardParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// Saldo inicial en pesos MXN.
+	Amount float64 `json:"amount"`
+	// Clave SAT de forma de pago del cobro (por omisión `01`).
+	Method *string `json:"method,omitempty"`
+	// Nombre opcional del titular de la tarjeta.
+	CustomerName *string `json:"customer_name,omitempty"`
+	// Correo opcional del titular.
+	CustomerEmail *string `json:"customer_email,omitempty"`
+	// Teléfono opcional del titular.
+	CustomerPhone *string `json:"customer_phone,omitempty"`
+	// Nota opcional de emisión.
+	Note *string `json:"note,omitempty"`
+}
+
+// CreatePosKdsOrderParams: los campos de «Enviar comanda a la pantalla de cocina o barra (KDS)».
+type CreatePosKdsOrderParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// Nombre de la mesa, barra o pedido (ej. «Mesa 4»).
+	Label string `json:"label"`
+	// Estación destino: `all` (clasifica cada platillo), `cocina` o `barra`.
+	//
+	// Valores: all, cocina, barra.
+	Station *string `json:"station,omitempty"`
+	// Prioridad en pantalla: `normal` o `rush` (urgente).
+	//
+	// Valores: normal, rush.
+	Priority *string `json:"priority,omitempty"`
+	// Nombre opcional de la caja que envía la comanda.
+	RegisterName *string `json:"register_name,omitempty"`
+	// Nota general para cocina o barra.
+	Note *string `json:"note,omitempty"`
+	// Artículos incluidos en la comanda.
+	Items []CreatePosKdsOrderParamsItem `json:"items"`
+}
+
+// CreatePosKdsOrderParamsItem: CreatePosKdsOrderParamsItem.
+type CreatePosKdsOrderParamsItem struct {
+	// Descripción del platillo o bebida.
+	Description string `json:"description"`
+	// Cantidad solicitada.
+	Quantity float64 `json:"quantity"`
+	// Categoría opcional para rutear cocina/barra.
+	Category *string `json:"category,omitempty"`
+	// Modificador o nota del platillo.
+	Note *string `json:"note,omitempty"`
+}
+
+// CreatePosLoyaltyAccountParams: los campos de «Inscribir un cliente al programa de lealtad».
+type CreatePosLoyaltyAccountParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// Nombre completo del cliente frecuente.
+	CustomerName string `json:"customer_name"`
+	// Correo electrónico del cliente.
+	CustomerEmail *string `json:"customer_email,omitempty"`
+	// Teléfono del cliente (mínimo 7 dígitos).
+	CustomerPhone *string `json:"customer_phone,omitempty"`
+	// RFC opcional del cliente.
+	CustomerTaxID *string `json:"customer_tax_id,omitempty"`
+	// Puntos de bienvenida iniciales (por omisión 0).
+	InitialPoints *int64 `json:"initial_points,omitempty"`
 }
 
 // CreatePriceListParams: los campos de «Crear una lista de precios».
@@ -5801,9 +5921,9 @@ type CreateRecurringInvoiceParams struct {
 	Invoice CreateRecurringInvoiceParamsInvoice `json:"invoice"`
 	// Mandar cada factura al correo del cliente (customer.email o el del catálogo). Por omisión true.
 	SendEmail *bool `json:"send_email,omitempty"`
-	// Si quedaron periodos sin timbrar (sin timbres, en pausa con su fecha pasada): all los timbra todos, cada uno con su mes; latest solo el más reciente. Por omisión all.
+	// Si quedaron periodos sin timbrar (sin timbres, el plan vencido): all los timbra todos, cada uno con su mes; latest solo el más reciente; review deja los atrasados como borrador en Recurrentes › Por revisar y timbra solo el más reciente. Pausarla no los acumula. Por omisión all.
 	//
-	// Valores: all, latest.
+	// Valores: all, latest, review.
 	CatchUp *string `json:"catch_up,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
 	Metadata map[string]string `json:"metadata,omitempty"`
@@ -5833,6 +5953,20 @@ type CreateRecurringInvoiceParamsInvoice struct {
 	//
 	// Valores: 2.7.7.2.1, 2.7.7.2.2, 2.7.7.2.3.
 	CartaPorteExemption *string `json:"carta_porte_exemption,omitempty"`
+	// Complemento Notarios Públicos 1.0 (enajenación o adquisición de bienes inmuebles).
+	Notarios *InvoiceCreateNotarios `json:"notarios,omitempty"`
+	// Complemento Aerolíneas 1.0 (TUA y otros cargos de transporte aéreo).
+	Aerolineas *InvoiceCreateAerolineas `json:"aerolineas,omitempty"`
+	// Complemento Compra-Venta de Divisas 1.0 (centros cambiarios y casas de cambio).
+	Divisas *InvoiceCreateDivisas `json:"divisas,omitempty"`
+	// Complemento Detallista 1.3.1 (sector retail, esquema AMC 8.1).
+	Detallista *InvoiceCreateDetallista `json:"detallista,omitempty"`
+	// Complemento Obras de Arte y Antigüedades 1.0.
+	ObrasArte *InvoiceCreateObrasArte `json:"obras_arte,omitempty"`
+	// Complemento Pago en Especie 1.0 (donación de obras de artistas plásticos).
+	PagoEnEspecie *InvoiceCreatePagoEnEspecie `json:"pago_en_especie,omitempty"`
+	// Complemento Servicios Parciales de Construcción 1.0 (inmuebles destinados a casa habitación).
+	ServicioParcial *InvoiceCreateServicioParcial `json:"servicio_parcial,omitempty"`
 	// Complemento INE (procesos electorales).
 	INE *InvoiceCreateINE `json:"ine,omitempty"`
 	// Complemento de leyendas fiscales.
@@ -5859,13 +5993,15 @@ type CreateRecurringInvoiceParamsInvoice struct {
 	PaymentMethod *string `json:"payment_method,omitempty"`
 	// Con PUE: true si aún no le pagan («Por cobrar» en la app) aunque se pagará este mes.
 	PaidLater *bool `json:"paid_later,omitempty"`
+	// Solo con PPD: el día en que vence esta factura (AAAA-MM-DD), no antes de su fecha, en lugar de su fecha más los días de crédito del cliente. Es solo de esta factura: no cambia los días de crédito del cliente. Sin él, vence según esos días.
+	DueDate *string `json:"due_date,omitempty"`
 	// Moneda, clave ISO 4217 de c_Moneda (MXN, USD, EUR…). Por omisión MXN.
 	Currency *string `json:"currency,omitempty"`
 	// Serie (Serie), hasta 25 caracteres. Cada serie lleva sus propios folios.
 	Series *string `json:"series,omitempty"`
 	// Observaciones que aparecen en el PDF (no van en el XML).
 	Notes *string `json:"notes,omitempty"`
-	// Condiciones de pago (CondicionesDePago), hasta 1,000 caracteres sin «|»: «Crédito a 30 días», «50 % anticipo». Van en el XML y en el PDF; solo en ingresos y egresos. No cambian cuándo vence (due_date usa los días de crédito del cliente).
+	// Condiciones de pago (CondicionesDePago), hasta 1,000 caracteres sin «|»: «Crédito a 30 días», «50 % anticipo». Van en el XML y en el PDF; solo en ingresos y egresos. No cambian cuándo vence (due_date).
 	PaymentTerms *string `json:"payment_terms,omitempty"`
 	// Idioma del PDF: es (por omisión) o en.
 	//
@@ -5889,7 +6025,7 @@ type CreateRecurringInvoiceParamsInvoice struct {
 	EmailCc *string `json:"email_cc,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
 	Metadata map[string]string `json:"metadata,omitempty"`
-	// Solo en POST /v1/invoices. true: la guarda como borrador (status draft) sin timbrar ni usar timbres, con las mismas revisiones que al timbrar (un error responde invoice_invalid; los avisos vienen en warnings). Se cambia con POST /v1/invoices/{id}, se timbra con POST /v1/invoices/{id}/stamp y se borra con DELETE /v1/invoices/{id}; también aparece en Por facturar de Fiscalisto. Idempotency-Key es opcional: con ella, repetir la solicitud devuelve el mismo borrador. En las demás rutas que reciben una factura no cambia nada.
+	// Solo en POST /v1/invoices. true: la guarda como borrador (status draft) sin timbrar ni usar timbres, con las mismas revisiones que al timbrar (un error responde invoice_invalid; los avisos vienen en warnings). Se cambia con POST /v1/invoices/{id}, se timbra con POST /v1/invoices/{id}/stamp y se borra con DELETE /v1/invoices/{id}; también aparece en Pendientes de Fiscalisto. Idempotency-Key es opcional: con ella, repetir la solicitud devuelve el mismo borrador. En las demás rutas que reciben una factura no cambia nada.
 	Draft *bool `json:"draft,omitempty"`
 	// Solo en POST /v1/invoices. true: responde 202 en cuanto la factura queda guardada con su folio (status processing) y la timbra después de responder; invoice.stamped o invoice.failed dicen cómo terminó. En las demás rutas que reciben una factura no cambia nada.
 	Async *bool `json:"async,omitempty"`
@@ -7655,7 +7791,7 @@ type Customer struct {
 	CreditDays *int64 `json:"credit_days,omitempty"`
 	// Días que vale una cotización nueva (1 a 366). En un cliente o grupo, null usa los de su grupo o los de la empresa (Ajustes › Horarios).
 	QuoteValidDays *int64 `json:"quote_valid_days,omitempty"`
-	// Condiciones de pago (CondicionesDePago), hasta 1,000 caracteres sin «|»: «Crédito a 30 días», «50 % anticipo». Van en el XML y en el PDF; solo en ingresos y egresos. No cambian cuándo vence (due_date usa los días de crédito del cliente).
+	// Condiciones de pago (CondicionesDePago), hasta 1,000 caracteres sin «|»: «Crédito a 30 días», «50 % anticipo». Van en el XML y en el PDF; solo en ingresos y egresos. No cambian cuándo vence (due_date).
 	PaymentTerms *string `json:"payment_terms,omitempty"`
 	// Su grupo de clientes (cgr_…), o null si no está en ninguno.
 	Group *string `json:"group,omitempty"`
@@ -9635,7 +9771,7 @@ type FinancialRatiosRatio struct {
 	Key string `json:"key"`
 	// Su nombre.
 	Name string `json:"name"`
-	// Su valor (null cuando no hay con qué dividir).
+	// Su valor (null si el denominador es cero, o si la razón necesita activo o capital positivo y no lo hay).
 	Value *float64 `json:"value,omitempty"`
 	// Veces, porcentaje o días.
 	//
@@ -10139,7 +10275,7 @@ type GeneralLedgerAccountMovement struct {
 	JournalEntry string `json:"journal_entry"`
 	// Tipo de comprobante (TipoDeComprobante): I ingreso, E egreso, P pago, T traslado, N nómina.
 	//
-	// Valores: invoice, payment_received, payment_made, payroll, employee_expenses, depreciation, manual, asset_disposal, bank_identification, foreign_supplier_operations, prepaid_amortization.
+	// Valores: invoice, payment_received, payment_made, payroll, employee_expenses, depreciation, manual, asset_disposal, bank_identification, foreign_supplier_operations, prepaid_amortization, pos_shift_close.
 	Type string `json:"type"`
 	// Descripción.
 	Description string `json:"description"`
@@ -10587,6 +10723,18 @@ type GetPayrollTaxParams struct {
 	Issuer *string `json:"issuer,omitempty"`
 	// El mes: 2026-11.
 	Month string `json:"month"`
+}
+
+// GetPosReportParams: los campos de «Consultar reporte operativo de Punto de venta».
+type GetPosReportParams struct {
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Periodo a consultar: `today`, `7d`, `30d` o `month`. Por omisión `today`.
+	//
+	// Valores: today, 7d, 30d, month.
+	Period *string `json:"period,omitempty"`
+	// Limitar el reporte a una sola caja registradora.
+	RegisterID *string `json:"register_id,omitempty"`
 }
 
 // GetPrepaidExpenseParams: los campos de «Ver si una factura se amortiza».
@@ -11177,7 +11325,7 @@ type Invoice struct {
 	PaymentForm *string `json:"payment_form,omitempty"`
 	// Método de pago (MetodoPago): PUE (una sola exhibición, por omisión) o PPD (en parcialidades o diferido, se cobra con complementos de pago).
 	PaymentMethod *string `json:"payment_method,omitempty"`
-	// Condiciones de pago (CondicionesDePago), hasta 1,000 caracteres sin «|»: «Crédito a 30 días», «50 % anticipo». Van en el XML y en el PDF; solo en ingresos y egresos. No cambian cuándo vence (due_date usa los días de crédito del cliente).
+	// Condiciones de pago (CondicionesDePago), hasta 1,000 caracteres sin «|»: «Crédito a 30 días», «50 % anticipo». Van en el XML y en el PDF; solo en ingresos y egresos. No cambian cuándo vence (due_date).
 	PaymentTerms *string `json:"payment_terms,omitempty"`
 	// Nota para el cliente: sale en el PDF, no en el XML. Se cambia después de timbrar con POST /v1/invoices/{id} (el XML no cambia; el siguiente PDF ya la lleva).
 	Notes *string `json:"notes,omitempty"`
@@ -11205,7 +11353,7 @@ type Invoice struct {
 	AmountPaid *float64 `json:"amount_paid,omitempty"`
 	// Una PUE que estuvo por cobrar (paid_later o mark_unpaid): el día en que el cliente pagó (AAAA-MM-DD), el que dijo POST /v1/invoices/{id}/mark_paid o el del depósito conciliado con ella. null si no hay fecha de pago registrada (una PUE pagada al timbrarse), si no se ha pagado o si es PPD (sus pagos están en sus complementos).
 	PaidOn *string `json:"paid_on,omitempty"`
-	// Mientras falta cobrarla (unpaid o partial): el día en que vence (AAAA-MM-DD), su fecha más los días de crédito de la ficha del cliente (o de su grupo de clientes) o, sin ellos, los de la empresa (30 si no los cambió); una PUE con paid_later, el último día de su mes. Son los días que usan Cuentas por cobrar y los recordatorios de cobranza. null si ya se pagó o no aplica.
+	// Mientras falta cobrarla (unpaid o partial): el día en que vence (AAAA-MM-DD): el que se le dio al crearla (due_date, solo PPD) o su fecha más los días de crédito de la ficha del cliente (o de su grupo de clientes) o, sin ellos, los de la empresa (30 si no los cambió); una PUE con paid_later, el último día de su mes. Son los días que usan Cuentas por cobrar y los recordatorios de cobranza. En un borrador, el due_date que se le dio, o null. null si ya se pagó o no aplica.
 	DueDate *string `json:"due_date,omitempty"`
 	// CFDI relacionados (CfdiRelacionados): tipo de relación de c_TipoRelacion y los UUID.
 	Related map[string]any `json:"related,omitempty"`
@@ -11413,6 +11561,20 @@ type InvoiceCreate struct {
 	//
 	// Valores: 2.7.7.2.1, 2.7.7.2.2, 2.7.7.2.3.
 	CartaPorteExemption *string `json:"carta_porte_exemption,omitempty"`
+	// Complemento Notarios Públicos 1.0 (enajenación o adquisición de bienes inmuebles).
+	Notarios *InvoiceCreateNotarios `json:"notarios,omitempty"`
+	// Complemento Aerolíneas 1.0 (TUA y otros cargos de transporte aéreo).
+	Aerolineas *InvoiceCreateAerolineas `json:"aerolineas,omitempty"`
+	// Complemento Compra-Venta de Divisas 1.0 (centros cambiarios y casas de cambio).
+	Divisas *InvoiceCreateDivisas `json:"divisas,omitempty"`
+	// Complemento Detallista 1.3.1 (sector retail, esquema AMC 8.1).
+	Detallista *InvoiceCreateDetallista `json:"detallista,omitempty"`
+	// Complemento Obras de Arte y Antigüedades 1.0.
+	ObrasArte *InvoiceCreateObrasArte `json:"obras_arte,omitempty"`
+	// Complemento Pago en Especie 1.0 (donación de obras de artistas plásticos).
+	PagoEnEspecie *InvoiceCreatePagoEnEspecie `json:"pago_en_especie,omitempty"`
+	// Complemento Servicios Parciales de Construcción 1.0 (inmuebles destinados a casa habitación).
+	ServicioParcial *InvoiceCreateServicioParcial `json:"servicio_parcial,omitempty"`
 	// Complemento INE (procesos electorales).
 	INE *InvoiceCreateINE `json:"ine,omitempty"`
 	// Complemento de leyendas fiscales.
@@ -11439,13 +11601,15 @@ type InvoiceCreate struct {
 	PaymentMethod *string `json:"payment_method,omitempty"`
 	// Con PUE: true si aún no le pagan («Por cobrar» en la app) aunque se pagará este mes.
 	PaidLater *bool `json:"paid_later,omitempty"`
+	// Solo con PPD: el día en que vence esta factura (AAAA-MM-DD), no antes de su fecha, en lugar de su fecha más los días de crédito del cliente. Es solo de esta factura: no cambia los días de crédito del cliente. Sin él, vence según esos días.
+	DueDate *string `json:"due_date,omitempty"`
 	// Moneda, clave ISO 4217 de c_Moneda (MXN, USD, EUR…). Por omisión MXN.
 	Currency *string `json:"currency,omitempty"`
 	// Serie (Serie), hasta 25 caracteres. Cada serie lleva sus propios folios.
 	Series *string `json:"series,omitempty"`
 	// Observaciones que aparecen en el PDF (no van en el XML).
 	Notes *string `json:"notes,omitempty"`
-	// Condiciones de pago (CondicionesDePago), hasta 1,000 caracteres sin «|»: «Crédito a 30 días», «50 % anticipo». Van en el XML y en el PDF; solo en ingresos y egresos. No cambian cuándo vence (due_date usa los días de crédito del cliente).
+	// Condiciones de pago (CondicionesDePago), hasta 1,000 caracteres sin «|»: «Crédito a 30 días», «50 % anticipo». Van en el XML y en el PDF; solo en ingresos y egresos. No cambian cuándo vence (due_date).
 	PaymentTerms *string `json:"payment_terms,omitempty"`
 	// Idioma del PDF: es (por omisión) o en.
 	//
@@ -11469,7 +11633,7 @@ type InvoiceCreate struct {
 	EmailCc *string `json:"email_cc,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
 	Metadata map[string]string `json:"metadata,omitempty"`
-	// Solo en POST /v1/invoices. true: la guarda como borrador (status draft) sin timbrar ni usar timbres, con las mismas revisiones que al timbrar (un error responde invoice_invalid; los avisos vienen en warnings). Se cambia con POST /v1/invoices/{id}, se timbra con POST /v1/invoices/{id}/stamp y se borra con DELETE /v1/invoices/{id}; también aparece en Por facturar de Fiscalisto. Idempotency-Key es opcional: con ella, repetir la solicitud devuelve el mismo borrador. En las demás rutas que reciben una factura no cambia nada.
+	// Solo en POST /v1/invoices. true: la guarda como borrador (status draft) sin timbrar ni usar timbres, con las mismas revisiones que al timbrar (un error responde invoice_invalid; los avisos vienen en warnings). Se cambia con POST /v1/invoices/{id}, se timbra con POST /v1/invoices/{id}/stamp y se borra con DELETE /v1/invoices/{id}; también aparece en Pendientes de Fiscalisto. Idempotency-Key es opcional: con ella, repetir la solicitud devuelve el mismo borrador. En las demás rutas que reciben una factura no cambia nada.
 	Draft *bool `json:"draft,omitempty"`
 	// Solo en POST /v1/invoices. true: responde 202 en cuanto la factura queda guardada con su folio (status processing) y la timbra después de responder; invoice.stamped o invoice.failed dicen cómo terminó. En las demás rutas que reciben una factura no cambia nada.
 	Async *bool `json:"async,omitempty"`
@@ -11479,12 +11643,28 @@ type InvoiceCreate struct {
 type InvoiceCreateAddenda struct {
 	// type.
 	//
-	// Valores: walmart, soriana, liverpool, homedepot, chedraui, generic.
+	// Valores: walmart, soriana, liverpool, homedepot, chedraui, femsa, coppel, autozone, bimbo, mabe, pemex, cfe, generic.
 	Type string `json:"type"`
 	// values.
 	Values map[string]string `json:"values"`
 	// customer.
 	Customer map[string]string `json:"customer,omitempty"`
+}
+
+// InvoiceCreateAerolineas: Complemento Aerolíneas 1.0 (TUA y otros cargos de transporte aéreo).
+type InvoiceCreateAerolineas struct {
+	// Tarifa de Uso de Aeropuerto (TUA).
+	Tua float64 `json:"tua"`
+	// Otros cargos de la aerolínea (OtrosCargos / Cargo).
+	OtherCharges []InvoiceCreateAerolineasOtherCharge `json:"other_charges,omitempty"`
+}
+
+// InvoiceCreateAerolineasOtherCharge: InvoiceCreateAerolineasOtherCharge.
+type InvoiceCreateAerolineasOtherCharge struct {
+	// Clave de la retención (CveRetenc), c_CveRetenc: 01 servicios profesionales, 05 arrendamiento, 14 dividendos, 16 intereses, 18 pagos al extranjero… Las claves 06, 14 a 24 llevan su complemento, como lo pide el catálogo del SAT (share_sale con 06 y 19, dividends con 14, distributable_remainder con 15, interest, trust_lease, foreign_payment, prize, trust, retirement_plan, mortgage_interest, financial_derivatives); 01, 02, 04 y 05 llevan foreign_payment cuando el receptor es extranjero; la 26 (plataformas tecnológicas) lleva platform, y sus totals y taxes se calculan de las operaciones. 27 y 28 no se pueden emitir aquí.
+	Code string `json:"code"`
+	// Importe.
+	Amount float64 `json:"amount"`
 }
 
 // InvoiceCreateCartaPorte: Complemento Carta Porte 3.1 (traslado de mercancías).
@@ -12229,6 +12409,46 @@ type InvoiceCreateCustomerForeign struct {
 	TaxID string `json:"tax_id"`
 }
 
+// InvoiceCreateDetallista: Complemento Detallista 1.3.1 (sector retail, esquema AMC 8.1).
+type InvoiceCreateDetallista struct {
+	// Estado del documento Detallista (documentStatus): ORIGINAL, COPY, REEMPLAZA o DELETE.
+	//
+	// Valores: ORIGINAL, COPY, REEMPLAZA, DELETE.
+	DocumentStatus *string `json:"document_status,omitempty"`
+	// Número de orden de compra (orderIdentification / referenceIdentification ON).
+	OrderNumber string `json:"order_number"`
+	// Fecha de la orden de compra (ReferenceDate), AAAA-MM-DD.
+	OrderDate *string `json:"order_date,omitempty"`
+	// Folio de recepción o entrega (DeliveryNote / referenceIdentification).
+	DeliveryNote *string `json:"delivery_note,omitempty"`
+	// Fecha de recepción o entrega (DeliveryNote / ReferenceDate), AAAA-MM-DD.
+	DeliveryDate *string `json:"delivery_date,omitempty"`
+	// GLN del comprador (buyer / gln), 13 dígitos GS1.
+	BuyerGln string `json:"buyer_gln"`
+	// Departamento o contacto del comprador (buyer / contactInformation).
+	BuyerContact *string `json:"buyer_contact,omitempty"`
+	// GLN del proveedor (seller / gln), 13 dígitos GS1.
+	SellerGln string `json:"seller_gln"`
+	// Número de proveedor asignado por el comprador (alternatePartyIdentification).
+	SellerID string `json:"seller_id"`
+	// GLN del lugar de entrega (shipTo / gln), 13 dígitos GS1.
+	ShipToGln *string `json:"ship_to_gln,omitempty"`
+	// Nombre del lugar de entrega (shipTo / nameAndAddress / name).
+	ShipToName *string `json:"ship_to_name,omitempty"`
+	// Plazo de pago en días (paymentTerms).
+	PaymentDays *int64 `json:"payment_days,omitempty"`
+	// Códigos de barras GTIN (8 a 14 dígitos) por concepto, en el orden de items.
+	LineGtins []string `json:"line_gtins,omitempty"`
+}
+
+// InvoiceCreateDivisas: Complemento Compra-Venta de Divisas 1.0 (centros cambiarios y casas de cambio).
+type InvoiceCreateDivisas struct {
+	// Tipo de operación cambiaria (tipoOperacion): compra o venta.
+	//
+	// Valores: compra, venta.
+	OperationType string `json:"operation_type"`
+}
+
 // InvoiceCreateDonation: Complemento de donatarias: un recibo de donativo. El emisor debe ser donataria (tax_system 603) con su oficio en donation_authorization (POST /v1/issuers/{id}).
 type InvoiceCreateDonation struct {
 	// true si el donativo es en especie (bienes): va con forma de pago 12 (dación en pago) y un concepto por cada tipo de bien.
@@ -12429,12 +12649,200 @@ type InvoiceCreateLocalTax struct {
 	Amount float64 `json:"amount"`
 }
 
+// InvoiceCreateNotarios: Complemento Notarios Públicos 1.0 (enajenación o adquisición de bienes inmuebles).
+type InvoiceCreateNotarios struct {
+	// Inmuebles objeto de la operación (DescInmuebles).
+	Properties []InvoiceCreateNotariosProperty `json:"properties"`
+	// Datos de la operación notarial (DatosOperacion).
+	Operation InvoiceCreateNotariosOperation `json:"operation"`
+	// Datos del notario público (DatosNotario).
+	Notary InvoiceCreateNotariosNotary `json:"notary"`
+	// Datos del enajenante o copropietarios enajenantes (DatosEnajenante).
+	Seller InvoiceCreateNotariosSeller `json:"seller"`
+	// Datos del adquirente o copropietarios adquirentes (DatosAdquiriente).
+	Buyer InvoiceCreateNotariosBuyer `json:"buyer"`
+}
+
+// InvoiceCreateNotariosBuyer: Datos del adquirente o copropietarios adquirentes (DatosAdquiriente).
+type InvoiceCreateNotariosBuyer struct {
+	// true si hay copropiedad o sociedad conyugal (CoproSocConyugalE).
+	CoOwnership bool `json:"co_ownership"`
+	// Personas que intervienen como enajenantes o adquirentes.
+	Parties []InvoiceCreateNotariosBuyerParty `json:"parties"`
+}
+
+// InvoiceCreateNotariosBuyerParty: InvoiceCreateNotariosBuyerParty.
+type InvoiceCreateNotariosBuyerParty struct {
+	// Nombre.
+	Name string `json:"name"`
+	// Apellido paterno (ApellidoPaterno).
+	PaternalSurname *string `json:"paternal_surname,omitempty"`
+	// Apellido materno (ApellidoMaterno).
+	MaternalSurname *string `json:"maternal_surname,omitempty"`
+	// RFC (Rfc), 12 caracteres una persona moral y 13 una física.
+	TaxID string `json:"tax_id"`
+	// CURP, 18 caracteres.
+	CURP *string `json:"curp,omitempty"`
+	// Porcentaje de participación en copropiedad o sociedad conyugal (Porcentaje).
+	Percentage *float64 `json:"percentage,omitempty"`
+}
+
+// InvoiceCreateNotariosNotary: Datos del notario público (DatosNotario).
+type InvoiceCreateNotariosNotary struct {
+	// CURP, 18 caracteres.
+	CURP string `json:"curp"`
+	// Número de notaría (NumNotaria).
+	NotaryNumber int64 `json:"notary_number"`
+	// Entidad federativa donde trabaja (ClaveEntFed): JAL, CMX, NLE…
+	State string `json:"state"`
+	// Adscripción del notario (Adscripcion).
+	Adscription *string `json:"adscription,omitempty"`
+}
+
+// InvoiceCreateNotariosOperation: Datos de la operación notarial (DatosOperacion).
+type InvoiceCreateNotariosOperation struct {
+	// Número de instrumento notarial (NumInstrumentoNotarial).
+	InstrumentNumber int64 `json:"instrument_number"`
+	// Fecha de emisión (Fecha), hora de la Ciudad de México.
+	Date string `json:"date"`
+	// Importe.
+	Amount float64 `json:"amount"`
+	// Suma de los importes antes de impuestos y descuentos (SubTotal).
+	Subtotal float64 `json:"subtotal"`
+	// IVA trasladado en la operación inmobiliaria (IVA), importe en pesos.
+	IVA float64 `json:"iva"`
+}
+
+// InvoiceCreateNotariosProperty: InvoiceCreateNotariosProperty.
+type InvoiceCreateNotariosProperty struct {
+	// Tipo de inmueble (TipoInmueble): 01 terreno, 02 terreno comercial, 03 construcción habitacional, 04 comercial, 05 otro.
+	//
+	// Valores: 01, 02, 03, 04, 05.
+	Type string `json:"type"`
+	// Calle (Calle).
+	Street string `json:"street"`
+	// Número exterior (NumeroExterior).
+	Exterior *string `json:"exterior,omitempty"`
+	// Número interior (NumeroInterior).
+	Interior *string `json:"interior,omitempty"`
+	// Colonia (Colonia), en el extranjero como texto.
+	Colony *string `json:"colony,omitempty"`
+	// Localidad (Localidad), en el extranjero como texto.
+	Locality *string `json:"locality,omitempty"`
+	// Referencia de ubicación del inmueble (Referencia).
+	Reference *string `json:"reference,omitempty"`
+	// Municipio (Municipio), en el extranjero como texto.
+	Municipality string `json:"municipality"`
+	// Entidad federativa donde trabaja (ClaveEntFed): JAL, CMX, NLE…
+	State string `json:"state"`
+	// Clave de país del inmueble (Pais), 3 letras de c_Pais (por omisión MEX).
+	Country *string `json:"country,omitempty"`
+	// Código postal del domicilio fiscal, 5 dígitos, como en la constancia de situación fiscal. El de un emisor es el lugar de expedición (LugarExpedicion) de sus comprobantes.
+	Zip string `json:"zip"`
+}
+
+// InvoiceCreateNotariosSeller: Datos del enajenante o copropietarios enajenantes (DatosEnajenante).
+type InvoiceCreateNotariosSeller struct {
+	// true si hay copropiedad o sociedad conyugal (CoproSocConyugalE).
+	CoOwnership bool `json:"co_ownership"`
+	// Personas que intervienen como enajenantes o adquirentes.
+	Parties []InvoiceCreateNotariosSellerParty `json:"parties"`
+}
+
+// InvoiceCreateNotariosSellerParty: InvoiceCreateNotariosSellerParty.
+type InvoiceCreateNotariosSellerParty struct {
+	// Nombre.
+	Name string `json:"name"`
+	// Apellido paterno (ApellidoPaterno).
+	PaternalSurname *string `json:"paternal_surname,omitempty"`
+	// Apellido materno (ApellidoMaterno).
+	MaternalSurname *string `json:"maternal_surname,omitempty"`
+	// RFC (Rfc), 12 caracteres una persona moral y 13 una física.
+	TaxID string `json:"tax_id"`
+	// CURP, 18 caracteres.
+	CURP *string `json:"curp,omitempty"`
+	// Porcentaje de participación en copropiedad o sociedad conyugal (Porcentaje).
+	Percentage *float64 `json:"percentage,omitempty"`
+}
+
+// InvoiceCreateObrasArte: Complemento Obras de Arte y Antigüedades 1.0.
+type InvoiceCreateObrasArte struct {
+	// Tipo de bien (TipoBien): 01 pintura, 02 grabado, 03 escultura, 04 otros.
+	//
+	// Valores: 01, 02, 03, 04.
+	AssetType string `json:"asset_type"`
+	// Descripción cuando TipoBien es 04 otros (OtrosTipoBien).
+	OtherAssetType *string `json:"other_asset_type,omitempty"`
+	// Título adquirido (TituloAdquirido): 01 compra, 02 herencia, 03 legado, 04 donación, 05 otros.
+	//
+	// Valores: 01, 02, 03, 04, 05.
+	TitleAcquired string `json:"title_acquired"`
+	// Descripción cuando TituloAdquirido es 05 otros (OtrosTituloAdquirido).
+	OtherTitleAcquired *string `json:"other_title_acquired,omitempty"`
+	// Suma de los importes antes de impuestos y descuentos (SubTotal).
+	Subtotal *float64 `json:"subtotal,omitempty"`
+	// IVA trasladado en la enajenación de la obra de arte (IVA), importe en pesos.
+	IVA *float64 `json:"iva,omitempty"`
+	// Fecha de adquisición de la obra (FechaAdquisicion), AAAA-MM-DD.
+	AcquisitionDate string `json:"acquisition_date"`
+	// Características de la obra o pieza (CaracterísticasDeObraoPieza): 01 original a 07 sin fecha.
+	//
+	// Valores: 01, 02, 03, 04, 05, 06, 07.
+	Characteristics string `json:"characteristics"`
+}
+
+// InvoiceCreatePagoEnEspecie: Complemento Pago en Especie 1.0 (donación de obras de artistas plásticos).
+type InvoiceCreatePagoEnEspecie struct {
+	// Clave de inscripción al Padrón de Artistas Plásticos (CvePIC).
+	CvePic string `json:"cve_pic"`
+	// Folio de solicitud de donación (FolioSolDon), formato PE-00-00000.
+	FolioSolDon string `json:"folio_sol_don"`
+	// Nombre de la pieza de arte (PzaArtNombre).
+	ArtPieceName string `json:"art_piece_name"`
+	// Técnica de producción de la pieza (PzaArtTecn).
+	ArtPieceTechnique string `json:"art_piece_technique"`
+	// Año de producción de la pieza (PzaArtAProd), 4 dígitos.
+	ArtPieceYear string `json:"art_piece_year"`
+	// Dimensiones de la pieza (PzaArtDim).
+	ArtPieceDimensions string `json:"art_piece_dimensions"`
+}
+
 // InvoiceCreateRelated: CFDI relacionados (CfdiRelacionados): tipo de relación de c_TipoRelacion y los UUID.
 type InvoiceCreateRelated struct {
 	// Tipo de relación (TipoRelacion): 01 nota de crédito, 03 devolución, 04 sustitución, 07 anticipo…
 	Relationship string `json:"relationship"`
 	// Folios fiscales relacionados.
 	Uuids []string `json:"uuids"`
+}
+
+// InvoiceCreateServicioParcial: Complemento Servicios Parciales de Construcción 1.0 (inmuebles destinados a casa habitación).
+type InvoiceCreateServicioParcial struct {
+	// Número de permiso, licencia o autorización de construcción (NumPerLicoAut).
+	PermitNumber string `json:"permit_number"`
+	// Domicilio del inmueble en construcción (Inmueble).
+	Property InvoiceCreateServicioParcialProperty `json:"property"`
+}
+
+// InvoiceCreateServicioParcialProperty: Domicilio del inmueble en construcción (Inmueble).
+type InvoiceCreateServicioParcialProperty struct {
+	// Calle (Calle).
+	Street string `json:"street"`
+	// Número exterior (NumeroExterior).
+	Exterior *string `json:"exterior,omitempty"`
+	// Número interior (NumeroInterior).
+	Interior *string `json:"interior,omitempty"`
+	// Colonia (Colonia), en el extranjero como texto.
+	Colony *string `json:"colony,omitempty"`
+	// Localidad (Localidad), en el extranjero como texto.
+	Locality *string `json:"locality,omitempty"`
+	// Referencia de ubicación del inmueble (Referencia).
+	Reference *string `json:"reference,omitempty"`
+	// Municipio (Municipio), en el extranjero como texto.
+	Municipality string `json:"municipality"`
+	// Entidad federativa donde trabaja (ClaveEntFed): JAL, CMX, NLE…
+	State string `json:"state"`
+	// Código postal del domicilio fiscal, 5 dígitos, como en la constancia de situación fiscal. El de un emisor es el lugar de expedición (LugarExpedicion) de sus comprobantes.
+	Zip string `json:"zip"`
 }
 
 // InvoiceCustomer: El cliente (Receptor) como quedó en el CFDI: RFC, nombre, régimen fiscal y código postal (y foreign si es extranjero).
@@ -13085,7 +13493,7 @@ type IssuerBranding struct {
 	//
 	// Valores: clasico, moderno, compacto, minimalista.
 	PDFStyle *string `json:"pdf_style,omitempty"`
-	// Color del PDF (#RRGGBB); null: el de Fiscalisto (#5B48EE).
+	// Color del PDF (#RRGGBB); null: el de Fiscalisto (#0B7C77).
 	PDFColor *string `json:"pdf_color,omitempty"`
 	// Dirección pública del logo; null si no tiene.
 	LogoURL *string `json:"logo_url,omitempty"`
@@ -13211,7 +13619,7 @@ type JournalEntry struct {
 	Issuer string `json:"issuer"`
 	// De qué es: invoice (un CFDI de ingreso o egreso), payment_received o payment_made (un pago de un complemento), payroll (un recibo de nómina), employee_expenses (un anticipo, reembolso, devolución o comprobación de viáticos, contra 107.01 «Funcionarios y empleados»), depreciation (la depreciación del mes de los activos fijos), manual (una póliza capturada a mano, o la reversión de una provisión) o asset_disposal (la venta o baja de un activo fijo).
 	//
-	// Valores: invoice, payment_received, payment_made, payroll, employee_expenses, depreciation, manual, asset_disposal, bank_identification, foreign_supplier_operations, prepaid_amortization.
+	// Valores: invoice, payment_received, payment_made, payroll, employee_expenses, depreciation, manual, asset_disposal, bank_identification, foreign_supplier_operations, prepaid_amortization, pos_shift_close.
 	Type string `json:"type"`
 	// Con type manual: la póliza capturada (mje_…), también en su reversión; null en las demás.
 	ManualEntry *string `json:"manual_entry,omitempty"`
@@ -14169,6 +14577,90 @@ type ListPortalSuppliersParams struct {
 	CreatedLt *string `json:"created[lt],omitempty"`
 }
 
+// ListPosGiftCardsParams: los campos de «Listar tarjetas de regalo y monederos».
+type ListPosGiftCardsParams struct {
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Filtrar por tipo: `gift_card`, `store_credit` o `all`. Por omisión `gift_card`.
+	//
+	// Valores: gift_card, store_credit, all.
+	Kind *string `json:"kind,omitempty"`
+	// Cuántos registros devolver, de 1 a 100. Por omisión 25.
+	Limit *int64 `json:"limit,omitempty"`
+	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGte *string `json:"created[gte],omitempty"`
+	// Creados después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGt *string `json:"created[gt],omitempty"`
+	// Creados hasta, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLte *string `json:"created[lte],omitempty"`
+	// Creados antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLt *string `json:"created[lt],omitempty"`
+}
+
+// ListPosKdsOrdersParams: los campos de «Listar comandas activas en cocina y barra (KDS)».
+type ListPosKdsOrdersParams struct {
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Estación: `all`, `cocina` o `barra`. Por omisión `all`.
+	//
+	// Valores: all, cocina, barra.
+	Station *string `json:"station,omitempty"`
+	// Si es `true`, incluye comandas entregadas recientemente.
+	IncludeBumped *bool `json:"include_bumped,omitempty"`
+	// Cuántos registros devolver, de 1 a 100. Por omisión 25.
+	Limit *int64 `json:"limit,omitempty"`
+	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGte *string `json:"created[gte],omitempty"`
+	// Creados después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGt *string `json:"created[gt],omitempty"`
+	// Creados hasta, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLte *string `json:"created[lte],omitempty"`
+	// Creados antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLt *string `json:"created[lt],omitempty"`
+}
+
+// ListPosLoyaltyAccountsParams: los campos de «Listar cuentas de puntos de lealtad».
+type ListPosLoyaltyAccountsParams struct {
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Buscar por código `LY-…`, nombre, correo, teléfono o RFC.
+	Search *string `json:"search,omitempty"`
+	// Cuántos registros devolver, de 1 a 100. Por omisión 25.
+	Limit *int64 `json:"limit,omitempty"`
+	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGte *string `json:"created[gte],omitempty"`
+	// Creados después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGt *string `json:"created[gt],omitempty"`
+	// Creados hasta, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLte *string `json:"created[lte],omitempty"`
+	// Creados antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLt *string `json:"created[lt],omitempty"`
+}
+
+// ListPosRegistersParams: los campos de «Listar cajas de Punto de venta».
+type ListPosRegistersParams struct {
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Cuántos registros devolver, de 1 a 100. Por omisión 25.
+	Limit *int64 `json:"limit,omitempty"`
+	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGte *string `json:"created[gte],omitempty"`
+	// Creados después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGt *string `json:"created[gt],omitempty"`
+	// Creados hasta, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLte *string `json:"created[lte],omitempty"`
+	// Creados antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLt *string `json:"created[lt],omitempty"`
+}
+
+// ListPosSessionsParams: los campos de «Listar turnos y cortes de caja».
+type ListPosSessionsParams struct {
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Cuántos turnos devolver, de 1 a 100. Por omisión 25.
+	Limit *int64 `json:"limit,omitempty"`
+}
+
 // ListPriceListsParams: los campos de «Listar listas de precios».
 type ListPriceListsParams struct {
 	// Cuántos por página, de 1 a 100. Por omisión 10.
@@ -14737,7 +15229,7 @@ type ListSettingChangesParams struct {
 	StartingAfter *string `json:"starting_after,omitempty"`
 	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
 	Issuer *string `json:"issuer,omitempty"`
-	// Solo los de este ajuste, por ejemplo cobranza.dias-credito.
+	// Solo los de este ajuste, por ejemplo cobranza.dias-credito; recurring_invoice.rin_… para todos los de una factura recurrente, o recurring_invoice.rin_….mode para uno.
 	Setting *string `json:"setting,omitempty"`
 }
 
@@ -16069,7 +16561,7 @@ type PayrollBankFile struct {
 	Livemode bool `json:"livemode"`
 	// El emisor (iss_…).
 	Issuer StringOr[Issuer] `json:"issuer"`
-	// El formato del banco: bbva, banamex, banorte, santander o spei (CSV).
+	// El formato del banco: bbva, banamex, banorte, santander, hsbc, scotiabank, inbursa, banbajio, afirme o spei (CSV).
 	//
 	// Valores: bbva, banamex, banorte, santander, spei.
 	Layout string `json:"layout"`
@@ -17157,6 +17649,322 @@ type PortalSupplierScorePart struct {
 	Total int64 `json:"total"`
 }
 
+// PosGiftCard: Una tarjeta de regalo recargable (GC-…) o monedero electrónico.
+type PosGiftCard struct {
+	// Identificador de la tarjeta de regalo.
+	ID string `json:"id"`
+	// Tipo de objeto (`pos_gift_card`).
+	Object string `json:"object"`
+	// true en producción, false en pruebas.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…) dueño de la tarjeta.
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// Código canjeable (`GC-XXXXXX` o `SC-XXXXXX`).
+	Code string `json:"code"`
+	// Tipo (`gift_card` o `store_credit`).
+	//
+	// Valores: gift_card, store_credit.
+	Kind string `json:"kind"`
+	// Estado actual de la tarjeta.
+	//
+	// Valores: active, redeemed, expired, cancelled.
+	Status string `json:"status"`
+	// Nombre del titular.
+	CustomerName *string `json:"customer_name,omitempty"`
+	// Correo del titular.
+	CustomerEmail *string `json:"customer_email,omitempty"`
+	// Teléfono del titular.
+	CustomerPhone *string `json:"customer_phone,omitempty"`
+	// Monto inicial al emitirla.
+	InitialAmount float64 `json:"initial_amount"`
+	// Saldo disponible actual en MXN.
+	Balance float64 `json:"balance"`
+	// Fecha de vigencia (si aplica).
+	ExpiresAt *string `json:"expires_at,omitempty"`
+	// Historial inmutable de emisiones, recargas y canjes.
+	Transactions []PosGiftCardTransaction `json:"transactions"`
+	// Fecha de emisión de la tarjeta.
+	CreatedAt string `json:"created_at"`
+}
+
+// PosGiftCardList: Una página de la lista.
+type PosGiftCardList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []PosGiftCard `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// PosGiftCardTransaction: PosGiftCardTransaction.
+type PosGiftCardTransaction struct {
+	// Identificador del movimiento.
+	ID string `json:"id"`
+	// Tipo de movimiento.
+	//
+	// Valores: issue, reload, redeem, refund.
+	Kind string `json:"kind"`
+	// Monto del movimiento en MXN.
+	Amount float64 `json:"amount"`
+	// Saldo restante tras el movimiento.
+	BalanceAfter float64 `json:"balance_after"`
+	// Clave SAT de forma de pago.
+	Method *string `json:"method,omitempty"`
+	// Nota del movimiento.
+	Note *string `json:"note,omitempty"`
+	// Fecha y hora del movimiento.
+	At string `json:"at"`
+}
+
+// PosKdsOrder: Una comanda activa o entregada en la pantalla de cocina y barra (KDS).
+type PosKdsOrder struct {
+	// Identificador de la comanda en pantalla.
+	ID string `json:"id"`
+	// Tipo de objeto (`pos_kds_order`).
+	Object string `json:"object"`
+	// true en producción, false en pruebas.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…) dueño de la comanda.
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// Folio consecutivo diario de la comanda.
+	OrderNumber int64 `json:"order_number"`
+	// Nombre de la mesa, barra o pedido.
+	Label string `json:"label"`
+	// Estación asignada.
+	//
+	// Valores: all, cocina, barra.
+	Station string `json:"station"`
+	// Estado actual en pantalla.
+	//
+	// Valores: pending, preparing, ready, bumped, cancelled.
+	Status string `json:"status"`
+	// Prioridad (`normal` o `rush`).
+	//
+	// Valores: normal, rush.
+	Priority string `json:"priority"`
+	// Caja que envió la comanda.
+	RegisterName *string `json:"register_name,omitempty"`
+	// Nota general de la comanda.
+	Note *string `json:"note,omitempty"`
+	// Artículos de la comanda.
+	Items []PosKdsOrderItem `json:"items"`
+	// Hora en que pasó a preparación.
+	StartedAt *string `json:"started_at,omitempty"`
+	// Hora en que quedó lista.
+	ReadyAt *string `json:"ready_at,omitempty"`
+	// Hora en que se entregó y retiró.
+	BumpedAt *string `json:"bumped_at,omitempty"`
+	// Hora de recepción en pantalla.
+	CreatedAt string `json:"created_at"`
+}
+
+// PosKdsOrderItem: PosKdsOrderItem.
+type PosKdsOrderItem struct {
+	// Nombre del platillo o bebida.
+	Description string `json:"description"`
+	// Cantidad solicitada.
+	Quantity float64 `json:"quantity"`
+	// Estación del artículo.
+	//
+	// Valores: cocina, barra.
+	Station string `json:"station"`
+	// Nota o modificador.
+	Note *string `json:"note,omitempty"`
+	// Si ya fue marcado como preparado.
+	Done bool `json:"done"`
+}
+
+// PosKdsOrderList: Una página de la lista.
+type PosKdsOrderList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []PosKdsOrder `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// PosLoyaltyAccount: Cuenta de puntos de lealtad de un cliente frecuente en Punto de venta.
+type PosLoyaltyAccount struct {
+	// Identificador de la cuenta de lealtad.
+	ID string `json:"id"`
+	// Tipo de objeto (`pos_loyalty_account`).
+	Object string `json:"object"`
+	// true en producción, false en pruebas.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…) dueño del programa.
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// Código de cliente frecuente (`LY-XXXXXX`).
+	Code string `json:"code"`
+	// Nombre del cliente.
+	CustomerName string `json:"customer_name"`
+	// Correo del cliente.
+	CustomerEmail *string `json:"customer_email,omitempty"`
+	// Teléfono del cliente.
+	CustomerPhone *string `json:"customer_phone,omitempty"`
+	// RFC del cliente.
+	CustomerTaxID *string `json:"customer_tax_id,omitempty"`
+	// Saldo actual de puntos disponibles.
+	PointsBalance int64 `json:"points_balance"`
+	// Total histórico de puntos acumulados.
+	LifetimeEarned int64 `json:"lifetime_earned"`
+	// Total histórico de puntos canjeados.
+	LifetimeRedeemed int64 `json:"lifetime_redeemed"`
+	// Número de compras acumuladas.
+	Visits int64 `json:"visits"`
+	// Fecha de la última compra con puntos.
+	LastVisitAt *string `json:"last_visit_at,omitempty"`
+	// Estado de la cuenta.
+	//
+	// Valores: active, suspended.
+	Status string `json:"status"`
+	// Fecha de inscripción al programa.
+	CreatedAt string `json:"created_at"`
+}
+
+// PosLoyaltyAccountList: Una página de la lista.
+type PosLoyaltyAccountList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []PosLoyaltyAccount `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// PosRegister: Una caja registradora configurada en Punto de venta.
+type PosRegister struct {
+	// Identificador único de la caja.
+	ID string `json:"id"`
+	// Tipo de objeto (`pos_register`).
+	Object string `json:"object"`
+	// true en producción, false en pruebas.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…) dueño de la caja.
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// Nombre visible de la caja.
+	Name string `json:"name"`
+	// Giro preconfigurado (retail, restaurant, etc.).
+	Preset string `json:"preset"`
+	// Modo de corte (`open`, `blind_reveal`, `blind_strict`).
+	CloseMode string `json:"close_mode"`
+	// Si envía comandas a la pantalla de cocina (KDS).
+	KdsEnabled bool `json:"kds_enabled"`
+	// Si acumula y canjea puntos de lealtad.
+	LoyaltyEnabled bool `json:"loyalty_enabled"`
+	// Si la caja está activa para abrir turnos.
+	Active bool `json:"active"`
+	// Fecha de creación de la caja.
+	CreatedAt string `json:"created_at"`
+}
+
+// PosRegisterList: Una página de la lista.
+type PosRegisterList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []PosRegister `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// PosReport: Resumen de ventas y control operativo de Punto de venta.
+type PosReport struct {
+	// Tipo de objeto (`pos_report`).
+	Object string `json:"object"`
+	// true en producción, false en pruebas.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…) consultado.
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// Periodo consultado.
+	//
+	// Valores: today, 7d, 30d, month.
+	Period string `json:"period"`
+	// Fecha inicial del reporte (AAAA-MM-DD).
+	FromDate string `json:"from_date"`
+	// Fecha final del reporte (AAAA-MM-DD).
+	ToDate string `json:"to_date"`
+	// Ventas brutas del periodo.
+	GrossSales float64 `json:"gross_sales"`
+	// Ventas netas después de devoluciones.
+	NetSales float64 `json:"net_sales"`
+	// Monto total devuelto en el periodo.
+	ReturnsTotal float64 `json:"returns_total"`
+	// Monto total otorgado en descuentos.
+	DiscountsTotal float64 `json:"discounts_total"`
+	// Propinas registradas en el periodo.
+	TipsTotal float64 `json:"tips_total"`
+	// Número de tickets emitidos.
+	TicketCount int64 `json:"ticket_count"`
+	// Ticket promedio del periodo.
+	AverageTicket float64 `json:"average_ticket"`
+	// Suma absoluta de diferencias de caja.
+	CashVarianceAbs float64 `json:"cash_variance_abs"`
+	// Tickets cancelados en el periodo.
+	VoidCount int64 `json:"void_count"`
+	// Alertas operativas o antifraude activas.
+	AlertCount int64 `json:"alert_count"`
+}
+
+// PosSession: Un turno de caja con su apertura, ventas y resultado de Corte Z.
+type PosSession struct {
+	// Identificador del turno o corte de caja.
+	ID string `json:"id"`
+	// Tipo de objeto (`pos_session`).
+	Object string `json:"object"`
+	// true en producción, false en pruebas.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…) dueño del turno.
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// Identificador de la caja asociada.
+	RegisterID *string `json:"register_id,omitempty"`
+	// Nombre de la caja del turno.
+	RegisterName string `json:"register_name"`
+	// Estado del turno (`open` o `closed`).
+	//
+	// Valores: open, closed.
+	Status string `json:"status"`
+	// Modo de cierre del turno.
+	CloseMode string `json:"close_mode"`
+	// Fondo inicial en efectivo al abrir el turno.
+	OpeningCash float64 `json:"opening_cash"`
+	// Efectivo esperado al cierre.
+	ExpectedCash *float64 `json:"expected_cash,omitempty"`
+	// Efectivo contado en el arqueo final.
+	CountedCash *float64 `json:"counted_cash,omitempty"`
+	// Diferencia de caja (sobrante o faltante).
+	CashDifference *float64 `json:"cash_difference,omitempty"`
+	// Cantidad de tickets vendidos en el turno.
+	TicketCount int64 `json:"ticket_count"`
+	// Ventas brutas acumuladas en el turno.
+	GrossSales float64 `json:"gross_sales"`
+	// Fecha y hora de apertura del turno.
+	OpenedAt string `json:"opened_at"`
+	// Fecha y hora de cierre (null si sigue abierto).
+	ClosedAt *string `json:"closed_at,omitempty"`
+}
+
+// PosSessionList: Una página de la lista.
+type PosSessionList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []PosSession `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
 // PostBankMovementParams: los campos de «Registrar un movimiento de banco».
 type PostBankMovementParams struct {
 	// El número de la cuenta del catálogo que va contra Bancos (GET /v1/accounting/accounts).
@@ -17951,9 +18759,9 @@ type RecurringInvoice struct {
 	LastError *RecurringInvoiceLastError `json:"last_error,omitempty"`
 	// Si cada factura se manda al correo del cliente.
 	SendEmail bool `json:"send_email"`
-	// Si quedaron periodos sin timbrar: all los timbra todos, latest solo el más reciente.
+	// Si quedaron periodos sin timbrar: all los timbra todos, latest solo el más reciente, review deja los atrasados en Por revisar y timbra solo el más reciente.
 	//
-	// Valores: all, latest.
+	// Valores: all, latest, review.
 	CatchUp string `json:"catch_up"`
 	// A quién se factura.
 	Customer RecurringInvoiceCustomer `json:"customer"`
@@ -18053,6 +18861,18 @@ type RejectQuoteParams struct {
 type RejectVacationRequestParams struct {
 	// Por qué no se aprueba: el empleado lo ve en su enlace.
 	Note string `json:"note"`
+}
+
+// ReloadPosGiftCardParams: los campos de «Recargar saldo a una tarjeta de regalo».
+type ReloadPosGiftCardParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// Monto a recargar en pesos MXN.
+	Amount float64 `json:"amount"`
+	// Clave SAT de forma de pago de la recarga.
+	Method *string `json:"method,omitempty"`
+	// Nota opcional de la recarga.
+	Note *string `json:"note,omitempty"`
 }
 
 // RemovePayrollDepartmentParams: los campos de «Quitar un departamento».
@@ -21257,8 +22077,8 @@ type SettingChange struct {
 	Issuer StringOr[Issuer] `json:"issuer"`
 	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
 	Livemode bool `json:"livemode"`
-	// El ajuste que cambió, por su id (cobranza.dias-credito, horarios.vigencia-cotizaciones…).
-	Setting string `json:"setting"`
+	// El ajuste que cambió, por su id (cobranza.dias-credito, horarios.vigencia-cotizaciones…; el de una factura recurrente, recurring_invoice.rin_….mode).
+	Setting StringOr[RecurringInvoice] `json:"setting"`
 	// Nombre.
 	Name string `json:"name"`
 	// Lo que tenía antes, como lo escribe la app («30 días», «Encendido»).
@@ -23283,6 +24103,20 @@ type UpdateInvoiceParams struct {
 	//
 	// Valores: 2.7.7.2.1, 2.7.7.2.2, 2.7.7.2.3.
 	CartaPorteExemption *string `json:"carta_porte_exemption,omitempty"`
+	// Complemento Notarios Públicos 1.0 (enajenación o adquisición de bienes inmuebles).
+	Notarios *UpdateInvoiceParamsNotarios `json:"notarios,omitempty"`
+	// Complemento Aerolíneas 1.0 (TUA y otros cargos de transporte aéreo).
+	Aerolineas *UpdateInvoiceParamsAerolineas `json:"aerolineas,omitempty"`
+	// Complemento Compra-Venta de Divisas 1.0 (centros cambiarios y casas de cambio).
+	Divisas *UpdateInvoiceParamsDivisas `json:"divisas,omitempty"`
+	// Complemento Detallista 1.3.1 (sector retail, esquema AMC 8.1).
+	Detallista *UpdateInvoiceParamsDetallista `json:"detallista,omitempty"`
+	// Complemento Obras de Arte y Antigüedades 1.0.
+	ObrasArte *UpdateInvoiceParamsObrasArte `json:"obras_arte,omitempty"`
+	// Complemento Pago en Especie 1.0 (donación de obras de artistas plásticos).
+	PagoEnEspecie *UpdateInvoiceParamsPagoEnEspecie `json:"pago_en_especie,omitempty"`
+	// Complemento Servicios Parciales de Construcción 1.0 (inmuebles destinados a casa habitación).
+	ServicioParcial *UpdateInvoiceParamsServicioParcial `json:"servicio_parcial,omitempty"`
 	// Complemento INE (procesos electorales).
 	INE *UpdateInvoiceParamsINE `json:"ine,omitempty"`
 	// Complemento de leyendas fiscales.
@@ -23309,13 +24143,15 @@ type UpdateInvoiceParams struct {
 	PaymentMethod *string `json:"payment_method,omitempty"`
 	// Con PUE: true si aún no le pagan («Por cobrar» en la app) aunque se pagará este mes.
 	PaidLater *bool `json:"paid_later,omitempty"`
+	// Solo con PPD: el día en que vence esta factura (AAAA-MM-DD), no antes de su fecha, en lugar de su fecha más los días de crédito del cliente. Es solo de esta factura: no cambia los días de crédito del cliente. Sin él, vence según esos días.
+	DueDate *string `json:"due_date,omitempty"`
 	// Moneda, clave ISO 4217 de c_Moneda (MXN, USD, EUR…). Por omisión MXN.
 	Currency *string `json:"currency,omitempty"`
 	// Serie (Serie), hasta 25 caracteres. Cada serie lleva sus propios folios.
 	Series *string `json:"series,omitempty"`
 	// Observaciones que aparecen en el PDF (no van en el XML).
 	Notes *string `json:"notes,omitempty"`
-	// Condiciones de pago (CondicionesDePago), hasta 1,000 caracteres sin «|»: «Crédito a 30 días», «50 % anticipo». Van en el XML y en el PDF; solo en ingresos y egresos. No cambian cuándo vence (due_date usa los días de crédito del cliente).
+	// Condiciones de pago (CondicionesDePago), hasta 1,000 caracteres sin «|»: «Crédito a 30 días», «50 % anticipo». Van en el XML y en el PDF; solo en ingresos y egresos. No cambian cuándo vence (due_date).
 	PaymentTerms *string `json:"payment_terms,omitempty"`
 	// Idioma del PDF: es (por omisión) o en.
 	//
@@ -23339,7 +24175,7 @@ type UpdateInvoiceParams struct {
 	EmailCc *string `json:"email_cc,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
 	Metadata map[string]string `json:"metadata,omitempty"`
-	// Solo en POST /v1/invoices. true: la guarda como borrador (status draft) sin timbrar ni usar timbres, con las mismas revisiones que al timbrar (un error responde invoice_invalid; los avisos vienen en warnings). Se cambia con POST /v1/invoices/{id}, se timbra con POST /v1/invoices/{id}/stamp y se borra con DELETE /v1/invoices/{id}; también aparece en Por facturar de Fiscalisto. Idempotency-Key es opcional: con ella, repetir la solicitud devuelve el mismo borrador. En las demás rutas que reciben una factura no cambia nada.
+	// Solo en POST /v1/invoices. true: la guarda como borrador (status draft) sin timbrar ni usar timbres, con las mismas revisiones que al timbrar (un error responde invoice_invalid; los avisos vienen en warnings). Se cambia con POST /v1/invoices/{id}, se timbra con POST /v1/invoices/{id}/stamp y se borra con DELETE /v1/invoices/{id}; también aparece en Pendientes de Fiscalisto. Idempotency-Key es opcional: con ella, repetir la solicitud devuelve el mismo borrador. En las demás rutas que reciben una factura no cambia nada.
 	Draft *bool `json:"draft,omitempty"`
 	// Solo en POST /v1/invoices. true: responde 202 en cuanto la factura queda guardada con su folio (status processing) y la timbra después de responder; invoice.stamped o invoice.failed dicen cómo terminó. En las demás rutas que reciben una factura no cambia nada.
 	Async *bool `json:"async,omitempty"`
@@ -23349,12 +24185,28 @@ type UpdateInvoiceParams struct {
 type UpdateInvoiceParamsAddenda struct {
 	// type.
 	//
-	// Valores: walmart, soriana, liverpool, homedepot, chedraui, generic.
+	// Valores: walmart, soriana, liverpool, homedepot, chedraui, femsa, coppel, autozone, bimbo, mabe, pemex, cfe, generic.
 	Type string `json:"type"`
 	// values.
 	Values map[string]string `json:"values"`
 	// customer.
 	Customer map[string]string `json:"customer,omitempty"`
+}
+
+// UpdateInvoiceParamsAerolineas: Complemento Aerolíneas 1.0 (TUA y otros cargos de transporte aéreo).
+type UpdateInvoiceParamsAerolineas struct {
+	// Tarifa de Uso de Aeropuerto (TUA).
+	Tua float64 `json:"tua"`
+	// Otros cargos de la aerolínea (OtrosCargos / Cargo).
+	OtherCharges []UpdateInvoiceParamsAerolineasOtherCharge `json:"other_charges,omitempty"`
+}
+
+// UpdateInvoiceParamsAerolineasOtherCharge: UpdateInvoiceParamsAerolineasOtherCharge.
+type UpdateInvoiceParamsAerolineasOtherCharge struct {
+	// Clave de la retención (CveRetenc), c_CveRetenc: 01 servicios profesionales, 05 arrendamiento, 14 dividendos, 16 intereses, 18 pagos al extranjero… Las claves 06, 14 a 24 llevan su complemento, como lo pide el catálogo del SAT (share_sale con 06 y 19, dividends con 14, distributable_remainder con 15, interest, trust_lease, foreign_payment, prize, trust, retirement_plan, mortgage_interest, financial_derivatives); 01, 02, 04 y 05 llevan foreign_payment cuando el receptor es extranjero; la 26 (plataformas tecnológicas) lleva platform, y sus totals y taxes se calculan de las operaciones. 27 y 28 no se pueden emitir aquí.
+	Code string `json:"code"`
+	// Importe.
+	Amount float64 `json:"amount"`
 }
 
 // UpdateInvoiceParamsCartaPorte: Complemento Carta Porte 3.1 (traslado de mercancías).
@@ -24099,6 +24951,46 @@ type UpdateInvoiceParamsCustomerForeign struct {
 	TaxID string `json:"tax_id"`
 }
 
+// UpdateInvoiceParamsDetallista: Complemento Detallista 1.3.1 (sector retail, esquema AMC 8.1).
+type UpdateInvoiceParamsDetallista struct {
+	// Estado del documento Detallista (documentStatus): ORIGINAL, COPY, REEMPLAZA o DELETE.
+	//
+	// Valores: ORIGINAL, COPY, REEMPLAZA, DELETE.
+	DocumentStatus *string `json:"document_status,omitempty"`
+	// Número de orden de compra (orderIdentification / referenceIdentification ON).
+	OrderNumber string `json:"order_number"`
+	// Fecha de la orden de compra (ReferenceDate), AAAA-MM-DD.
+	OrderDate *string `json:"order_date,omitempty"`
+	// Folio de recepción o entrega (DeliveryNote / referenceIdentification).
+	DeliveryNote *string `json:"delivery_note,omitempty"`
+	// Fecha de recepción o entrega (DeliveryNote / ReferenceDate), AAAA-MM-DD.
+	DeliveryDate *string `json:"delivery_date,omitempty"`
+	// GLN del comprador (buyer / gln), 13 dígitos GS1.
+	BuyerGln string `json:"buyer_gln"`
+	// Departamento o contacto del comprador (buyer / contactInformation).
+	BuyerContact *string `json:"buyer_contact,omitempty"`
+	// GLN del proveedor (seller / gln), 13 dígitos GS1.
+	SellerGln string `json:"seller_gln"`
+	// Número de proveedor asignado por el comprador (alternatePartyIdentification).
+	SellerID string `json:"seller_id"`
+	// GLN del lugar de entrega (shipTo / gln), 13 dígitos GS1.
+	ShipToGln *string `json:"ship_to_gln,omitempty"`
+	// Nombre del lugar de entrega (shipTo / nameAndAddress / name).
+	ShipToName *string `json:"ship_to_name,omitempty"`
+	// Plazo de pago en días (paymentTerms).
+	PaymentDays *int64 `json:"payment_days,omitempty"`
+	// Códigos de barras GTIN (8 a 14 dígitos) por concepto, en el orden de items.
+	LineGtins []string `json:"line_gtins,omitempty"`
+}
+
+// UpdateInvoiceParamsDivisas: Complemento Compra-Venta de Divisas 1.0 (centros cambiarios y casas de cambio).
+type UpdateInvoiceParamsDivisas struct {
+	// Tipo de operación cambiaria (tipoOperacion): compra o venta.
+	//
+	// Valores: compra, venta.
+	OperationType string `json:"operation_type"`
+}
+
 // UpdateInvoiceParamsDonation: Complemento de donatarias: un recibo de donativo. El emisor debe ser donataria (tax_system 603) con su oficio en donation_authorization (POST /v1/issuers/{id}).
 type UpdateInvoiceParamsDonation struct {
 	// true si el donativo es en especie (bienes): va con forma de pago 12 (dación en pago) y un concepto por cada tipo de bien.
@@ -24299,12 +25191,200 @@ type UpdateInvoiceParamsLocalTax struct {
 	Amount float64 `json:"amount"`
 }
 
+// UpdateInvoiceParamsNotarios: Complemento Notarios Públicos 1.0 (enajenación o adquisición de bienes inmuebles).
+type UpdateInvoiceParamsNotarios struct {
+	// Inmuebles objeto de la operación (DescInmuebles).
+	Properties []UpdateInvoiceParamsNotariosProperty `json:"properties"`
+	// Datos de la operación notarial (DatosOperacion).
+	Operation UpdateInvoiceParamsNotariosOperation `json:"operation"`
+	// Datos del notario público (DatosNotario).
+	Notary UpdateInvoiceParamsNotariosNotary `json:"notary"`
+	// Datos del enajenante o copropietarios enajenantes (DatosEnajenante).
+	Seller UpdateInvoiceParamsNotariosSeller `json:"seller"`
+	// Datos del adquirente o copropietarios adquirentes (DatosAdquiriente).
+	Buyer UpdateInvoiceParamsNotariosBuyer `json:"buyer"`
+}
+
+// UpdateInvoiceParamsNotariosBuyer: Datos del adquirente o copropietarios adquirentes (DatosAdquiriente).
+type UpdateInvoiceParamsNotariosBuyer struct {
+	// true si hay copropiedad o sociedad conyugal (CoproSocConyugalE).
+	CoOwnership bool `json:"co_ownership"`
+	// Personas que intervienen como enajenantes o adquirentes.
+	Parties []UpdateInvoiceParamsNotariosBuyerParty `json:"parties"`
+}
+
+// UpdateInvoiceParamsNotariosBuyerParty: UpdateInvoiceParamsNotariosBuyerParty.
+type UpdateInvoiceParamsNotariosBuyerParty struct {
+	// Nombre.
+	Name string `json:"name"`
+	// Apellido paterno (ApellidoPaterno).
+	PaternalSurname *string `json:"paternal_surname,omitempty"`
+	// Apellido materno (ApellidoMaterno).
+	MaternalSurname *string `json:"maternal_surname,omitempty"`
+	// RFC (Rfc), 12 caracteres una persona moral y 13 una física.
+	TaxID string `json:"tax_id"`
+	// CURP, 18 caracteres.
+	CURP *string `json:"curp,omitempty"`
+	// Porcentaje de participación en copropiedad o sociedad conyugal (Porcentaje).
+	Percentage *float64 `json:"percentage,omitempty"`
+}
+
+// UpdateInvoiceParamsNotariosNotary: Datos del notario público (DatosNotario).
+type UpdateInvoiceParamsNotariosNotary struct {
+	// CURP, 18 caracteres.
+	CURP string `json:"curp"`
+	// Número de notaría (NumNotaria).
+	NotaryNumber int64 `json:"notary_number"`
+	// Entidad federativa donde trabaja (ClaveEntFed): JAL, CMX, NLE…
+	State string `json:"state"`
+	// Adscripción del notario (Adscripcion).
+	Adscription *string `json:"adscription,omitempty"`
+}
+
+// UpdateInvoiceParamsNotariosOperation: Datos de la operación notarial (DatosOperacion).
+type UpdateInvoiceParamsNotariosOperation struct {
+	// Número de instrumento notarial (NumInstrumentoNotarial).
+	InstrumentNumber int64 `json:"instrument_number"`
+	// Fecha de emisión (Fecha), hora de la Ciudad de México.
+	Date string `json:"date"`
+	// Importe.
+	Amount float64 `json:"amount"`
+	// Suma de los importes antes de impuestos y descuentos (SubTotal).
+	Subtotal float64 `json:"subtotal"`
+	// IVA trasladado en la operación inmobiliaria (IVA), importe en pesos.
+	IVA float64 `json:"iva"`
+}
+
+// UpdateInvoiceParamsNotariosProperty: UpdateInvoiceParamsNotariosProperty.
+type UpdateInvoiceParamsNotariosProperty struct {
+	// Tipo de inmueble (TipoInmueble): 01 terreno, 02 terreno comercial, 03 construcción habitacional, 04 comercial, 05 otro.
+	//
+	// Valores: 01, 02, 03, 04, 05.
+	Type string `json:"type"`
+	// Calle (Calle).
+	Street string `json:"street"`
+	// Número exterior (NumeroExterior).
+	Exterior *string `json:"exterior,omitempty"`
+	// Número interior (NumeroInterior).
+	Interior *string `json:"interior,omitempty"`
+	// Colonia (Colonia), en el extranjero como texto.
+	Colony *string `json:"colony,omitempty"`
+	// Localidad (Localidad), en el extranjero como texto.
+	Locality *string `json:"locality,omitempty"`
+	// Referencia de ubicación del inmueble (Referencia).
+	Reference *string `json:"reference,omitempty"`
+	// Municipio (Municipio), en el extranjero como texto.
+	Municipality string `json:"municipality"`
+	// Entidad federativa donde trabaja (ClaveEntFed): JAL, CMX, NLE…
+	State string `json:"state"`
+	// Clave de país del inmueble (Pais), 3 letras de c_Pais (por omisión MEX).
+	Country *string `json:"country,omitempty"`
+	// Código postal del domicilio fiscal, 5 dígitos, como en la constancia de situación fiscal. El de un emisor es el lugar de expedición (LugarExpedicion) de sus comprobantes.
+	Zip string `json:"zip"`
+}
+
+// UpdateInvoiceParamsNotariosSeller: Datos del enajenante o copropietarios enajenantes (DatosEnajenante).
+type UpdateInvoiceParamsNotariosSeller struct {
+	// true si hay copropiedad o sociedad conyugal (CoproSocConyugalE).
+	CoOwnership bool `json:"co_ownership"`
+	// Personas que intervienen como enajenantes o adquirentes.
+	Parties []UpdateInvoiceParamsNotariosSellerParty `json:"parties"`
+}
+
+// UpdateInvoiceParamsNotariosSellerParty: UpdateInvoiceParamsNotariosSellerParty.
+type UpdateInvoiceParamsNotariosSellerParty struct {
+	// Nombre.
+	Name string `json:"name"`
+	// Apellido paterno (ApellidoPaterno).
+	PaternalSurname *string `json:"paternal_surname,omitempty"`
+	// Apellido materno (ApellidoMaterno).
+	MaternalSurname *string `json:"maternal_surname,omitempty"`
+	// RFC (Rfc), 12 caracteres una persona moral y 13 una física.
+	TaxID string `json:"tax_id"`
+	// CURP, 18 caracteres.
+	CURP *string `json:"curp,omitempty"`
+	// Porcentaje de participación en copropiedad o sociedad conyugal (Porcentaje).
+	Percentage *float64 `json:"percentage,omitempty"`
+}
+
+// UpdateInvoiceParamsObrasArte: Complemento Obras de Arte y Antigüedades 1.0.
+type UpdateInvoiceParamsObrasArte struct {
+	// Tipo de bien (TipoBien): 01 pintura, 02 grabado, 03 escultura, 04 otros.
+	//
+	// Valores: 01, 02, 03, 04.
+	AssetType string `json:"asset_type"`
+	// Descripción cuando TipoBien es 04 otros (OtrosTipoBien).
+	OtherAssetType *string `json:"other_asset_type,omitempty"`
+	// Título adquirido (TituloAdquirido): 01 compra, 02 herencia, 03 legado, 04 donación, 05 otros.
+	//
+	// Valores: 01, 02, 03, 04, 05.
+	TitleAcquired string `json:"title_acquired"`
+	// Descripción cuando TituloAdquirido es 05 otros (OtrosTituloAdquirido).
+	OtherTitleAcquired *string `json:"other_title_acquired,omitempty"`
+	// Suma de los importes antes de impuestos y descuentos (SubTotal).
+	Subtotal *float64 `json:"subtotal,omitempty"`
+	// IVA trasladado en la enajenación de la obra de arte (IVA), importe en pesos.
+	IVA *float64 `json:"iva,omitempty"`
+	// Fecha de adquisición de la obra (FechaAdquisicion), AAAA-MM-DD.
+	AcquisitionDate string `json:"acquisition_date"`
+	// Características de la obra o pieza (CaracterísticasDeObraoPieza): 01 original a 07 sin fecha.
+	//
+	// Valores: 01, 02, 03, 04, 05, 06, 07.
+	Characteristics string `json:"characteristics"`
+}
+
+// UpdateInvoiceParamsPagoEnEspecie: Complemento Pago en Especie 1.0 (donación de obras de artistas plásticos).
+type UpdateInvoiceParamsPagoEnEspecie struct {
+	// Clave de inscripción al Padrón de Artistas Plásticos (CvePIC).
+	CvePic string `json:"cve_pic"`
+	// Folio de solicitud de donación (FolioSolDon), formato PE-00-00000.
+	FolioSolDon string `json:"folio_sol_don"`
+	// Nombre de la pieza de arte (PzaArtNombre).
+	ArtPieceName string `json:"art_piece_name"`
+	// Técnica de producción de la pieza (PzaArtTecn).
+	ArtPieceTechnique string `json:"art_piece_technique"`
+	// Año de producción de la pieza (PzaArtAProd), 4 dígitos.
+	ArtPieceYear string `json:"art_piece_year"`
+	// Dimensiones de la pieza (PzaArtDim).
+	ArtPieceDimensions string `json:"art_piece_dimensions"`
+}
+
 // UpdateInvoiceParamsRelated: CFDI relacionados (CfdiRelacionados): tipo de relación de c_TipoRelacion y los UUID.
 type UpdateInvoiceParamsRelated struct {
 	// Tipo de relación (TipoRelacion): 01 nota de crédito, 03 devolución, 04 sustitución, 07 anticipo…
 	Relationship string `json:"relationship"`
 	// Folios fiscales relacionados.
 	Uuids []string `json:"uuids"`
+}
+
+// UpdateInvoiceParamsServicioParcial: Complemento Servicios Parciales de Construcción 1.0 (inmuebles destinados a casa habitación).
+type UpdateInvoiceParamsServicioParcial struct {
+	// Número de permiso, licencia o autorización de construcción (NumPerLicoAut).
+	PermitNumber string `json:"permit_number"`
+	// Domicilio del inmueble en construcción (Inmueble).
+	Property UpdateInvoiceParamsServicioParcialProperty `json:"property"`
+}
+
+// UpdateInvoiceParamsServicioParcialProperty: Domicilio del inmueble en construcción (Inmueble).
+type UpdateInvoiceParamsServicioParcialProperty struct {
+	// Calle (Calle).
+	Street string `json:"street"`
+	// Número exterior (NumeroExterior).
+	Exterior *string `json:"exterior,omitempty"`
+	// Número interior (NumeroInterior).
+	Interior *string `json:"interior,omitempty"`
+	// Colonia (Colonia), en el extranjero como texto.
+	Colony *string `json:"colony,omitempty"`
+	// Localidad (Localidad), en el extranjero como texto.
+	Locality *string `json:"locality,omitempty"`
+	// Referencia de ubicación del inmueble (Referencia).
+	Reference *string `json:"reference,omitempty"`
+	// Municipio (Municipio), en el extranjero como texto.
+	Municipality string `json:"municipality"`
+	// Entidad federativa donde trabaja (ClaveEntFed): JAL, CMX, NLE…
+	State string `json:"state"`
+	// Código postal del domicilio fiscal, 5 dígitos, como en la constancia de situación fiscal. El de un emisor es el lugar de expedición (LugarExpedicion) de sus comprobantes.
+	Zip string `json:"zip"`
 }
 
 // UpdateIssuerBrandingParams: los campos de «Cambiar el diseño del PDF».
@@ -24315,7 +25395,7 @@ type UpdateIssuerBrandingParams struct {
 	//
 	// Valores: clasico, moderno, compacto, minimalista.
 	PDFStyle *string `json:"pdf_style,omitempty"`
-	// Color del PDF, como #2563EB. null: el de Fiscalisto (#5B48EE).
+	// Color del PDF, como #2563EB. null: el de Fiscalisto (#0B7C77).
 	PDFColor *string `json:"pdf_color,omitempty"`
 }
 
@@ -24523,6 +25603,22 @@ type UpdatePayrollVacancyParams struct {
 	SalaryMax *float64 `json:"salary_max,omitempty"`
 	// Estado donde trabajará, como c_Estado (NLE, CMX…), para su impuesto sobre nómina; null para el de su jefe o el de la mayoría.
 	State *string `json:"state,omitempty"`
+}
+
+// UpdatePosKdsOrderParams: los campos de «Actualizar estado o prioridad de una comanda KDS».
+type UpdatePosKdsOrderParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// Nuevo estado de la comanda en pantalla.
+	//
+	// Valores: pending, preparing, ready, bumped, cancelled.
+	Status *string `json:"status,omitempty"`
+	// Cambiar prioridad (`normal` o `rush`).
+	//
+	// Valores: normal, rush.
+	Priority *string `json:"priority,omitempty"`
+	// Índice del artículo (base 0) a marcar o desmarcar como listo.
+	ToggleItemIndex *int64 `json:"toggle_item_index,omitempty"`
 }
 
 // UpdatePrepaidExpenseParams: los campos de «Amortizar una factura pagada por anticipado».
@@ -24871,9 +25967,9 @@ type UpdateRecurringInvoiceParams struct {
 	Invoice *UpdateRecurringInvoiceParamsInvoice `json:"invoice,omitempty"`
 	// true para mandar el PDF y el XML por correo al timbrar, con el diseño de Fiscalisto. Por omisión no se envía. A un cliente con «Enviar al timbrar: Nunca» no se le envía aunque sea true: warnings lo dice y POST /v1/invoices/{id}/send sí se la manda.
 	SendEmail *bool `json:"send_email,omitempty"`
-	// Si quedaron periodos sin timbrar: all los timbra todos, cada uno con su mes; latest solo el más reciente.
+	// Si quedaron periodos sin timbrar: all los timbra todos, cada uno con su mes; latest solo el más reciente; review deja los atrasados en Por revisar y timbra solo el más reciente.
 	//
-	// Valores: all, latest.
+	// Valores: all, latest, review.
 	CatchUp *string `json:"catch_up,omitempty"`
 	// false la pausa; true la reanuda desde hoy, sin timbrar las fechas que pasaron en pausa.
 	Active *bool `json:"active,omitempty"`
@@ -24905,6 +26001,20 @@ type UpdateRecurringInvoiceParamsInvoice struct {
 	//
 	// Valores: 2.7.7.2.1, 2.7.7.2.2, 2.7.7.2.3.
 	CartaPorteExemption *string `json:"carta_porte_exemption,omitempty"`
+	// Complemento Notarios Públicos 1.0 (enajenación o adquisición de bienes inmuebles).
+	Notarios *InvoiceCreateNotarios `json:"notarios,omitempty"`
+	// Complemento Aerolíneas 1.0 (TUA y otros cargos de transporte aéreo).
+	Aerolineas *InvoiceCreateAerolineas `json:"aerolineas,omitempty"`
+	// Complemento Compra-Venta de Divisas 1.0 (centros cambiarios y casas de cambio).
+	Divisas *InvoiceCreateDivisas `json:"divisas,omitempty"`
+	// Complemento Detallista 1.3.1 (sector retail, esquema AMC 8.1).
+	Detallista *InvoiceCreateDetallista `json:"detallista,omitempty"`
+	// Complemento Obras de Arte y Antigüedades 1.0.
+	ObrasArte *InvoiceCreateObrasArte `json:"obras_arte,omitempty"`
+	// Complemento Pago en Especie 1.0 (donación de obras de artistas plásticos).
+	PagoEnEspecie *InvoiceCreatePagoEnEspecie `json:"pago_en_especie,omitempty"`
+	// Complemento Servicios Parciales de Construcción 1.0 (inmuebles destinados a casa habitación).
+	ServicioParcial *InvoiceCreateServicioParcial `json:"servicio_parcial,omitempty"`
 	// Complemento INE (procesos electorales).
 	INE *InvoiceCreateINE `json:"ine,omitempty"`
 	// Complemento de leyendas fiscales.
@@ -24931,13 +26041,15 @@ type UpdateRecurringInvoiceParamsInvoice struct {
 	PaymentMethod *string `json:"payment_method,omitempty"`
 	// Con PUE: true si aún no le pagan («Por cobrar» en la app) aunque se pagará este mes.
 	PaidLater *bool `json:"paid_later,omitempty"`
+	// Solo con PPD: el día en que vence esta factura (AAAA-MM-DD), no antes de su fecha, en lugar de su fecha más los días de crédito del cliente. Es solo de esta factura: no cambia los días de crédito del cliente. Sin él, vence según esos días.
+	DueDate *string `json:"due_date,omitempty"`
 	// Moneda, clave ISO 4217 de c_Moneda (MXN, USD, EUR…). Por omisión MXN.
 	Currency *string `json:"currency,omitempty"`
 	// Serie (Serie), hasta 25 caracteres. Cada serie lleva sus propios folios.
 	Series *string `json:"series,omitempty"`
 	// Observaciones que aparecen en el PDF (no van en el XML).
 	Notes *string `json:"notes,omitempty"`
-	// Condiciones de pago (CondicionesDePago), hasta 1,000 caracteres sin «|»: «Crédito a 30 días», «50 % anticipo». Van en el XML y en el PDF; solo en ingresos y egresos. No cambian cuándo vence (due_date usa los días de crédito del cliente).
+	// Condiciones de pago (CondicionesDePago), hasta 1,000 caracteres sin «|»: «Crédito a 30 días», «50 % anticipo». Van en el XML y en el PDF; solo en ingresos y egresos. No cambian cuándo vence (due_date).
 	PaymentTerms *string `json:"payment_terms,omitempty"`
 	// Idioma del PDF: es (por omisión) o en.
 	//
@@ -24961,7 +26073,7 @@ type UpdateRecurringInvoiceParamsInvoice struct {
 	EmailCc *string `json:"email_cc,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
 	Metadata map[string]string `json:"metadata,omitempty"`
-	// Solo en POST /v1/invoices. true: la guarda como borrador (status draft) sin timbrar ni usar timbres, con las mismas revisiones que al timbrar (un error responde invoice_invalid; los avisos vienen en warnings). Se cambia con POST /v1/invoices/{id}, se timbra con POST /v1/invoices/{id}/stamp y se borra con DELETE /v1/invoices/{id}; también aparece en Por facturar de Fiscalisto. Idempotency-Key es opcional: con ella, repetir la solicitud devuelve el mismo borrador. En las demás rutas que reciben una factura no cambia nada.
+	// Solo en POST /v1/invoices. true: la guarda como borrador (status draft) sin timbrar ni usar timbres, con las mismas revisiones que al timbrar (un error responde invoice_invalid; los avisos vienen en warnings). Se cambia con POST /v1/invoices/{id}, se timbra con POST /v1/invoices/{id}/stamp y se borra con DELETE /v1/invoices/{id}; también aparece en Pendientes de Fiscalisto. Idempotency-Key es opcional: con ella, repetir la solicitud devuelve el mismo borrador. En las demás rutas que reciben una factura no cambia nada.
 	Draft *bool `json:"draft,omitempty"`
 	// Solo en POST /v1/invoices. true: responde 202 en cuanto la factura queda guardada con su folio (status processing) y la timbra después de responder; invoice.stamped o invoice.failed dicen cómo terminó. En las demás rutas que reciben una factura no cambia nada.
 	Async *bool `json:"async,omitempty"`

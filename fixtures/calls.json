@@ -3343,6 +3343,94 @@
 		"java": "issuers.updateSelfInvoicing",
 		"ruby": "issuers.update_self_invoicing"
 	},
+	"GET /v1/pos/registers": {
+		"python": "pos.list_registers",
+		"php": "pos->listRegisters",
+		"dotnet": "Pos.ListRegistersAsync",
+		"go": "Pos.ListRegisters",
+		"java": "pos.listRegisters",
+		"ruby": "pos.list_registers"
+	},
+	"GET /v1/pos/sessions": {
+		"python": "pos.list_sessions",
+		"php": "pos->listSessions",
+		"dotnet": "Pos.ListSessionsAsync",
+		"go": "Pos.ListSessions",
+		"java": "pos.listSessions",
+		"ruby": "pos.list_sessions"
+	},
+	"GET /v1/pos/reports": {
+		"python": "pos.get_report",
+		"php": "pos->getReport",
+		"dotnet": "Pos.GetReportAsync",
+		"go": "Pos.GetReport",
+		"java": "pos.getReport",
+		"ruby": "pos.get_report"
+	},
+	"GET /v1/pos/kds": {
+		"python": "pos.list_kds_orders",
+		"php": "pos->listKdsOrders",
+		"dotnet": "Pos.ListKdsOrdersAsync",
+		"go": "Pos.ListKdsOrders",
+		"java": "pos.listKdsOrders",
+		"ruby": "pos.list_kds_orders"
+	},
+	"POST /v1/pos/kds": {
+		"python": "pos.create_kds_order",
+		"php": "pos->createKdsOrder",
+		"dotnet": "Pos.CreateKdsOrderAsync",
+		"go": "Pos.CreateKdsOrder",
+		"java": "pos.createKdsOrder",
+		"ruby": "pos.create_kds_order"
+	},
+	"POST /v1/pos/kds/{id}/status": {
+		"python": "pos.update_kds_order",
+		"php": "pos->updateKdsOrder",
+		"dotnet": "Pos.UpdateKdsOrderAsync",
+		"go": "Pos.UpdateKdsOrder",
+		"java": "pos.updateKdsOrder",
+		"ruby": "pos.update_kds_order"
+	},
+	"GET /v1/pos/gift_cards": {
+		"python": "pos.list_gift_cards",
+		"php": "pos->listGiftCards",
+		"dotnet": "Pos.ListGiftCardsAsync",
+		"go": "Pos.ListGiftCards",
+		"java": "pos.listGiftCards",
+		"ruby": "pos.list_gift_cards"
+	},
+	"POST /v1/pos/gift_cards": {
+		"python": "pos.create_gift_card",
+		"php": "pos->createGiftCard",
+		"dotnet": "Pos.CreateGiftCardAsync",
+		"go": "Pos.CreateGiftCard",
+		"java": "pos.createGiftCard",
+		"ruby": "pos.create_gift_card"
+	},
+	"POST /v1/pos/gift_cards/{code}/reload": {
+		"python": "pos.reload_gift_card",
+		"php": "pos->reloadGiftCard",
+		"dotnet": "Pos.ReloadGiftCardAsync",
+		"go": "Pos.ReloadGiftCard",
+		"java": "pos.reloadGiftCard",
+		"ruby": "pos.reload_gift_card"
+	},
+	"GET /v1/pos/loyalty": {
+		"python": "pos.list_loyalty_accounts",
+		"php": "pos->listLoyaltyAccounts",
+		"dotnet": "Pos.ListLoyaltyAccountsAsync",
+		"go": "Pos.ListLoyaltyAccounts",
+		"java": "pos.listLoyaltyAccounts",
+		"ruby": "pos.list_loyalty_accounts"
+	},
+	"POST /v1/pos/loyalty": {
+		"python": "pos.create_loyalty_account",
+		"php": "pos->createLoyaltyAccount",
+		"dotnet": "Pos.CreateLoyaltyAccountAsync",
+		"go": "Pos.CreateLoyaltyAccount",
+		"java": "pos.createLoyaltyAccount",
+		"ruby": "pos.create_loyalty_account"
+	},
 	"GET /v1/accounting/journal_entries": {
 		"python": "accounting.journal_entries",
 		"php": "accounting->journalEntries",

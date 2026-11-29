@@ -212,6 +212,8 @@ type services struct {
 	SatRefreshes *SatRefreshesService
 	// Autofactura.
 	Tickets *TicketsService
+	// Punto de venta.
+	Pos *PosService
 	// Contabilidad.
 	Accounting *AccountingService
 	// Contabilidad.
@@ -379,6 +381,7 @@ func (s *services) init(c *Client) {
 	s.SatDeclarations = &SatDeclarationsService{c}
 	s.SatRefreshes = &SatRefreshesService{c}
 	s.Tickets = &TicketsService{c}
+	s.Pos = &PosService{c}
 	s.Accounting = &AccountingService{c}
 	s.ManualEntries = &ManualEntriesService{c}
 	s.AutomaticEntries = &AutomaticEntriesService{c}
@@ -973,7 +976,7 @@ type SettingChangesService struct{ c *Client }
 
 // List: Listar los cambios a los ajustes
 //
-// Como Ajustes › Cambios en la app: cada ajuste de la empresa que alguien cambió (por ahora la cobranza automática y los horarios), de qué a qué, quién, por dónde y cuándo, del más reciente al más antiguo. Valen para toda la empresa: cualquiera de sus emisores lee los mismos.
+// Como Ajustes › Cambios en la app: cada ajuste de la empresa que alguien cambió (la cobranza automática, los horarios, cuándo se piden aprobaciones, los pasos de aprobación de cada flujo, el flujo de compras y cada factura recurrente), de qué a qué, quién, por dónde y cuándo, del más reciente al más antiguo. Valen para toda la empresa: cualquiera de sus emisores lee los mismos.
 //
 // GET /v1/setting_changes
 //
@@ -2407,7 +2410,7 @@ type PayrollBankFilesService struct{ c *Client }
 
 // Create: Archivo para pagar la nómina en el banco
 //
-// El archivo de dispersión que paga el neto de cada empleado desde el portal de su banco: BBVA (Net Cash), Banamex (BancaNet, layout D), Banorte (Banorte en su Empresa), Santander (Enlace) o un CSV de SPEI para cualquier banco. Toma los recibos de nómina timbrados (y no cancelados) con esa fecha de pago, los suma por empleado y le paga a la CLABE de su ficha (clabe en el empleado): a la misma institución por cuenta, a otra por SPEI. No cobra ni mueve dinero: usted lo sube al banco y lo autoriza ahí. Quien no se puede pagar (sin CLABE, otro banco en Santander) va en excluded con su razón. Suba el primero como prueba: cada portal lo valida antes de cargar nada.
+// El archivo de dispersión que paga el neto de cada empleado desde el portal de su banco: BBVA (Net Cash), Banamex (BancaNet, layout D), Banorte (Banorte en su Empresa), Santander (Enlace), HSBC (HSBCnet), Scotiabank (ScotiaWeb), Inbursa (Inbursa en la Red), BanBajío (BajíoNet), Afirme (AfirmeNet) o un CSV de SPEI para cualquier banco. Toma los recibos de nómina timbrados (y no cancelados) con esa fecha de pago, los suma por empleado y le paga a la CLABE de su ficha (clabe en el empleado): a la misma institución por cuenta, a otra por SPEI. No cobra ni mueve dinero: usted lo sube al banco y lo autoriza ahí. Quien no se puede pagar (sin CLABE, otro banco en Santander) va en excluded con su razón. Suba el primero como prueba: cada portal lo valida antes de cargar nada.
 //
 // POST /v1/payroll_bank_files
 //
@@ -6952,6 +6955,174 @@ func (s *TicketsService) Get(ctx context.Context, id string, opts ...RequestOpti
 func (s *TicketsService) Cancel(ctx context.Context, id string, opts ...RequestOption) (*Ticket, error) {
 	out := new(Ticket)
 	if err := s.c.do(ctx, "DELETE", "/v1/tickets/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// PosService: Punto de venta (client.Pos).
+type PosService struct{ c *Client }
+
+// ListRegisters: Listar cajas de Punto de venta
+//
+// Las cajas registradoras configuradas del emisor, con su giro, modo de corte y banderas de KDS y lealtad.
+//
+// GET /v1/pos/registers
+//
+// https://fiscalisto.com/docs/api/referencia/punto-de-venta/list-pos-registers
+func (s *PosService) ListRegisters(ctx context.Context, params *ListPosRegistersParams, opts ...RequestOption) (*PosRegisterList, error) {
+	out := new(PosRegisterList)
+	if err := s.c.do(ctx, "GET", "/v1/pos/registers", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ListSessions: Listar turnos y cortes de caja
+//
+// Los turnos abiertos y cerrados de las cajas del emisor, con ventas brutas, fondo inicial y diferencias de Corte Z.
+//
+// GET /v1/pos/sessions
+//
+// https://fiscalisto.com/docs/api/referencia/punto-de-venta/list-pos-sessions
+func (s *PosService) ListSessions(ctx context.Context, params *ListPosSessionsParams, opts ...RequestOption) (*PosSessionList, error) {
+	out := new(PosSessionList)
+	if err := s.c.do(ctx, "GET", "/v1/pos/sessions", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// GetReport: Consultar reporte operativo de Punto de venta
+//
+// Resumen de ventas brutas, ventas netas, devoluciones, descuentos, propinas, ticket promedio y alertas antifraude del periodo.
+//
+// GET /v1/pos/reports
+//
+// https://fiscalisto.com/docs/api/referencia/punto-de-venta/get-pos-report
+func (s *PosService) GetReport(ctx context.Context, params *GetPosReportParams, opts ...RequestOption) (*PosReport, error) {
+	out := new(PosReport)
+	if err := s.c.do(ctx, "GET", "/v1/pos/reports", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ListKdsOrders: Listar comandas activas en cocina y barra (KDS)
+//
+// Las comandas pendientes, en preparación o listas en la pantalla de cocina y barra (KDS), filtrables por estación.
+//
+// GET /v1/pos/kds
+//
+// https://fiscalisto.com/docs/api/referencia/punto-de-venta/list-pos-kds-orders
+func (s *PosService) ListKdsOrders(ctx context.Context, params *ListPosKdsOrdersParams, opts ...RequestOption) (*PosKdsOrderList, error) {
+	out := new(PosKdsOrderList)
+	if err := s.c.do(ctx, "GET", "/v1/pos/kds", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// CreateKdsOrder: Enviar comanda a la pantalla de cocina o barra (KDS)
+//
+// Crea una nueva comanda en el tablero KDS y clasifica automáticamente cada platillo entre cocina y barra.
+//
+// POST /v1/pos/kds
+//
+// https://fiscalisto.com/docs/api/referencia/punto-de-venta/create-pos-kds-order
+func (s *PosService) CreateKdsOrder(ctx context.Context, params *CreatePosKdsOrderParams, opts ...RequestOption) (*PosKdsOrder, error) {
+	out := new(PosKdsOrder)
+	if err := s.c.do(ctx, "POST", "/v1/pos/kds", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// UpdateKdsOrder: Actualizar estado o prioridad de una comanda KDS
+//
+// Cambia el estado de la comanda (`pending`, `preparing`, `ready`, `bumped`, `cancelled`), su prioridad o marca un artículo individual.
+//
+// POST /v1/pos/kds/{id}/status
+//
+// https://fiscalisto.com/docs/api/referencia/punto-de-venta/update-pos-kds-order
+func (s *PosService) UpdateKdsOrder(ctx context.Context, id string, params *UpdatePosKdsOrderParams, opts ...RequestOption) (*PosKdsOrder, error) {
+	out := new(PosKdsOrder)
+	if err := s.c.do(ctx, "POST", "/v1/pos/kds/"+url.PathEscape(id)+"/status", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ListGiftCards: Listar tarjetas de regalo y monederos
+//
+// Devuelve las tarjetas de regalo recargables (`GC-…`) o monederos de tienda (`SC-…`) del emisor con su saldo e historial.
+//
+// GET /v1/pos/gift_cards
+//
+// https://fiscalisto.com/docs/api/referencia/punto-de-venta/list-pos-gift-cards
+func (s *PosService) ListGiftCards(ctx context.Context, params *ListPosGiftCardsParams, opts ...RequestOption) (*PosGiftCardList, error) {
+	out := new(PosGiftCardList)
+	if err := s.c.do(ctx, "GET", "/v1/pos/gift_cards", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// CreateGiftCard: Emitir una tarjeta de regalo recargable
+//
+// Genera una tarjeta de regalo recargable (`GC-XXXXXX`) con saldo inicial e historial inmutable de movimientos.
+//
+// POST /v1/pos/gift_cards
+//
+// https://fiscalisto.com/docs/api/referencia/punto-de-venta/create-pos-gift-card
+func (s *PosService) CreateGiftCard(ctx context.Context, params *CreatePosGiftCardParams, opts ...RequestOption) (*PosGiftCard, error) {
+	out := new(PosGiftCard)
+	if err := s.c.do(ctx, "POST", "/v1/pos/gift_cards", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ReloadGiftCard: Recargar saldo a una tarjeta de regalo
+//
+// Suma saldo de forma atómica a una tarjeta de regalo existente (`GC-XXXXXX`) y registra la recarga en su historial.
+//
+// POST /v1/pos/gift_cards/{code}/reload
+//
+// https://fiscalisto.com/docs/api/referencia/punto-de-venta/reload-pos-gift-card
+func (s *PosService) ReloadGiftCard(ctx context.Context, code string, params *ReloadPosGiftCardParams, opts ...RequestOption) (*PosGiftCard, error) {
+	out := new(PosGiftCard)
+	if err := s.c.do(ctx, "POST", "/v1/pos/gift_cards/"+url.PathEscape(code)+"/reload", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ListLoyaltyAccounts: Listar cuentas de puntos de lealtad
+//
+// Consulta los clientes frecuentes inscritos al programa de puntos de Punto de venta (`LY-XXXXXX`).
+//
+// GET /v1/pos/loyalty
+//
+// https://fiscalisto.com/docs/api/referencia/punto-de-venta/list-pos-loyalty-accounts
+func (s *PosService) ListLoyaltyAccounts(ctx context.Context, params *ListPosLoyaltyAccountsParams, opts ...RequestOption) (*PosLoyaltyAccountList, error) {
+	out := new(PosLoyaltyAccountList)
+	if err := s.c.do(ctx, "GET", "/v1/pos/loyalty", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// CreateLoyaltyAccount: Inscribir un cliente al programa de lealtad
+//
+// Registra una cuenta de puntos de lealtad (`LY-XXXXXX`) de forma idempotente por correo, teléfono o RFC.
+//
+// POST /v1/pos/loyalty
+//
+// https://fiscalisto.com/docs/api/referencia/punto-de-venta/create-pos-loyalty-account
+func (s *PosService) CreateLoyaltyAccount(ctx context.Context, params *CreatePosLoyaltyAccountParams, opts ...RequestOption) (*PosLoyaltyAccount, error) {
+	out := new(PosLoyaltyAccount)
+	if err := s.c.do(ctx, "POST", "/v1/pos/loyalty", params, nil, true, out, opts); err != nil {
 		return nil, err
 	}
 	return out, nil
