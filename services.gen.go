@@ -2579,7 +2579,7 @@ func (s *PayrollReceiptsService) CreateExtraordinary(ctx context.Context, params
 
 // PreviewExtraordinary: Calcular un aguinaldo, PTU o finiquito sin timbrar
 //
-// El recibo extraordinario como se timbraría (lo que paga, su parte exenta, el ISR con los dos cálculos y el neto), sin timbrar ni usar timbres, con el confirmation_token que lo timbra tal cual.
+// El recibo extraordinario como se timbraría (lo que paga, su parte exenta, el ISR con los dos cálculos y el neto), sin timbrar ni usar timbres, con el confirmation_token que lo timbra tal cual. Con end_date simula el finiquito o la liquidación de un empleado sin baja registrada (cuánto costaría que se vaya): no lo da de baja, no deja movimiento en el IMSS y no se puede timbrar.
 //
 // POST /v1/payroll_receipts/extraordinary/preview
 //
@@ -5366,7 +5366,7 @@ type AttendanceService struct{ c *Client }
 
 // Get: Ver la asistencia de un periodo
 //
-// El registro de jornada del emisor (LFT art. 132) del periodo, por empleado: minutos trabajados contra su horario, faltas, retardos, días sin salida, marcas con notas y horas extra dobles y triples por semana. Con employee, también cada día y cada marca (con sus correcciones). Hasta 92 días a la vez.
+// El registro de jornada del emisor (LFT art. 132) del periodo, por empleado: minutos trabajados contra su horario, faltas, retardos, días sin salida, marcas con notas y horas extra dobles y triples por semana. Con employee, también cada día y cada marca (con sus correcciones). Hasta 366 días (un año) a la vez.
 //
 // GET /v1/attendance
 //
@@ -5518,7 +5518,7 @@ func (s *AttendanceService) UpdateRotation(ctx context.Context, id string, param
 
 // GetSettings: Ver las reglas de asistencia
 //
-// Como Asistencia › Horario y reglas: la tolerancia, la jornada de la empresa, cómo llegan las horas extra a la nómina, los días festivos propios y cuánto se aceptan las marcas sin conexión.
+// Como Asistencia › Horario y reglas y Reloj checador: la tolerancia, la jornada de la empresa, cómo llegan las horas extra a la nómina, los días festivos propios, cuánto se aceptan las marcas sin conexión, cómo se checa (formas, ubicación, foto), si solo funcionan checadores aprobados y la apariencia del checador.
 //
 // GET /v1/attendance/settings
 //
@@ -5533,7 +5533,7 @@ func (s *AttendanceService) GetSettings(ctx context.Context, params *GetAttendan
 
 // UpdateSettings: Cambiar las reglas de asistencia
 //
-// Cambia solo lo que manda. Son de toda la empresa: una llave limitada a algunos emisores no las cambia (issuer_not_allowed). Un horario que la ley no permite: 400 attendance_invalid.
+// Cambia solo lo que manda. Son de toda la empresa: una llave limitada a algunos emisores no las cambia (issuer_not_allowed). Un horario que la ley no permite, o pedir foto sin aceptar antes el aviso de privacidad (photo_privacy_ack): 400 attendance_invalid.
 //
 // POST /v1/attendance/settings
 //
@@ -5578,7 +5578,7 @@ func (s *AttendanceService) CreateSite(ctx context.Context, params *CreateAttend
 
 // UpdateSite: Actualizar un lugar de asistencia
 //
-// Cambia solo lo que manda; con archived: true lo archiva y su checador deja de funcionar.
+// Cambia solo lo que manda; con archived: true lo archiva y su checador deja de funcionar. Sus reglas (methods, location_policy, photo_policy, offline_hours) son suyas; null vuelve a las de la empresa.
 //
 // POST /v1/attendance/sites/{id}
 //
@@ -5608,7 +5608,7 @@ func (s *AttendanceService) GetPerson(ctx context.Context, id string, opts ...Re
 
 // UpdatePerson: Cambiar la asistencia de un empleado
 //
-// Su lugar, su horario propio (null: el de la empresa), su rol de turnos (desde un día) o home office; lo que no mande queda igual.
+// Su lugar, su horario propio (null: el de la empresa), su rol de turnos (desde un día), home office, sus formas de checar y su foto al checar (null: las de su lugar); lo que no mande queda igual.
 //
 // POST /v1/attendance/people/{id}
 //
@@ -5616,6 +5616,114 @@ func (s *AttendanceService) GetPerson(ctx context.Context, id string, opts ...Re
 func (s *AttendanceService) UpdatePerson(ctx context.Context, id string, params *UpdateAttendancePersonParams, opts ...RequestOption) (*AttendancePerson, error) {
 	out := new(AttendancePerson)
 	if err := s.c.do(ctx, "POST", "/v1/attendance/people/"+url.PathEscape(id), params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ListKiosks: Listar los checadores
+//
+// Las tabletas de Reloj checador › Checadores (akc_…): las aprobadas, las que esperan aprobación (con el código que muestran) y las dadas de baja. Todas en una página.
+//
+// GET /v1/attendance/kiosks
+//
+// https://fiscalisto.com/docs/api/referencia/asistencia/list-attendance-kiosks
+func (s *AttendanceService) ListKiosks(ctx context.Context, params *ListAttendanceKiosksParams, opts ...RequestOption) (*AttendanceKioskList, error) {
+	out := new(AttendanceKioskList)
+	if err := s.c.do(ctx, "GET", "/v1/attendance/kiosks", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ApproveKiosk: Aprobar un checador
+//
+// Aprueba la tableta que muestra code al abrir el checador de un lugar (el código dura 30 minutos), con un nombre. Desde ahí acepta NIP y marcas sin conexión aunque «Solo checadores aprobados» esté activo.
+//
+// POST /v1/attendance/kiosks/approve
+//
+// https://fiscalisto.com/docs/api/referencia/asistencia/approve-attendance-kiosk
+func (s *AttendanceService) ApproveKiosk(ctx context.Context, params *ApproveAttendanceKioskParams, opts ...RequestOption) (*AttendanceKiosk, error) {
+	out := new(AttendanceKiosk)
+	if err := s.c.do(ctx, "POST", "/v1/attendance/kiosks/approve", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// UpdateKiosk: Cambiar o dar de baja un checador
+//
+// Le cambia el nombre, o con revoked: true lo da de baja (o rechaza uno que espera): deja de funcionar al momento y hay que aprobarlo de nuevo.
+//
+// POST /v1/attendance/kiosks/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/asistencia/update-attendance-kiosk
+func (s *AttendanceService) UpdateKiosk(ctx context.Context, id string, params *UpdateAttendanceKioskParams, opts ...RequestOption) (*AttendanceKiosk, error) {
+	out := new(AttendanceKiosk)
+	if err := s.c.do(ctx, "POST", "/v1/attendance/kiosks/"+url.PathEscape(id), params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ListRefusals: Listar las marcas rechazadas
+//
+// Las marcas que el Reloj checador rechazó por sus reglas (forma de checar no permitida, fuera del radio, sin ubicación, sin foto, checador no aprobado), de la más nueva a la más vieja. Por omisión los últimos 30 días.
+//
+// GET /v1/attendance/refusals
+//
+// https://fiscalisto.com/docs/api/referencia/asistencia/list-attendance-refusals
+func (s *AttendanceService) ListRefusals(ctx context.Context, params *ListAttendanceRefusalsParams, opts ...RequestOption) (*Page[AttendanceRefusal], error) {
+	return list[AttendanceRefusal](ctx, s.c, "/v1/attendance/refusals", params, "", opts)
+}
+
+// ListRefusalsAutoPaging: Listar las marcas rechazadas, todos, página por página: for x, err := range …
+func (s *AttendanceService) ListRefusalsAutoPaging(ctx context.Context, params *ListAttendanceRefusalsParams, opts ...RequestOption) iter.Seq2[AttendanceRefusal, error] {
+	return listAll[AttendanceRefusal](ctx, s.c, "/v1/attendance/refusals", params, opts)
+}
+
+// ListAudit: Listar el historial de cambios
+//
+// Cada cambio al registro y a sus reglas, del más nuevo al más viejo: marcas agregadas, cambiadas, quitadas o restauradas, notas de día (vacaciones, incapacidades…), horas extra autorizadas o rechazadas, correcciones pedidas por el empleado, semanas confirmadas y cambios de reglas, lugares, turnos y checadores, con quién, cuándo y por qué. Solo se lee: nadie lo puede cambiar ni borrar.
+//
+// GET /v1/attendance/audit
+//
+// https://fiscalisto.com/docs/api/referencia/asistencia/list-attendance-audit
+func (s *AttendanceService) ListAudit(ctx context.Context, params *ListAttendanceAuditParams, opts ...RequestOption) (*Page[AttendanceChange], error) {
+	return list[AttendanceChange](ctx, s.c, "/v1/attendance/audit", params, "", opts)
+}
+
+// ListAuditAutoPaging: Listar el historial de cambios, todos, página por página: for x, err := range …
+func (s *AttendanceService) ListAuditAutoPaging(ctx context.Context, params *ListAttendanceAuditParams, opts ...RequestOption) iter.Seq2[AttendanceChange, error] {
+	return listAll[AttendanceChange](ctx, s.c, "/v1/attendance/audit", params, opts)
+}
+
+// ListRequests: Listar las correcciones pedidas
+//
+// Las correcciones que los empleados pidieron desde su enlace (una marca que olvidaron o que hicieron mal, con su motivo), de la más nueva a la más vieja. Por omisión solo las que esperan respuesta.
+//
+// GET /v1/attendance/requests
+//
+// https://fiscalisto.com/docs/api/referencia/asistencia/list-attendance-requests
+func (s *AttendanceService) ListRequests(ctx context.Context, params *ListAttendanceRequestsParams, opts ...RequestOption) (*Page[AttendanceRequest], error) {
+	return list[AttendanceRequest](ctx, s.c, "/v1/attendance/requests", params, "", opts)
+}
+
+// ListRequestsAutoPaging: Listar las correcciones pedidas, todos, página por página: for x, err := range …
+func (s *AttendanceService) ListRequestsAutoPaging(ctx context.Context, params *ListAttendanceRequestsParams, opts ...RequestOption) iter.Seq2[AttendanceRequest, error] {
+	return listAll[AttendanceRequest](ctx, s.c, "/v1/attendance/requests", params, opts)
+}
+
+// ResolveRequest: Aprobar o rechazar una corrección
+//
+// Aprobada, se hace la marca que pidió el empleado (o se cambia la que estaba mal, que queda tachada) con su motivo; rechazada, no se hace nada y el empleado ve comment en su enlace. Las dos quedan en el historial y le llega un aviso al empleado. Una corrección se resuelve una sola vez.
+//
+// POST /v1/attendance/requests/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/asistencia/resolve-attendance-request
+func (s *AttendanceService) ResolveRequest(ctx context.Context, id string, params *ResolveAttendanceRequestParams, opts ...RequestOption) (*AttendanceRequest, error) {
+	out := new(AttendanceRequest)
+	if err := s.c.do(ctx, "POST", "/v1/attendance/requests/"+url.PathEscape(id), params, nil, true, out, opts); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -9579,7 +9687,7 @@ func (s *PosService) ListSessions(ctx context.Context, params *ListPosSessionsPa
 
 // OpenSession: Abrir un turno de caja
 //
-// Abre el turno de una caja con su fondo inicial, como «Abrir turno» en la caja. La llave cobra como la persona que la creó: necesita su permiso de Punto de venta y su RFC, y si esa persona es un cajero (Configurar caja › Cajeros y PIN), solo en sus cajas; una caja con PIN de cajero obligatorio solo la abre uno de sus cajeros. Queda marcado «vía API» en el corte.
+// Abre el turno de una caja con su fondo inicial, como «Abrir turno» en la caja. La llave cobra como la persona que la creó: necesita su permiso de Punto de venta y su RFC, y si esa persona es un cajero (Configurar caja › Cajeros y PIN), solo en sus cajas; una caja con PIN de cajero obligatorio solo la abre uno de sus cajeros. Su corte muestra quién lo abrió, marcado «vía API».
 //
 // POST /v1/pos/sessions
 //
@@ -9639,7 +9747,7 @@ func (s *PosService) CreateReturn(ctx context.Context, id string, params *Create
 
 // CloseSession: Cerrar un turno (corte de caja)
 //
-// Cierra el turno con el efectivo contado y guarda su Corte Z. Con corte ciego, quien no es supervisor no ve el efectivo esperado ni la diferencia. Avisa con el webhook pos.shift_closed.
+// Cierra el turno con el efectivo contado y guarda su Corte Z. El corte y el Historial de cortes muestran quién lo cerró, marcado «vía API». Con corte ciego, quien no es supervisor no ve el efectivo esperado ni la diferencia. Avisa con el webhook pos.shift_closed.
 //
 // POST /v1/pos/sessions/{id}/close
 //

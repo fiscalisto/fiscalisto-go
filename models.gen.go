@@ -1045,6 +1045,16 @@ type ApproveApprovalRequestParams struct {
 	Acknowledged []string `json:"acknowledged,omitempty"`
 }
 
+// ApproveAttendanceKioskParams: los campos de «Aprobar un checador».
+type ApproveAttendanceKioskParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Los seis números que muestra la tableta al abrir el checador del lugar (duran 30 minutos).
+	Code string `json:"code"`
+	// Su nombre: «Tableta de la entrada». Por omisión «Checador N de <lugar>».
+	Name *string `json:"name,omitempty"`
+}
+
 // ApproveAttendanceOvertimeParams: los campos de «Autorizar o rechazar horas extra».
 type ApproveAttendanceOvertimeParams struct {
 	// El empleado (emp_…).
@@ -1203,6 +1213,106 @@ type AttendanceCalendarEmployeeDaySegment struct {
 	End string `json:"end"`
 }
 
+// AttendanceChange: Una entrada del historial de cambios de Asistencia: quién cambió qué, cuándo y por qué. Nadie la puede cambiar ni borrar.
+type AttendanceChange struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Siempre attendance_change.
+	Object string `json:"object"`
+	// Cuándo se hizo el cambio (UTC).
+	At string `json:"at"`
+	// El empleado al que toca (emp_…), o null si es una regla de la empresa.
+	Employee *StringOr[Employee] `json:"employee,omitempty"`
+	// Su nombre, o null.
+	Name *string `json:"name,omitempty"`
+	// El día que toca, AAAA-MM-DD, o null.
+	Date *string `json:"date,omitempty"`
+	// El tipo de cambio: marks, days (notas de día), overtime, requests (correcciones pedidas), weeks (semanas confirmadas), rules o kiosks.
+	//
+	// Valores: marks, days, overtime, requests, weeks, rules, kiosks.
+	Kind string `json:"kind"`
+	// Qué cambió.
+	//
+	// Valores: mark, day, overtime, settings, site, person, kiosk, week, request, shift.
+	Entity string `json:"entity"`
+	// Qué se hizo (add, void, restore, set, clear, approve, reject, update…).
+	Action string `json:"action"`
+	// El cambio en una frase, como en la app.
+	Text string `json:"text"`
+	// Cómo estaba, o null.
+	Before map[string]any `json:"before,omitempty"`
+	// Cómo quedó, o null.
+	After map[string]any `json:"after,omitempty"`
+	// Por qué, o null.
+	Reason *string `json:"reason,omitempty"`
+	// Quién lo hizo (su nombre, o API), o null.
+	By *string `json:"by,omitempty"`
+	// Desde dónde: app, api, employee (desde su enlace) o system (automático).
+	//
+	// Valores: app, api, employee, system.
+	Source string `json:"source"`
+}
+
+// AttendanceChangeList: Una página de la lista.
+type AttendanceChangeList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []AttendanceChange `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// AttendanceKiosk: Una tableta que pidió ser el checador de un lugar (Reloj checador › Checadores): espera con un código hasta que se aprueba, y se puede dar de baja.
+type AttendanceKiosk struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Siempre attendance_kiosk.
+	Object string `json:"object"`
+	// Su lugar (ast_…).
+	Site string `json:"site"`
+	// El nombre de su lugar.
+	Place *string `json:"place,omitempty"`
+	// Su nombre, o null si aún espera aprobación.
+	Name *string `json:"name,omitempty"`
+	// pending (espera aprobación con code), approved (funciona) o revoked (dado de baja).
+	//
+	// Valores: pending, approved, revoked.
+	Status string `json:"status"`
+	// Los seis números que muestra mientras espera (duran 30 minutos), o null.
+	Code *string `json:"code,omitempty"`
+	// El navegador de la tableta, o null.
+	UserAgent *string `json:"user_agent,omitempty"`
+	// Cuándo pidió ser checador.
+	RequestedAt string `json:"requested_at"`
+	// Cuándo se aprobó, o null.
+	ApprovedAt *string `json:"approved_at,omitempty"`
+	// Quién lo aprobó, o null.
+	ApprovedBy *string `json:"approved_by,omitempty"`
+	// Cuándo se dio de baja, o null.
+	RevokedAt *string `json:"revoked_at,omitempty"`
+	// La última vez que se usó, o null.
+	LastSeenAt *string `json:"last_seen_at,omitempty"`
+}
+
+// AttendanceKioskList: Una página de la lista.
+type AttendanceKioskList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []AttendanceKiosk `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
 // AttendanceMark: Una marca de entrada o salida de Asistencia (registro electrónico de jornada, LFT art. 132).
 type AttendanceMark struct {
 	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
@@ -1231,7 +1341,7 @@ type AttendanceMark struct {
 	Place *string `json:"place,omitempty"`
 	// A cuántos metros del lugar estaba, si dio su ubicación; si no, null.
 	DistanceM *float64 `json:"distance_m,omitempty"`
-	// Notas para revisar (la marca nunca se rechaza por ellas): no_location (no dio su ubicación), far (lejos del lugar), imprecise (ubicación imprecisa), remote (fuera de la sucursal), new_device (un celular nuevo), offline (se hizo sin conexión y llegó después; at es la hora en que se hizo, corregida por el reloj del celular), code_time (sin conexión, con un código del checador de otra hora).
+	// Notas para revisar (la marca nunca se rechaza por ellas): no_location (no dio su ubicación), far (lejos del lugar), imprecise (ubicación imprecisa), remote (fuera de la sucursal), new_device (un celular nuevo), offline (se hizo sin conexión y llegó después; at es la hora en que se hizo, corregida por el reloj del celular), code_time (sin conexión, con un código del checador de otra hora), clock_skew (sin conexión, y el reloj del celular o la tableta estaba más de 5 minutos desfasado al enviarla: revise su hora), no_photo (la foto era opcional y no la tomó).
 	Flags []string `json:"flags"`
 	// Por qué se agregó, en una corrección o desde la API (el empleado lo ve); null si la hizo él.
 	Reason *string `json:"reason,omitempty"`
@@ -1245,6 +1355,12 @@ type AttendanceMark struct {
 	VoidedBy *string `json:"voided_by,omitempty"`
 	// Cuándo se quitó, o null.
 	VoidedAt *string `json:"voided_at,omitempty"`
+	// true si tiene una foto tomada al checar que aún se guarda (se ve en la app; la API no la entrega).
+	Photo bool `json:"photo"`
+	// Cuándo se tomó su foto (queda aunque la foto ya se haya borrado), o null.
+	PhotoTakenAt *string `json:"photo_taken_at,omitempty"`
+	// El checador aprobado (akc_…) en el que se hizo, o null.
+	Kiosk *string `json:"kiosk,omitempty"`
 }
 
 // AttendanceOvertime: Las horas extra que la empresa autorizó o rechazó para un día de un empleado, antes o después de ese día.
@@ -1285,8 +1401,34 @@ type AttendancePerson struct {
 	RotationStart *string `json:"rotation_start,omitempty"`
 	// true si puede marcar fuera de su lugar (home office).
 	RemoteAllowed bool `json:"remote_allowed"`
+	// Sus propias formas de checar, o null: las de su lugar.
+	Methods []string `json:"methods,omitempty"`
+	// Su propia foto al checar, o null: la de su lugar.
+	//
+	// Valores: off, optional, required.
+	PhotoPolicy *string `json:"photo_policy,omitempty"`
+	// Las reglas que le aplican en su lugar.
+	Rules AttendancePersonRules `json:"rules"`
 	// true si ya tiene su enlace para marcar.
 	HasLink bool `json:"has_link"`
+}
+
+// AttendancePersonRules: Las reglas que le aplican en su lugar.
+type AttendancePersonRules struct {
+	// Las formas de checar que aplican.
+	Methods []string `json:"methods"`
+	// La regla de ubicación que aplica.
+	//
+	// Valores: off, flag, block.
+	LocationPolicy string `json:"location_policy"`
+	// La foto al checar que aplica.
+	//
+	// Valores: off, optional, required.
+	PhotoPolicy string `json:"photo_policy"`
+	// Horas que se acepta una marca sin conexión.
+	OfflineHours int64 `json:"offline_hours"`
+	// true si puede marcar fuera de su lugar (su lugar lo permite y él también).
+	Remote bool `json:"remote"`
 }
 
 // AttendancePersonScheduleItem: AttendancePersonScheduleItem.
@@ -1309,6 +1451,58 @@ type AttendancePersonScheduleItemSegment struct {
 	Start string `json:"start"`
 	// Salida del tramo.
 	End string `json:"end"`
+}
+
+// AttendanceRefusal: Una marca que el Reloj checador rechazó por sus reglas (Reloj checador › Marcas rechazadas): no cuenta, queda para revisar.
+type AttendanceRefusal struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Siempre attendance_refusal.
+	Object string `json:"object"`
+	// Quién quiso marcar (emp_…), o null si no se supo.
+	Employee *StringOr[Employee] `json:"employee,omitempty"`
+	// Su nombre, o null.
+	Name *string `json:"name,omitempty"`
+	// Cuándo quiso marcar (UTC).
+	At string `json:"at"`
+	// El día, AAAA-MM-DD en la hora del lugar.
+	Date string `json:"date"`
+	// La hora en el lugar, HH:MM.
+	Time string `json:"time"`
+	// El lugar (ast_…), o null.
+	Site *string `json:"site,omitempty"`
+	// El nombre del lugar, o null.
+	Place *string `json:"place,omitempty"`
+	// El checador aprobado (akc_…), o null.
+	Kiosk *string `json:"kiosk,omitempty"`
+	// Cómo quiso marcar.
+	//
+	// Valores: kiosk_qr, kiosk_pin, printed_qr, remote, manual, api.
+	Method string `json:"method"`
+	// Por qué se rechazó: method (esa forma de checar no está permitida), far (fuera del radio), no_location (sin ubicación), photo (sin foto) o kiosk (checador no aprobado).
+	//
+	// Valores: method, far, no_location, photo, kiosk.
+	Reason string `json:"reason"`
+	// Lo que vio la persona.
+	Message string `json:"message"`
+	// A cuántos metros del lugar estaba, o null.
+	DistanceM *float64 `json:"distance_m,omitempty"`
+	// La precisión de su ubicación en metros, o null.
+	AccuracyM *float64 `json:"accuracy_m,omitempty"`
+}
+
+// AttendanceRefusalList: Una página de la lista.
+type AttendanceRefusalList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []AttendanceRefusal `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
 }
 
 // AttendanceReport: La asistencia de un periodo, por empleado: horas contra su horario, faltas, retardos y horas extra dobles y triples por semana, como Nómina › Asistencia › Registro.
@@ -1337,6 +1531,12 @@ type AttendanceReport struct {
 	//
 	// Valores: agreed, law.
 	DailyJornada string `json:"daily_jornada"`
+	// Cuántos retardos suman una falta, o null si la regla está apagada.
+	LatesPerAbsence *int64 `json:"lates_per_absence,omitempty"`
+	// Dónde se cuentan los retardos que suman una falta: period (el periodo pedido) o month (el mes de calendario, con sus días antes del periodo).
+	//
+	// Valores: period, month.
+	LatesScope string `json:"lates_scope"`
 	// Cada empleado del emisor en el periodo.
 	Employees []AttendanceReportEmployee `json:"employees"`
 }
@@ -1359,12 +1559,20 @@ type AttendanceReportEmployee struct {
 	Absences int64 `json:"absences"`
 	// Días con nota de incapacidad.
 	DisabilityDays int64 `json:"disability_days"`
+	// Esos días por tipo de incapacidad del IMSS (01 a 04); los que no tienen tipo no aparecen.
+	DisabilityByType AttendanceReportEmployeeDisabilityByType `json:"disability_by_type"`
 	// Días con nota de vacaciones.
 	VacationDays int64 `json:"vacation_days"`
 	// Cuántos días llegó tarde.
 	LateCount int64 `json:"late_count"`
 	// Minutos de retardo en total.
 	LateMinutes int64 `json:"late_minutes"`
+	// Faltas por retardos: las que suman sus retardos con «Retardos que suman una falta» (lates_per_absence). Aparte de absences; la nómina las sugiere marcadas como de retardos.
+	LatesAbsences int64 `json:"lates_absences"`
+	// Cuántos días salió antes de su hora (salida anticipada).
+	EarlyLeaveCount int64 `json:"early_leave_count"`
+	// Minutos de salida anticipada en total. Se muestran; la nómina no los descuenta.
+	EarlyLeaveMinutes int64 `json:"early_leave_minutes"`
 	// Días con una marca sin su pareja (sin salida).
 	IncompleteDays int64 `json:"incomplete_days"`
 	// Marcas con una nota para revisar (flags).
@@ -1377,14 +1585,18 @@ type AttendanceReportEmployee struct {
 	OvertimeMinutes int64 `json:"overtime_minutes"`
 	// De las dobles y triples, los minutos de su horario que pasan de la jornada ordinaria de la semana (ordinary_week_hours, LFT art. 59): un horario de 48 horas en 2027 da 2 horas extra cada semana.
 	WeekExcessMinutes int64 `json:"week_excess_minutes"`
+	// Horas de guardia (24×24, 24×48) que pasan de la jornada ordinaria de la semana: un aviso, que se paga como horas extra solo con guardia_overtime.
+	GuardiaExcessMinutes int64 `json:"guardia_excess_minutes"`
 	// Minutos de más que nadie autorizó: quedan en el registro y no cuentan para la nómina.
 	UnapprovedOvertimeMinutes int64 `json:"unapproved_overtime_minutes"`
 	// Minutos de más que la empresa rechazó: quedan en el registro, no cuentan para la nómina y ya no están por autorizar.
 	RejectedOvertimeMinutes int64 `json:"rejected_overtime_minutes"`
-	// Días de descanso en que trabajó.
+	// Días de descanso en que trabajó, uno por semana como máximo (LFT art. 69): salario doble cada uno (art. 73).
 	RestDaysWorked int64 `json:"rest_days_worked"`
-	// Días festivos en que trabajó.
+	// Días festivos en que trabajó: salario doble cada uno (art. 75). Un festivo que cae en su descanso cuenta aquí, una vez.
 	HolidaysWorked int64 `json:"holidays_worked"`
+	// Domingos en que trabajó: su prima dominical (LFT art. 71).
+	SundaysWorked int64 `json:"sundays_worked"`
 	// Semanas que el empleado confirmó en su enlace.
 	WeeksConfirmed int64 `json:"weeks_confirmed"`
 	// Las semanas con las que el empleado no está de acuerdo.
@@ -1413,6 +1625,10 @@ type AttendanceReportEmployeeDay struct {
 	WorkedMinutes int64 `json:"worked_minutes"`
 	// Minutos de retardo, pasada la tolerancia.
 	LateMinutes int64 `json:"late_minutes"`
+	// Minutos de salida anticipada: antes de la hora de salida, pasada la tolerancia de salida anticipada. Se muestran; la nómina no los descuenta.
+	EarlyLeaveMinutes int64 `json:"early_leave_minutes"`
+	// Las marcas (atm_…) que cuentan a otra hora que la marcada, por el redondeo o porque llegar antes no cuenta como horas extra: marca → HH:MM que cuenta. La marca no cambia.
+	Counted map[string]string `json:"counted"`
 	// Minutos de más ese día (horas extra).
 	OvertimeMinutes int64 `json:"overtime_minutes"`
 	// De esos, los que cuentan para la nómina: con overtime_policy approval, hasta lo autorizado ese día; con all, todos; con none, ninguno.
@@ -1421,12 +1637,24 @@ type AttendanceReportEmployeeDay struct {
 	RejectedOvertimeMinutes int64 `json:"rejected_overtime_minutes"`
 	// Minutos de su horario de ese día que pasan de la jornada ordinaria de la semana (ordinary_week_hours, LFT art. 59): son horas extra por ley aunque estén en su horario, y cuentan para la nómina.
 	WeekExcessMinutes int64 `json:"week_excess_minutes"`
+	// De una guardia (24×24, 24×48), los minutos que pasan de la jornada ordinaria de la semana. Un aviso: cuentan como horas extra (y en week_excess_minutes) solo con guardia_overtime.
+	GuardiaExcessMinutes int64 `json:"guardia_excess_minutes"`
 	// La nota del día que puso la empresa, o null.
 	//
 	// Valores: vacaciones, incapacidad, permiso_con_goce, permiso_sin_goce, descanso, festivo, falta.
 	Note *string `json:"note,omitempty"`
+	// Con nota incapacidad, su tipo del IMSS (c_TipoIncapacidad): 01 riesgo de trabajo, 02 enfermedad general, 03 maternidad, 04 licencia por cuidados médicos de hijos con cáncer; o null.
+	//
+	// Valores: 01, 02, 03, 04.
+	DisabilityType *string `json:"disability_type,omitempty"`
+	// Con nota incapacidad, el folio del certificado del IMSS (2 letras y 6 números), o null.
+	DisabilityFolio *string `json:"disability_folio,omitempty"`
 	// El nombre del día festivo, o null.
 	Holiday *string `json:"holiday,omitempty"`
+	// descanso: trabajó su día de descanso de la semana (LFT art. 73); festivo: trabajó un día de descanso obligatorio (art. 75). Se pagan con salario doble y no son horas extra, salvo lo que pase de su jornada. null en un día normal.
+	//
+	// Valores: descanso, festivo.
+	WorkedOn *string `json:"worked_on,omitempty"`
 }
 
 // AttendanceReportEmployeeDayScheduled: AttendanceReportEmployeeDayScheduled.
@@ -1453,12 +1681,82 @@ type AttendanceReportEmployeeDayScheduledSegment struct {
 	End string `json:"end"`
 }
 
+// AttendanceReportEmployeeDisabilityByType: Esos días por tipo de incapacidad del IMSS (01 a 04); los que no tienen tipo no aparecen.
+type AttendanceReportEmployeeDisabilityByType struct {
+	// Días de riesgo de trabajo.
+	X01 *int64 `json:"01,omitempty"`
+	// Días de enfermedad general.
+	X02 *int64 `json:"02,omitempty"`
+	// Días de maternidad.
+	X03 *int64 `json:"03,omitempty"`
+	// Días de licencia por cuidados médicos de hijos con cáncer.
+	X04 *int64 `json:"04,omitempty"`
+}
+
 // AttendanceReportEmployeeWeeksDisputedItem: AttendanceReportEmployeeWeeksDisputedItem.
 type AttendanceReportEmployeeWeeksDisputedItem struct {
 	// El lunes de la semana, AAAA-MM-DD.
 	Week string `json:"week"`
 	// Lo que el empleado dijo que no coincide.
 	Text string `json:"text"`
+}
+
+// AttendanceRequest: Una corrección que un empleado pidió desde su enlace (Asistencia › Registro › Correcciones pedidas): espera a que se apruebe o se rechace.
+type AttendanceRequest struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Siempre attendance_request.
+	Object string `json:"object"`
+	// Quién la pidió (emp_…).
+	Employee StringOr[Employee] `json:"employee"`
+	// Su nombre, o null.
+	Name *string `json:"name,omitempty"`
+	// El día de la marca, AAAA-MM-DD.
+	Date string `json:"date"`
+	// in: entrada; out: salida.
+	//
+	// Valores: in, out.
+	Kind string `json:"kind"`
+	// La hora pedida (UTC).
+	At string `json:"at"`
+	// La hora pedida en el lugar, HH:MM.
+	Time string `json:"time"`
+	// forgot (olvidó marcar), wrong (marcó mal: cambia mark) o elsewhere (trabajó en otro lugar).
+	//
+	// Valores: forgot, wrong, elsewhere.
+	Type string `json:"type"`
+	// La marca que está mal (atm_…), con type wrong.
+	Mark *string `json:"mark,omitempty"`
+	// Por qué la pide, en sus palabras.
+	Reason string `json:"reason"`
+	// pending (espera respuesta), approved o rejected.
+	//
+	// Valores: pending, approved, rejected.
+	Status string `json:"status"`
+	// Cuándo la pidió.
+	CreatedAt string `json:"created_at"`
+	// Cuándo se resolvió, o null.
+	ResolvedAt *string `json:"resolved_at,omitempty"`
+	// Quién la resolvió, o null.
+	ResolvedBy *string `json:"resolved_by,omitempty"`
+	// El comentario al resolverla (el empleado lo ve), o null.
+	Comment *string `json:"comment,omitempty"`
+	// La marca que se hizo al aprobarla (atm_…), o null.
+	ResultMark *string `json:"result_mark,omitempty"`
+}
+
+// AttendanceRequestList: Una página de la lista.
+type AttendanceRequestList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []AttendanceRequest `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
 }
 
 // AttendanceRotation: Un rol de turnos: turnos y descansos que se repiten en un ciclo (4×4, semana y semana).
@@ -1521,6 +1819,58 @@ type AttendanceSettings struct {
 	DailyJornada string `json:"daily_jornada"`
 	// Horas que se acepta una marca sin conexión.
 	OfflineHours int64 `json:"offline_hours"`
+	// Cómo se checa en la empresa: kiosk_qr, printed_qr, kiosk_pin, remote.
+	Methods []string `json:"methods"`
+	// La ubicación al marcar por teléfono: off, flag (con nota si está lejos) o block (se rechaza fuera del radio).
+	//
+	// Valores: off, flag, block.
+	LocationPolicy string `json:"location_policy"`
+	// Foto al checar: off, optional o required.
+	//
+	// Valores: off, optional, required.
+	PhotoPolicy string `json:"photo_policy"`
+	// Días que se guarda cada foto (7 a 365).
+	PhotoDays int64 `json:"photo_days"`
+	// Cuándo se aceptó el aviso de privacidad de las fotos, o null si aún no.
+	PhotoPrivacyAcceptedAt *string `json:"photo_privacy_accepted_at,omitempty"`
+	// true si el NIP, las marcas sin conexión y los códigos por adelantado solo funcionan en checadores aprobados.
+	ApprovedKiosksOnly bool `json:"approved_kiosks_only"`
+	// true si el checador muestra el logo de la empresa.
+	BrandLogo bool `json:"brand_logo"`
+	// El color del checador, o null: el de Fiscalisto.
+	//
+	// Valores: teal, blue, violet, amber, rose, slate.
+	BrandColor *string `json:"brand_color,omitempty"`
+	// El mensaje de bienvenida del checador, o null.
+	WelcomeMessage *string `json:"welcome_message,omitempty"`
+	// Tolerancia de horas extra: minutos después de la salida antes de contarlas; null: la de retardo.
+	OvertimeToleranceMinutes *int64 `json:"overtime_tolerance_minutes,omitempty"`
+	// Tolerancia de salida anticipada: minutos antes de la salida que no cuentan; null: la de retardo.
+	EarlyLeaveToleranceMinutes *int64 `json:"early_leave_tolerance_minutes,omitempty"`
+	// Redondeo de marcas: 0 (como se marcó), 5, 10 o 15 minutos.
+	RoundMinutes int64 `json:"round_minutes"`
+	// Hacia dónde se redondea: nearest (al más cercano), company (a favor de la empresa: entrada hacia arriba, salida hacia abajo) o employee (a favor del empleado). Los retardos y las salidas anticipadas se miden con la marca como se hizo; el redondeo solo mueve el tiempo trabajado. Aviso: a favor de la empresa puede quitarle al trabajador tiempo que sí trabajó; consúltelo con su abogado laboral.
+	//
+	// Valores: nearest, company, employee.
+	RoundMode string `json:"round_mode"`
+	// true: llegar antes de la entrada cuenta como horas extra; false: el día cuenta desde la hora de entrada.
+	EarlyArrivalOvertime bool `json:"early_arrival_overtime"`
+	// Bloque mínimo de horas extra: 0 (cada minuto), 15, 30 o 60.
+	OvertimeBlockMinutes int64 `json:"overtime_block_minutes"`
+	// Retardos que suman una falta (2 a 10), o null: apagado.
+	LatesPerAbsence *int64 `json:"lates_per_absence,omitempty"`
+	// Dónde se cuentan esos retardos: period (el periodo de pago) o month (el mes).
+	//
+	// Valores: period, month.
+	LatesScope string `json:"lates_scope"`
+	// Horas para emparejar: cuánto espera una entrada a su salida (12 a 26; 26 para guardias de 24 horas).
+	PairHours int64 `json:"pair_hours"`
+	// Pagar como horas extra lo que pase de la semana legal en guardias (24×24, 24×48). false: solo un aviso (guardia_excess_minutes); true: horas extra dobles y triples.
+	GuardiaOvertime bool `json:"guardia_overtime"`
+	// true: los empleados pueden pedir correcciones desde su enlace.
+	CorrectionRequests bool `json:"correction_requests"`
+	// Hasta cuántos días atrás pueden pedirlas (1 a 31).
+	CorrectionDays int64 `json:"correction_days"`
 }
 
 // AttendanceSettingsDefaultScheduleItem: AttendanceSettingsDefaultScheduleItem.
@@ -1565,6 +1915,8 @@ type AttendanceShift struct {
 	BreakMinutes int64 `json:"break_minutes"`
 	// true: el descanso cuenta como jornada (LFT art. 64).
 	BreakPaid bool `json:"break_paid"`
+	// true: guardia de más de 12 horas (24×24, 24×48), pactada como jornada continua (LFT art. 59): sus horas son la jornada del día y lo que pase son horas extra.
+	LongShift bool `json:"long_shift"`
 	// Minutos de jornada del turno.
 	Minutes int64 `json:"minutes"`
 	// La jornada por ley (LFT art. 60): diurna (entre 6:00 y 20:00), nocturna (entre 20:00 y 6:00) o mixta (con menos de 3 h 30 min de noche; con más es nocturna). Su máximo es de 8 h, 7 h y 7 h 30 min (art. 61).
@@ -1619,14 +1971,58 @@ type AttendanceSite struct {
 	Longitude *float64 `json:"longitude,omitempty"`
 	// Hasta cuántos metros se puede marcar.
 	RadiusM int64 `json:"radius_m"`
-	// true si pide la ubicación al marcar por teléfono.
+	// true si pide la ubicación al marcar por teléfono (rules.location_policy no es off).
 	AskLocation bool `json:"ask_location"`
-	// true si su checador pide el PIN de cada persona.
+	// true si su checador acepta número y NIP (rules.methods tiene kiosk_pin).
 	KioskPin bool `json:"kiosk_pin"`
+	// Sus propias formas de checar, o null: las de la empresa.
+	Methods []string `json:"methods,omitempty"`
+	// Su propia regla de ubicación, o null: la de la empresa.
+	//
+	// Valores: off, flag, block.
+	LocationPolicy *string `json:"location_policy,omitempty"`
+	// Su propia foto al checar, o null: la de la empresa.
+	//
+	// Valores: off, optional, required.
+	PhotoPolicy *string `json:"photo_policy,omitempty"`
+	// Sus propias horas para marcas sin conexión, o null: las de la empresa.
+	OfflineHours *int64 `json:"offline_hours,omitempty"`
+	// Las reglas que aplican ahí: las suyas, si no las de la empresa.
+	Rules AttendanceSiteRules `json:"rules"`
+	// Su propia tolerancia de retardo, o null: la de la empresa.
+	ToleranceMinutes *int64 `json:"tolerance_minutes,omitempty"`
+	// Su propia tolerancia de horas extra, o null: la de la empresa.
+	OvertimeToleranceMinutes *int64 `json:"overtime_tolerance_minutes,omitempty"`
+	// Su propia tolerancia de salida anticipada, o null: la de la empresa.
+	EarlyLeaveToleranceMinutes *int64 `json:"early_leave_tolerance_minutes,omitempty"`
+	// Su propio redondeo de marcas (0, 5, 10 o 15), o null: el de la empresa.
+	RoundMinutes *int64 `json:"round_minutes,omitempty"`
+	// Su propia dirección del redondeo, o null: la de la empresa.
+	//
+	// Valores: nearest, company, employee.
+	RoundMode *string `json:"round_mode,omitempty"`
+	// Las tolerancias y el redondeo que aplican ahí: los suyos, si no los de la empresa.
+	CalculationRules AttendanceSiteCalculationRules `json:"calculation_rules"`
 	// El enlace de su checador (tableta), o null si no tiene.
 	KioskURL *string `json:"kiosk_url,omitempty"`
 	// true si está archivado.
 	Archived bool `json:"archived"`
+}
+
+// AttendanceSiteCalculationRules: Las tolerancias y el redondeo que aplican ahí: los suyos, si no los de la empresa.
+type AttendanceSiteCalculationRules struct {
+	// Tolerancia de retardo, en minutos.
+	ToleranceMinutes int64 `json:"tolerance_minutes"`
+	// Tolerancia de horas extra: minutos después de la salida antes de contarlas.
+	OvertimeToleranceMinutes int64 `json:"overtime_tolerance_minutes"`
+	// Tolerancia de salida anticipada: minutos antes de la salida que no cuentan.
+	EarlyLeaveToleranceMinutes int64 `json:"early_leave_tolerance_minutes"`
+	// Redondeo de marcas: 0, 5, 10 o 15 minutos.
+	RoundMinutes int64 `json:"round_minutes"`
+	// Hacia dónde se redondea: nearest (al más cercano), company (a favor de la empresa: entrada hacia arriba, salida hacia abajo) o employee (a favor del empleado).
+	//
+	// Valores: nearest, company, employee.
+	RoundMode string `json:"round_mode"`
 }
 
 // AttendanceSiteList: Una página de la lista.
@@ -1639,6 +2035,22 @@ type AttendanceSiteList struct {
 	HasMore bool `json:"has_more"`
 	// La ruta de esta lista.
 	URL string `json:"url"`
+}
+
+// AttendanceSiteRules: Las reglas que aplican ahí: las suyas, si no las de la empresa.
+type AttendanceSiteRules struct {
+	// Las formas de checar que aplican.
+	Methods []string `json:"methods"`
+	// La regla de ubicación que aplica.
+	//
+	// Valores: off, flag, block.
+	LocationPolicy string `json:"location_policy"`
+	// La foto al checar que aplica.
+	//
+	// Valores: off, optional, required.
+	PhotoPolicy string `json:"photo_policy"`
+	// Horas que se acepta una marca sin conexión.
+	OfflineHours int64 `json:"offline_hours"`
 }
 
 // AutomaticJournalEntry: La póliza que Fiscalisto arma para un CFDI (factura, nota de crédito o recibo de nómina), con la edición a mano si la tiene: se queda aunque el CFDI se vuelva a descargar, hasta volver a la original.
@@ -4781,6 +5193,8 @@ type CreateAttendanceShiftParams struct {
 	//
 	// Valores: teal, blue, violet, amber, rose, slate.
 	Color *string `json:"color,omitempty"`
+	// true: guardia de más de 12 horas (24×24, 24×48), de un tramo y hasta 24 horas (08:00 a 08:00), pactada como jornada continua (LFT art. 59). Sus horas son la jornada del día; lo que pase son horas extra. Por omisión false.
+	LongShift *bool `json:"long_shift,omitempty"`
 }
 
 // CreateAttendanceShiftParamsSegment: CreateAttendanceShiftParamsSegment.
@@ -4809,10 +5223,34 @@ type CreateAttendanceSiteParams struct {
 	Longitude *float64 `json:"longitude,omitempty"`
 	// Hasta cuántos metros de ahí se puede marcar (30 a 5,000). Por omisión 150.
 	RadiusM *int64 `json:"radius_m,omitempty"`
-	// true (por omisión): pide la ubicación al marcar por teléfono.
+	// false: no pide la ubicación al marcar por teléfono (location_policy off en este lugar); true la vuelve a pedir. Mejor use location_policy.
 	AskLocation *bool `json:"ask_location,omitempty"`
-	// true (por omisión): el checador del lugar pide el PIN de cada persona.
+	// false quita el NIP de las formas de checar de este lugar; true lo agrega. Mejor use methods.
 	KioskPin *bool `json:"kiosk_pin,omitempty"`
+	// Sus propias formas de checar (kiosk_qr, printed_qr, kiosk_pin, remote); null: las de la empresa.
+	Methods []string `json:"methods,omitempty"`
+	// Su propia regla de ubicación (off, flag, block); null: la de la empresa.
+	//
+	// Valores: off, flag, block.
+	LocationPolicy *string `json:"location_policy,omitempty"`
+	// Su propia foto al checar (off, optional, required); null: la de la empresa. Pedir foto necesita el aviso de privacidad aceptado.
+	//
+	// Valores: off, optional, required.
+	PhotoPolicy *string `json:"photo_policy,omitempty"`
+	// Sus propias horas para aceptar una marca sin conexión (0 a 168); null: las de la empresa.
+	OfflineHours *int64 `json:"offline_hours,omitempty"`
+	// Su propia tolerancia de retardo (0 a 60); null: la de la empresa.
+	ToleranceMinutes *int64 `json:"tolerance_minutes,omitempty"`
+	// Su propia tolerancia de horas extra (0 a 60); null: la de la empresa.
+	OvertimeToleranceMinutes *int64 `json:"overtime_tolerance_minutes,omitempty"`
+	// Su propia tolerancia de salida anticipada (0 a 60); null: la de la empresa.
+	EarlyLeaveToleranceMinutes *int64 `json:"early_leave_tolerance_minutes,omitempty"`
+	// Su propio redondeo de marcas (0, 5, 10 o 15); null: el de la empresa.
+	RoundMinutes *int64 `json:"round_minutes,omitempty"`
+	// Su propia dirección del redondeo (nearest, company, employee); null: la de la empresa. Aviso: redondear a favor de la empresa (company) puede quitarle al trabajador tiempo que sí trabajó; consúltelo con su abogado laboral.
+	//
+	// Valores: nearest, company, employee.
+	RoundMode *string `json:"round_mode,omitempty"`
 }
 
 // CreateBankTransactionsParams: los campos de «Mandar depósitos».
@@ -11059,6 +11497,8 @@ type ExtraordinaryPayrollReceiptPreview struct {
 	Calculation string `json:"calculation"`
 	// Mándelo en POST /v1/payroll_receipts/extraordinary para timbrar exactamente este recibo: si al timbrar se calcula otro, contesta 409 payroll_calculation_changed sin timbrar.
 	ConfirmationToken string `json:"confirmation_token"`
+	// true si se calculó con un end_date supuesto (simulación): el empleado no se dio de baja y este cálculo no se puede timbrar.
+	Simulation bool `json:"simulation"`
 	// El empleado (emp_…).
 	Employee StringOr[Employee] `json:"employee"`
 	// Qué paga: aguinaldo, ptu o finiquito.
@@ -11859,7 +12299,7 @@ type GetAttendanceParams struct {
 	Issuer *string `json:"issuer,omitempty"`
 	// Primer día, AAAA-MM-DD.
 	From string `json:"from"`
-	// Último día, AAAA-MM-DD (hasta 92 días después de from).
+	// Último día, AAAA-MM-DD (hasta 366 días después de from).
 	To string `json:"to"`
 	// Solo este empleado (emp_…), con sus días y marcas.
 	Employee *string `json:"employee,omitempty"`
@@ -16207,6 +16647,70 @@ type ListApprovalRequestsParams struct {
 	//
 	// Valores: pending, approved, rejected, withdrawn.
 	Status *string `json:"status,omitempty"`
+}
+
+// ListAttendanceAuditParams: los campos de «Listar el historial de cambios».
+type ListAttendanceAuditParams struct {
+	// Cuántos por página, de 1 a 100. Por omisión 10.
+	Limit *int64 `json:"limit,omitempty"`
+	// El id del último de la página anterior, para la siguiente.
+	StartingAfter *string `json:"starting_after,omitempty"`
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Solo los de este empleado (emp_…).
+	Employee *string `json:"employee,omitempty"`
+	// Solo un tipo: marks (marcas), days (notas de día), overtime (horas extra), requests (correcciones pedidas), weeks (semanas confirmadas), rules (reglas, lugares, personas y turnos) o kiosks (checadores).
+	Kind *string `json:"kind,omitempty"`
+	// Hechos desde este día, AAAA-MM-DD (hora de la Ciudad de México).
+	From *string `json:"from,omitempty"`
+	// Hechos hasta este día, AAAA-MM-DD.
+	To *string `json:"to,omitempty"`
+	// Que tocan días desde este, AAAA-MM-DD (el día de la marca o la nota).
+	DayFrom *string `json:"day_from,omitempty"`
+	// Que tocan días hasta este, AAAA-MM-DD.
+	DayTo *string `json:"day_to,omitempty"`
+}
+
+// ListAttendanceKiosksParams: los campos de «Listar los checadores».
+type ListAttendanceKiosksParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+}
+
+// ListAttendanceRefusalsParams: los campos de «Listar las marcas rechazadas».
+type ListAttendanceRefusalsParams struct {
+	// Cuántos por página, de 1 a 100. Por omisión 10.
+	Limit *int64 `json:"limit,omitempty"`
+	// El id del último de la página anterior, para la siguiente.
+	StartingAfter *string `json:"starting_after,omitempty"`
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Desde cuándo, AAAA-MM-DD (hora de la Ciudad de México) o ISO 8601. Por omisión hace 30 días.
+	From *string `json:"from,omitempty"`
+	// Solo las de este empleado (emp_…).
+	Employee *string `json:"employee,omitempty"`
+}
+
+// ListAttendanceRequestsParams: los campos de «Listar las correcciones pedidas».
+type ListAttendanceRequestsParams struct {
+	// Cuántos por página, de 1 a 100. Por omisión 10.
+	Limit *int64 `json:"limit,omitempty"`
+	// El id del último de la página anterior, para la siguiente.
+	StartingAfter *string `json:"starting_after,omitempty"`
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+	// pending (por omisión), approved, rejected o all.
+	Status *string `json:"status,omitempty"`
+	// Solo las de este empleado (emp_…).
+	Employee *string `json:"employee,omitempty"`
+	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGte *string `json:"created[gte],omitempty"`
+	// Creados después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGt *string `json:"created[gt],omitempty"`
+	// Creados hasta, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLte *string `json:"created[lte],omitempty"`
+	// Creados antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLt *string `json:"created[lt],omitempty"`
 }
 
 // ListAttendanceRotationsParams: los campos de «Listar los roles de turnos».
@@ -21505,6 +22009,8 @@ type PreviewExtraordinaryPayrollReceiptParams struct {
 	SendEmail *bool `json:"send_email,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
 	Metadata map[string]string `json:"metadata,omitempty"`
+	// finiquito: un último día trabajado supuesto, para simular el finiquito o la liquidación sin dar de baja al empleado: no cambia su end_date, no deja movimiento de baja en el IMSS ni timbra (simulation: true). Con exit_reason compare renuncia y despido. payment_date puede ser ese mismo día; el confirmation_token de una simulación no sirve para timbrar: registre la baja (POST /v1/employees/{id} con end_date y exit_reason) y calcúlelo de nuevo. Solo días del año cuyas tablas ya se cargaron.
+	EndDate *string `json:"end_date,omitempty"`
 }
 
 // PreviewPayrollReceiptParams: los campos de «Calcular un recibo sin timbrar».
@@ -23687,6 +24193,16 @@ type ResendEventParams struct {
 type ResetTestDataParams struct {
 	// true (por omisión) para dejarle a cada emisor de pruebas 2 clientes y 3 productos de ejemplo. false para dejarlo vacío.
 	Seed *bool `json:"seed,omitempty"`
+}
+
+// ResolveAttendanceRequestParams: los campos de «Aprobar o rechazar una corrección».
+type ResolveAttendanceRequestParams struct {
+	// approved: se hace la marca pedida (o se cambia la que estaba mal), con el motivo del empleado; rejected: no se hace, y el empleado ve comment en su enlace.
+	//
+	// Valores: approved, rejected.
+	Status string `json:"status"`
+	// Por qué (obligatorio al rechazar; el empleado lo ve).
+	Comment *string `json:"comment,omitempty"`
 }
 
 // Retention: Una constancia de retenciones e información de pagos (CFDI de retenciones 2.0).
@@ -28647,6 +29163,14 @@ type UpdateApprovalPolicyParams struct {
 	Cancellations *bool `json:"cancellations,omitempty"`
 }
 
+// UpdateAttendanceKioskParams: los campos de «Cambiar o dar de baja un checador».
+type UpdateAttendanceKioskParams struct {
+	// Su nombre.
+	Name *string `json:"name,omitempty"`
+	// true lo da de baja (o rechaza uno que espera): deja de funcionar al momento y hay que aprobarlo de nuevo.
+	Revoked *bool `json:"revoked,omitempty"`
+}
+
 // UpdateAttendancePersonParams: los campos de «Cambiar la asistencia de un empleado».
 type UpdateAttendancePersonParams struct {
 	// Dónde marca (ast_…), o null: en cualquier lugar.
@@ -28657,6 +29181,12 @@ type UpdateAttendancePersonParams struct {
 	Rotation *UpdateAttendancePersonParamsRotation `json:"rotation,omitempty"`
 	// true: puede marcar fuera de su lugar (home office), con su ubicación.
 	RemoteAllowed *bool `json:"remote_allowed,omitempty"`
+	// Sus propias formas de checar (kiosk_qr, printed_qr, kiosk_pin); null: las de su lugar. Marcar fuera sigue a remote_allowed.
+	Methods []string `json:"methods,omitempty"`
+	// Su propia foto al checar (off, optional, required); null: la de su lugar. Pedir foto necesita el aviso de privacidad aceptado.
+	//
+	// Valores: off, optional, required.
+	PhotoPolicy *string `json:"photo_policy,omitempty"`
 }
 
 // UpdateAttendancePersonParamsRotation: UpdateAttendancePersonParamsRotation.
@@ -28723,6 +29253,58 @@ type UpdateAttendanceSettingsParams struct {
 	DailyJornada *string `json:"daily_jornada,omitempty"`
 	// Horas que se acepta una marca guardada sin conexión en el teléfono (0: ninguna).
 	OfflineHours *int64 `json:"offline_hours,omitempty"`
+	// Cómo se checa: kiosk_qr (el código del checador), printed_qr (el QR impreso), kiosk_pin (número y NIP en el checador), remote (desde su celular fuera del lugar, si la persona puede marcar fuera). Al menos una. Un lugar o una persona pueden tener las suyas.
+	Methods []string `json:"methods,omitempty"`
+	// La ubicación al marcar por teléfono: off (no se pide), flag (se pide y la marca queda con nota si está lejos) o block (se rechaza fuera del radio del lugar).
+	//
+	// Valores: off, flag, block.
+	LocationPolicy *string `json:"location_policy,omitempty"`
+	// Foto al checar: off, optional (se pide, puede omitirse y la marca queda con nota) o required (sin foto se rechaza). Para pedirla, antes photo_privacy_ack: true.
+	//
+	// Valores: off, optional, required.
+	PhotoPolicy *string `json:"photo_policy,omitempty"`
+	// Días que se guarda cada foto antes de borrarse (7 a 365). Por omisión 90.
+	PhotoDays *int64 `json:"photo_days,omitempty"`
+	// true acepta el aviso de privacidad de las fotos (la foto de la cara es un dato personal, LFPDPPP): se necesita una vez antes de que photo_policy sea optional o required. Queda la fecha en photo_privacy_accepted_at.
+	PhotoPrivacyAck *bool `json:"photo_privacy_ack,omitempty"`
+	// true: el NIP, las marcas sin conexión y los códigos por adelantado solo funcionan en tabletas aprobadas como checador.
+	ApprovedKiosksOnly *bool `json:"approved_kiosks_only,omitempty"`
+	// true: el checador y el enlace de cada persona muestran el logo de la empresa.
+	BrandLogo *bool `json:"brand_logo,omitempty"`
+	// El color del checador y del enlace: teal, blue, violet, amber, rose o slate; null el de Fiscalisto.
+	//
+	// Valores: teal, blue, violet, amber, rose, slate.
+	BrandColor *string `json:"brand_color,omitempty"`
+	// Un mensaje de bienvenida en el checador (hasta 140 caracteres), o null.
+	WelcomeMessage *string `json:"welcome_message,omitempty"`
+	// Tolerancia de horas extra: minutos después de la salida antes de contar horas extra (0 a 60); null: la misma que tolerance_minutes.
+	OvertimeToleranceMinutes *int64 `json:"overtime_tolerance_minutes,omitempty"`
+	// Tolerancia de salida anticipada: minutos antes de la salida que no cuentan como salida anticipada (0 a 60); null: la misma que tolerance_minutes.
+	EarlyLeaveToleranceMinutes *int64 `json:"early_leave_tolerance_minutes,omitempty"`
+	// Redondeo de marcas: 0 (como se marcó), 5, 10 o 15 minutos. La marca no cambia; cuenta redondeada.
+	RoundMinutes *int64 `json:"round_minutes,omitempty"`
+	// Hacia dónde se redondea: nearest (al más cercano), company (a favor de la empresa: entrada hacia arriba, salida hacia abajo) o employee (a favor del empleado: entrada hacia abajo, salida hacia arriba). Los retardos y las salidas anticipadas se miden con la marca como se hizo; el redondeo solo mueve el tiempo trabajado. Aviso: redondear a favor de la empresa puede quitarle al trabajador tiempo que sí trabajó; consúltelo con su abogado laboral.
+	//
+	// Valores: nearest, company, employee.
+	RoundMode *string `json:"round_mode,omitempty"`
+	// true (por omisión): llegar antes de la entrada cuenta como horas extra; false: el día cuenta desde la hora de entrada.
+	EarlyArrivalOvertime *bool `json:"early_arrival_overtime,omitempty"`
+	// Bloque mínimo de horas extra: 0 (cada minuto), 15, 30 o 60. Las horas extra cuentan solo en bloques completos.
+	OvertimeBlockMinutes *int64 `json:"overtime_block_minutes,omitempty"`
+	// Retardos que suman una falta (2 a 10), o null para apagarlo. La LFT no lo prevé por sí sola: debe estar en el reglamento interior de trabajo (art. 423).
+	LatesPerAbsence *int64 `json:"lates_per_absence,omitempty"`
+	// Dónde se cuentan esos retardos: period (el periodo de pago) o month (el mes de calendario).
+	//
+	// Valores: period, month.
+	LatesScope *string `json:"lates_scope,omitempty"`
+	// Horas para emparejar: cuánto espera una entrada a su salida (12 a 26; por omisión 16). Ponga 26 para guardias de 24 horas.
+	PairHours *int64 `json:"pair_hours,omitempty"`
+	// Pagar como horas extra lo que pase de la semana legal en guardias (24×24, 24×48). false (por omisión): las horas de guardia cuentan en la semana y lo que pase de la jornada semanal sale como aviso (guardia_excess_minutes), sin pagarse como horas extra; true: se pagan como horas extra (dobles y luego triples, con los mismos topes). La ley no lo resuelve: consúltelo con su abogado laboral.
+	GuardiaOvertime *bool `json:"guardia_overtime,omitempty"`
+	// true: cada empleado puede pedir desde su enlace una corrección (una marca que olvidó o que hizo mal), con su motivo; se aprueba o se rechaza con /v1/attendance/requests. Por omisión true en empresas nuevas (al agregar su primer lugar) y false en las que ya usaban Asistencia.
+	CorrectionRequests *bool `json:"correction_requests,omitempty"`
+	// Hasta cuántos días atrás puede pedirla (1 a 31). Por omisión 7.
+	CorrectionDays *int64 `json:"correction_days,omitempty"`
 }
 
 // UpdateAttendanceSettingsParamsDefaultScheduleItem: UpdateAttendanceSettingsParamsDefaultScheduleItem.
@@ -28761,6 +29343,8 @@ type UpdateAttendanceShiftParams struct {
 	//
 	// Valores: teal, blue, violet, amber, rose, slate.
 	Color *string `json:"color,omitempty"`
+	// true: guardia de más de 12 horas (24×24, 24×48), de un tramo y hasta 24 horas (08:00 a 08:00), pactada como jornada continua (LFT art. 59). Sus horas son la jornada del día; lo que pase son horas extra. Por omisión false.
+	LongShift *bool `json:"long_shift,omitempty"`
 	// true lo archiva: ya no se puede poner en días ni roles nuevos; los días que ya lo tienen lo conservan.
 	Archived *bool `json:"archived,omitempty"`
 }
@@ -28789,10 +29373,34 @@ type UpdateAttendanceSiteParams struct {
 	Longitude *float64 `json:"longitude,omitempty"`
 	// Hasta cuántos metros de ahí se puede marcar (30 a 5,000). Por omisión 150.
 	RadiusM *int64 `json:"radius_m,omitempty"`
-	// true (por omisión): pide la ubicación al marcar por teléfono.
+	// false: no pide la ubicación al marcar por teléfono (location_policy off en este lugar); true la vuelve a pedir. Mejor use location_policy.
 	AskLocation *bool `json:"ask_location,omitempty"`
-	// true (por omisión): el checador del lugar pide el PIN de cada persona.
+	// false quita el NIP de las formas de checar de este lugar; true lo agrega. Mejor use methods.
 	KioskPin *bool `json:"kiosk_pin,omitempty"`
+	// Sus propias formas de checar (kiosk_qr, printed_qr, kiosk_pin, remote); null: las de la empresa.
+	Methods []string `json:"methods,omitempty"`
+	// Su propia regla de ubicación (off, flag, block); null: la de la empresa.
+	//
+	// Valores: off, flag, block.
+	LocationPolicy *string `json:"location_policy,omitempty"`
+	// Su propia foto al checar (off, optional, required); null: la de la empresa. Pedir foto necesita el aviso de privacidad aceptado.
+	//
+	// Valores: off, optional, required.
+	PhotoPolicy *string `json:"photo_policy,omitempty"`
+	// Sus propias horas para aceptar una marca sin conexión (0 a 168); null: las de la empresa.
+	OfflineHours *int64 `json:"offline_hours,omitempty"`
+	// Su propia tolerancia de retardo (0 a 60); null: la de la empresa.
+	ToleranceMinutes *int64 `json:"tolerance_minutes,omitempty"`
+	// Su propia tolerancia de horas extra (0 a 60); null: la de la empresa.
+	OvertimeToleranceMinutes *int64 `json:"overtime_tolerance_minutes,omitempty"`
+	// Su propia tolerancia de salida anticipada (0 a 60); null: la de la empresa.
+	EarlyLeaveToleranceMinutes *int64 `json:"early_leave_tolerance_minutes,omitempty"`
+	// Su propio redondeo de marcas (0, 5, 10 o 15); null: el de la empresa.
+	RoundMinutes *int64 `json:"round_minutes,omitempty"`
+	// Su propia dirección del redondeo (nearest, company, employee); null: la de la empresa. Aviso: redondear a favor de la empresa (company) puede quitarle al trabajador tiempo que sí trabajó; consúltelo con su abogado laboral.
+	//
+	// Valores: nearest, company, employee.
+	RoundMode *string `json:"round_mode,omitempty"`
 	// true lo archiva (su checador deja de funcionar); false lo regresa.
 	Archived *bool `json:"archived,omitempty"`
 }

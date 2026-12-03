@@ -2455,6 +2455,62 @@
 		"java": "attendance.updatePerson",
 		"ruby": "attendance.update_person"
 	},
+	"GET /v1/attendance/kiosks": {
+		"python": "attendance.list_kiosks",
+		"php": "attendance->listKiosks",
+		"dotnet": "Attendance.ListKiosksAsync",
+		"go": "Attendance.ListKiosks",
+		"java": "attendance.listKiosks",
+		"ruby": "attendance.list_kiosks"
+	},
+	"POST /v1/attendance/kiosks/approve": {
+		"python": "attendance.approve_kiosk",
+		"php": "attendance->approveKiosk",
+		"dotnet": "Attendance.ApproveKioskAsync",
+		"go": "Attendance.ApproveKiosk",
+		"java": "attendance.approveKiosk",
+		"ruby": "attendance.approve_kiosk"
+	},
+	"POST /v1/attendance/kiosks/{id}": {
+		"python": "attendance.update_kiosk",
+		"php": "attendance->updateKiosk",
+		"dotnet": "Attendance.UpdateKioskAsync",
+		"go": "Attendance.UpdateKiosk",
+		"java": "attendance.updateKiosk",
+		"ruby": "attendance.update_kiosk"
+	},
+	"GET /v1/attendance/refusals": {
+		"python": "attendance.list_refusals",
+		"php": "attendance->listRefusals",
+		"dotnet": "Attendance.ListRefusalsAsync",
+		"go": "Attendance.ListRefusals",
+		"java": "attendance.listRefusals",
+		"ruby": "attendance.list_refusals"
+	},
+	"GET /v1/attendance/audit": {
+		"python": "attendance.list_audit",
+		"php": "attendance->listAudit",
+		"dotnet": "Attendance.ListAuditAsync",
+		"go": "Attendance.ListAudit",
+		"java": "attendance.listAudit",
+		"ruby": "attendance.list_audit"
+	},
+	"GET /v1/attendance/requests": {
+		"python": "attendance.list_requests",
+		"php": "attendance->listRequests",
+		"dotnet": "Attendance.ListRequestsAsync",
+		"go": "Attendance.ListRequests",
+		"java": "attendance.listRequests",
+		"ruby": "attendance.list_requests"
+	},
+	"POST /v1/attendance/requests/{id}": {
+		"python": "attendance.resolve_request",
+		"php": "attendance->resolveRequest",
+		"dotnet": "Attendance.ResolveRequestAsync",
+		"go": "Attendance.ResolveRequest",
+		"java": "attendance.resolveRequest",
+		"ruby": "attendance.resolve_request"
+	},
 	"GET /v1/attendance/calendar": {
 		"python": "attendance.get_calendar",
 		"php": "attendance->getCalendar",
