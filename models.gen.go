@@ -9026,13 +9026,13 @@ type CreateStoreConnectionParams struct {
 	// Mercado Libre, Tiendanube y Amazon: a dónde volver después de autorizar (se agregan store_connection y status).
 	ReturnURL *string `json:"return_url,omitempty"`
 	// Cómo se vuelve ticket cada pedido.
-	Settings *CreateStoreConnectionParamsSettings `json:"settings,omitempty"`
+	Settings CreateStoreConnectionParamsSettings `json:"settings"`
 }
 
 // CreateStoreConnectionParamsSettings: Cómo se vuelve ticket cada pedido.
 type CreateStoreConnectionParamsSettings struct {
 	// c_ClaveProdServ de lo que vende (8 dígitos).
-	ProductKey *string `json:"product_key,omitempty"`
+	ProductKey string `json:"product_key"`
 	// c_ClaveUnidad. Por omisión, la de la clave del producto.
 	UnitKey *string `json:"unit_key,omitempty"`
 	// Tasa de IVA incluida en los precios. Por omisión 0.16; también como número (0.16 o 16).
@@ -23827,7 +23827,7 @@ type ReorderSuggestionSupplier struct {
 type ReportImssMovementsParams struct {
 	// Emisor (iss_…). Si la llave tiene un solo emisor o la cuenta tiene uno solo, puede omitirse.
 	Issuer *string `json:"issuer,omitempty"`
-	// Los movimientos (imv_…) que el IMSS ya recibió, hasta 1,000.
+	// Los movimientos (imv_…) que el IMSS ya recibió, hasta 1,000. Mande movements, rejected o ambos.
 	Movements []string `json:"movements,omitempty"`
 	// true (por omisión): marcarlos como presentados; false: devolverlos a pendientes (si los marcó por error).
 	Reported *bool `json:"reported,omitempty"`
@@ -28361,7 +28361,7 @@ type TaxDeadlinesDeadline struct {
 	Period string `json:"period"`
 	// Qué es, en palabras.
 	Title string `json:"title"`
-	// Su fecha límite.
+	// Su fecha límite. Un pago que cae en viernes o día inhábil pasa al siguiente día hábil (CFF 12).
 	DueOn string `json:"due_on"`
 	// Con la prórroga por el sexto dígito del RFC, o null.
 	DueExtendedOn *string `json:"due_extended_on,omitempty"`
