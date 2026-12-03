@@ -51,6 +51,20 @@ type APIKeyList struct {
 	URL string `json:"url"`
 }
 
+// AcceptInpcAdjustmentParams: los campos de «Aceptar un ajuste por INPC».
+type AcceptInpcAdjustmentParams struct {
+	// El factor de actualización a usar (por ejemplo 1.0421), si falta el INPC o se acordó otro.
+	Factor *float64 `json:"factor,omitempty"`
+	// O el importe nuevo antes de impuestos, como «Cambiar…» en la app.
+	NewAmount *float64 `json:"new_amount,omitempty"`
+}
+
+// AcceptSupplierInvoiceDifferencesParams: los campos de «Aceptar las diferencias con la orden de compra».
+type AcceptSupplierInvoiceDifferencesParams struct {
+	// Solo estas líneas de la factura (line de GET /v1/supplier_invoices/{id}/differences; -1 es la del total). Sin lines, todas.
+	Lines []int64 `json:"lines,omitempty"`
+}
+
 // Account: La cuenta API de la llave que hizo la solicitud.
 type Account struct {
 	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
@@ -251,6 +265,12 @@ type AdvanceList struct {
 type AdvanceTestClockParams struct {
 	// A dónde adelantarlo: después de la hora actual del reloj. Lo que toca en el camino se hace día por día.
 	FrozenTime string `json:"frozen_time"`
+}
+
+// AlignIdseEmisionRegistrationsParams: los campos de «Alinear registros patronales desde la emisión».
+type AlignIdseEmisionRegistrationsParams struct {
+	// Solo estos empleados (emp_…, hasta 500, del mismo emisor). Sin employees se revisan todos los empleados activos del emisor.
+	Employees []string `json:"employees,omitempty"`
 }
 
 // AnnualAdjustment: El ajuste anual del ISR de un ejercicio (artículo 97 de la Ley del ISR): el ISR del año de cada empleado contra lo retenido.
@@ -771,6 +791,14 @@ type AnnualReturnTaxAccountsYearEnd struct {
 	CucaUpdatedTo string `json:"cuca_updated_to"`
 }
 
+// AnswerCancellationRequestParams: los campos de «Aceptar o rechazar una solicitud de cancelación».
+type AnswerCancellationRequestParams struct {
+	// accept cancela el CFDI ante el SAT (deja de ser deducible y no se deshace); reject lo deja vigente.
+	//
+	// Valores: accept, reject.
+	Answer string `json:"answer"`
+}
+
 // ApplyAdvanceParams: El cuerpo de POST /v1/invoices (la factura de lo vendido) con method y remainder.
 type ApplyAdvanceParams struct {
 	// egreso (la factura completa y después una nota de crédito por el anticipo, opción A) o remanente (la factura solo por lo que falta, opción B).
@@ -899,6 +927,12 @@ type ApplyEntryTemplateParams struct {
 	Total float64 `json:"total"`
 }
 
+// ApplyStockCountParams: los campos de «Aplicar un conteo».
+type ApplyStockCountParams struct {
+	// true: lo que no se contó quedó en cero (sale del inventario). Por omisión, lo no contado no cambia.
+	UncountedAsZero *bool `json:"uncounted_as_zero,omitempty"`
+}
+
 // ApplyVariableSalaryParams: los campos de «Aplicar el salario variable de un bimestre».
 type ApplyVariableSalaryParams struct {
 	// El emisor (iss_…); por omisión, el único de la cuenta.
@@ -907,6 +941,108 @@ type ApplyVariableSalaryParams struct {
 	Bimester string `json:"bimester"`
 	// Los empleados (emp_…) a los que se aplica.
 	Employees []string `json:"employees"`
+}
+
+// ApprovalPolicy: Las aprobaciones de facturas de la empresa (Aprobaciones › Facturas).
+type ApprovalPolicy struct {
+	// Siempre approval_policy.
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…) de la empresa.
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// true si las facturas de quien no puede aprobar esperan aprobación.
+	Invoices bool `json:"invoices"`
+	// Solo las de más de este total, en pesos; null: todas.
+	Threshold *float64 `json:"threshold,omitempty"`
+	// true si las cancelaciones también esperan aprobación.
+	Cancellations bool `json:"cancellations"`
+}
+
+// ApprovalRequest: Una solicitud de aprobación de la app (Pendientes › Por aprobar): un miembro pidió timbrar una factura o cancelar una timbrada y espera a que alguien que puede la apruebe.
+type ApprovalRequest struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// invoice: timbrar una factura; cancellation: cancelar una factura timbrada.
+	//
+	// Valores: invoice, cancellation.
+	Type string `json:"type"`
+	// pending: espera aprobación; approved: se aprobó (la factura se timbró o la cancelación se mandó al SAT); rejected: se rechazó; withdrawn: se retiró (o el borrador cambió).
+	//
+	// Valores: pending, approved, rejected, withdrawn.
+	Status string `json:"status"`
+	// La factura (inv_…): el borrador por timbrar, o la timbrada que se pide cancelar.
+	Invoice *StringOr[Invoice] `json:"invoice,omitempty"`
+	// Lo que se pide cancelar (type cancellation); null en una factura.
+	Cancellation *ApprovalRequestCancellation `json:"cancellation,omitempty"`
+	// El cliente de la factura.
+	CustomerName *string `json:"customer_name,omitempty"`
+	// El monto en pesos, como se compara con el límite.
+	Amount *float64 `json:"amount,omitempty"`
+	// La moneda de la factura por timbrar (MXN, USD…); null si no aplica o ya se resolvió.
+	Currency *string `json:"currency,omitempty"`
+	// El primer concepto de la factura, o null.
+	Description *string `json:"description,omitempty"`
+	// Quién la pidió (su nombre o correo); null si la pidió una factura recurrente o ya se resolvió.
+	RequestedBy *string `json:"requested_by,omitempty"`
+	// Cuándo se pidió.
+	RequestedAt *string `json:"requested_at,omitempty"`
+	// Cuándo se aprobó, rechazó o retiró, o null.
+	DecidedAt *string `json:"decided_at,omitempty"`
+	// El comentario del rechazo, o null.
+	Comment *string `json:"comment,omitempty"`
+	// true si esta llave puede aprobar o rechazar el paso que espera: con pasos de aprobación, solo un paso que no nombra a nadie; uno con personas lo aprueban ellas en la app.
+	CanApprove bool `json:"can_approve"`
+	// Sus pasos de aprobación (Aprobaciones › Pasos), si tiene; null si no.
+	Steps *ApprovalRequestSteps `json:"steps,omitempty"`
+}
+
+// ApprovalRequestCancellation: ApprovalRequestCancellation.
+type ApprovalRequestCancellation struct {
+	// El motivo de cancelación del SAT (01 a 04).
+	Motive string `json:"motive"`
+	// El folio fiscal de la factura que la sustituye (motivo 01), o null.
+	Substitution *string `json:"substitution,omitempty"`
+}
+
+// ApprovalRequestList: Una página de la lista.
+type ApprovalRequestList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []ApprovalRequest `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// ApprovalRequestSteps: ApprovalRequestSteps.
+type ApprovalRequestSteps struct {
+	// El paso que espera (1 es el primero).
+	Current int64 `json:"current"`
+	// Cuántos pasos tiene.
+	Total int64 `json:"total"`
+	// El nombre del paso que espera.
+	Name *string `json:"name,omitempty"`
+	// Quiénes pueden aprobar el paso que espera (nombre o correo).
+	WaitingFor []string `json:"waiting_for"`
+	// true si aprobar este paso la termina.
+	Last bool `json:"last"`
+	// Por qué esta llave no puede aprobar el paso que espera, o null.
+	WhyNot *string `json:"why_not,omitempty"`
+}
+
+// ApproveApprovalRequestParams: los campos de «Aprobar».
+type ApproveApprovalRequestParams struct {
+	// Las claves (key) de los avisos que confirma al timbrar una factura (posible duplicado, cliente en la lista 69-B…), las que trajo approval_needs_confirmation.
+	Acknowledged []string `json:"acknowledged,omitempty"`
 }
 
 // ApproveAttendanceOvertimeParams: los campos de «Autorizar o rechazar horas extra».
@@ -927,6 +1063,30 @@ type ApproveAttendanceOvertimeParams struct {
 type ApproveExpenseReportParams struct {
 	// Una nota para la persona.
 	Note *string `json:"note,omitempty"`
+}
+
+// ApprovePortalSupplierRequirementParams: los campos de «Aprobar lo que subió un proveedor».
+type ApprovePortalSupplierRequirementParams struct {
+	// El motivo: obligatorio al rechazar (el proveedor lo ve y le llega por correo).
+	Note *string `json:"note,omitempty"`
+}
+
+// ApprovePurchaseOrderParams: los campos de «Aprobar una orden de compra».
+type ApprovePurchaseOrderParams struct {
+	// Un comentario para quien la hizo (obligatorio al rechazar).
+	Note *string `json:"note,omitempty"`
+}
+
+// ApproveStockAdjustmentParams: los campos de «Aprobar un ajuste».
+type ApproveStockAdjustmentParams struct {
+	// Por qué, para el historial del ajuste.
+	Note *string `json:"note,omitempty"`
+}
+
+// ApproveSupplierInvoiceParams: los campos de «Aprobar una factura de proveedor».
+type ApproveSupplierInvoiceParams struct {
+	// El día en que vence su pago, si no quiere el que calculan sus fechas de pago (AAAA-MM-DD).
+	DueOn *string `json:"due_on,omitempty"`
 }
 
 // ApproveVacationRequestParams: los campos de «Aprobar una solicitud de vacaciones».
@@ -1103,6 +1263,52 @@ type AttendanceOvertime struct {
 	Rejected bool `json:"rejected"`
 	// Por qué, o null.
 	Comment *string `json:"comment,omitempty"`
+}
+
+// AttendancePerson: Cómo marca asistencia un empleado: su lugar, su horario y su rol de turnos.
+type AttendancePerson struct {
+	// Siempre attendance_person.
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El empleado (emp_…).
+	Employee StringOr[Employee] `json:"employee"`
+	// Dónde marca (ast_…), o null: en cualquier lugar.
+	Site *string `json:"site,omitempty"`
+	// true si tiene horario propio; false: el de la empresa.
+	OwnSchedule bool `json:"own_schedule"`
+	// Su horario de domingo a sábado; null es descanso.
+	Schedule []*AttendancePersonScheduleItem `json:"schedule"`
+	// Su rol de turnos (atr_…), o null.
+	Rotation *string `json:"rotation,omitempty"`
+	// El día en que cae el primer día del rol, o null.
+	RotationStart *string `json:"rotation_start,omitempty"`
+	// true si puede marcar fuera de su lugar (home office).
+	RemoteAllowed bool `json:"remote_allowed"`
+	// true si ya tiene su enlace para marcar.
+	HasLink bool `json:"has_link"`
+}
+
+// AttendancePersonScheduleItem: AttendancePersonScheduleItem.
+type AttendancePersonScheduleItem struct {
+	// Entrada, HH:MM.
+	Start string `json:"start"`
+	// Salida, HH:MM.
+	End string `json:"end"`
+	// Minutos de comida.
+	BreakMinutes int64 `json:"break_minutes"`
+	// Los tramos de un turno partido; vacío si es uno.
+	Segments []AttendancePersonScheduleItemSegment `json:"segments"`
+	// true si el descanso cuenta como jornada.
+	BreakPaid bool `json:"break_paid"`
+}
+
+// AttendancePersonScheduleItemSegment: AttendancePersonScheduleItemSegment.
+type AttendancePersonScheduleItemSegment struct {
+	// Entrada del tramo.
+	Start string `json:"start"`
+	// Salida del tramo.
+	End string `json:"end"`
 }
 
 // AttendanceReport: La asistencia de un periodo, por empleado: horas contra su horario, faltas, retardos y horas extra dobles y triples por semana, como Nómina › Asistencia › Registro.
@@ -1287,6 +1493,58 @@ type AttendanceRotationList struct {
 	URL string `json:"url"`
 }
 
+// AttendanceSettings: Las reglas de asistencia de la empresa (Asistencia › Horario y reglas).
+type AttendanceSettings struct {
+	// Siempre attendance_settings.
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// Minutos de tolerancia antes de un retardo.
+	ToleranceMinutes int64 `json:"tolerance_minutes"`
+	// La jornada de la empresa, de domingo a sábado; null es descanso.
+	DefaultSchedule []*AttendanceSettingsDefaultScheduleItem `json:"default_schedule"`
+	// Días festivos propios: AAAA-MM-DD → nombre.
+	ExtraHolidays map[string]string `json:"extra_holidays"`
+	// true si cada persona confirma su semana.
+	WeekConfirm bool `json:"week_confirm"`
+	// Cómo llegan las horas extra a la nómina.
+	//
+	// Valores: approval, all, none.
+	OvertimePolicy string `json:"overtime_policy"`
+	// Jornada semanal de la empresa en horas; null: la de la ley.
+	WeeklyHours *int64 `json:"weekly_hours,omitempty"`
+	// Desde cuándo un día da horas extra.
+	//
+	// Valores: agreed, law.
+	DailyJornada string `json:"daily_jornada"`
+	// Horas que se acepta una marca sin conexión.
+	OfflineHours int64 `json:"offline_hours"`
+}
+
+// AttendanceSettingsDefaultScheduleItem: AttendanceSettingsDefaultScheduleItem.
+type AttendanceSettingsDefaultScheduleItem struct {
+	// Entrada, HH:MM.
+	Start string `json:"start"`
+	// Salida, HH:MM.
+	End string `json:"end"`
+	// Minutos de comida.
+	BreakMinutes int64 `json:"break_minutes"`
+	// Los tramos de un turno partido; vacío si es uno.
+	Segments []AttendanceSettingsDefaultScheduleItemSegment `json:"segments"`
+	// true si el descanso cuenta como jornada.
+	BreakPaid bool `json:"break_paid"`
+}
+
+// AttendanceSettingsDefaultScheduleItemSegment: AttendanceSettingsDefaultScheduleItemSegment.
+type AttendanceSettingsDefaultScheduleItemSegment struct {
+	// Entrada del tramo.
+	Start string `json:"start"`
+	// Salida del tramo.
+	End string `json:"end"`
+}
+
 // AttendanceShift: Un turno de Asistencia › Turnos: a qué hora se entra y se sale, en uno a tres tramos, y su jornada por ley.
 type AttendanceShift struct {
 	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
@@ -1339,6 +1597,48 @@ type AttendanceShiftSegment struct {
 	Start string `json:"start"`
 	// Salida del tramo, HH:MM (antes de la entrada: al día siguiente).
 	End string `json:"end"`
+}
+
+// AttendanceSite: Un lugar donde se marca asistencia: una planta, una tienda, una obra.
+type AttendanceSite struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Siempre attendance_site.
+	Object string `json:"object"`
+	// Su nombre.
+	Name string `json:"name"`
+	// Su sucursal (brn_…), o null.
+	Branch *string `json:"branch,omitempty"`
+	// Su zona horaria (America/Mexico_City…).
+	Zone string `json:"zone"`
+	// Su latitud, o null.
+	Latitude *float64 `json:"latitude,omitempty"`
+	// Su longitud, o null.
+	Longitude *float64 `json:"longitude,omitempty"`
+	// Hasta cuántos metros se puede marcar.
+	RadiusM int64 `json:"radius_m"`
+	// true si pide la ubicación al marcar por teléfono.
+	AskLocation bool `json:"ask_location"`
+	// true si su checador pide el PIN de cada persona.
+	KioskPin bool `json:"kiosk_pin"`
+	// El enlace de su checador (tableta), o null si no tiene.
+	KioskURL *string `json:"kiosk_url,omitempty"`
+	// true si está archivado.
+	Archived bool `json:"archived"`
+}
+
+// AttendanceSiteList: Una página de la lista.
+type AttendanceSiteList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []AttendanceSite `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
 }
 
 // AutomaticJournalEntry: La póliza que Fiscalisto arma para un CFDI (factura, nota de crédito o recibo de nómina), con la edición a mano si la tiene: se queda aunque el CFDI se vuelva a descargar, hasta volver a la original.
@@ -1839,6 +2139,24 @@ type BudgetLine struct {
 	Annual float64 `json:"annual"`
 }
 
+// BulkPurchaseOrdersParams: los campos de «Enviar, cancelar o etiquetar varias».
+type BulkPurchaseOrdersParams struct {
+	// Las órdenes (pur_…), de un mismo emisor.
+	IDs []string `json:"ids"`
+	// send: a cada proveedor la suya por correo, al que tiene en la orden. cancel: las que no han recibido nada. tag / untag: les pone o quita la etiqueta tag.
+	//
+	// Valores: send, cancel, tag, untag.
+	Action string `json:"action"`
+	// La etiqueta (su nombre), para tag y untag.
+	Tag *string `json:"tag,omitempty"`
+	// cancel: uno de los «Motivos de cambio» de Configurar compras.
+	Reason *string `json:"reason,omitempty"`
+	// cancel: una nota.
+	Note *string `json:"note,omitempty"`
+	// cancel: a cada proveedor un solo correo con sus órdenes canceladas.
+	NotifySupplier *bool `json:"notify_supplier,omitempty"`
+}
+
 // CFDISeals: Si los sellos del XML son auténticos, como los revisa el SAT: el Sello del emisor contra la cadena original y su certificado, y el SelloSAT del timbre contra el certificado del SAT.
 type CFDISeals struct {
 	// true si no hay ningún problema: el Sello corresponde a los datos y al certificado del emisor (un CSD de su RFC, vigente en la fecha de emisión) y el timbre es de este comprobante y del SAT.
@@ -2001,6 +2319,16 @@ type CancelPayoutParams struct {
 	Reason *string `json:"reason,omitempty"`
 }
 
+// CancelPurchaseOrderParams: los campos de «Cancelar una orden de compra».
+type CancelPurchaseOrderParams struct {
+	// Por qué: uno de los «Motivos de cambio» de Configurar compras.
+	Reason *string `json:"reason,omitempty"`
+	// Una nota.
+	Note *string `json:"note,omitempty"`
+	// Avisarle al proveedor por correo (una orden ya enviada), cuando Configurar compras dice «Preguntar cada vez».
+	NotifySupplier *bool `json:"notify_supplier,omitempty"`
+}
+
 // CancelRetentionParams: los campos de «Cancelar una constancia».
 type CancelRetentionParams struct {
 	// Motivo de cancelación (c_MotivoCancelacion): 01 con errores con relación (lleva substitution), 02 con errores sin relación (por omisión), 03 no se llevó a cabo, 04 solo en una factura global, cuando una venta incluida se facturó a nombre del cliente.
@@ -2031,6 +2359,66 @@ type CancelSatRetentionParams struct {
 	Motive *string `json:"motive,omitempty"`
 	// El comprobante que sustituye a este (su id o su UUID), con el motivo 01.
 	Substitution *string `json:"substitution,omitempty"`
+}
+
+// CancellationRequest: La solicitud de un proveedor para cancelar un CFDI que el emisor recibió, como sale en la app para «Responder». Aceptarla cancela el CFDI ante el SAT; rechazarla lo deja vigente.
+type CancellationRequest struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El emisor (iss_…), el receptor del CFDI.
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// La factura recibida (sat_…), la misma que id: GET /v1/sat_invoices/{id}.
+	SATInvoice StringOr[SATInvoice] `json:"sat_invoice"`
+	// El folio fiscal del CFDI.
+	UUID string `json:"uuid"`
+	// El proveedor que pidió cancelarla.
+	IssuedBy CancellationRequestIssuedBy `json:"issued_by"`
+	// La serie del CFDI, o null.
+	Series *string `json:"series,omitempty"`
+	// El folio del CFDI, o null.
+	Folio *string `json:"folio,omitempty"`
+	// La fecha del CFDI.
+	Date *string `json:"date,omitempty"`
+	// El total del CFDI.
+	Total *float64 `json:"total,omitempty"`
+	// La moneda del CFDI.
+	Currency *string `json:"currency,omitempty"`
+	// pending: espera su respuesta; accepted: se canceló (la aceptó usted o el SAT); rejected: la rechazó y el CFDI sigue vigente; expired: venció el plazo.
+	//
+	// Valores: pending, accepted, rejected, expired.
+	Status string `json:"status"`
+	// Cuándo vio Fiscalisto la solicitud por primera vez (el SAT no dice cuándo se hizo), o null.
+	RequestedAt *string `json:"requested_at,omitempty"`
+	// El último día para responder (AAAA-MM-DD), 3 días hábiles después de requested_at: sin respuesta, el SAT la da por aceptada. null si ya no está pendiente.
+	AnswerBy *string `json:"answer_by,omitempty"`
+	// La respuesta que se está mandando en el portal del SAT en este momento (un CFDI que timbró otro PAC tarda uno o dos minutos), o null.
+	//
+	// Valores: accept, reject.
+	Answering *string `json:"answering,omitempty"`
+}
+
+// CancellationRequestIssuedBy: El proveedor que pidió cancelarla.
+type CancellationRequestIssuedBy struct {
+	// RFC (Rfc), 12 caracteres una persona moral y 13 una física.
+	TaxID string `json:"tax_id"`
+	// Nombre o razón social tal como está en la constancia de situación fiscal, sin el régimen de capital (sin «S.A. de C.V.»).
+	LegalName *string `json:"legal_name,omitempty"`
+}
+
+// CancellationRequestList: Una página de la lista.
+type CancellationRequestList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []CancellationRequest `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
 }
 
 // Candidate: Una solicitud que llegó por la página de empleos.
@@ -2923,10 +3311,50 @@ type ClimateTraumaticEventList struct {
 	URL string `json:"url"`
 }
 
+// ClosePosSessionParams: los campos de «Cerrar un turno (corte de caja)».
+type ClosePosSessionParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// El efectivo contado en el cajón al cerrar (arqueo), en pesos.
+	CountedCash float64 `json:"counted_cash"`
+	// Opcional: cuántas piezas de cada denominación («500», «0.50»…); si la manda, el efectivo contado es su suma.
+	Denominations map[string]any `json:"denominations,omitempty"`
+	// Por qué no cuadró, si hay sobrante o faltante.
+	VarianceReason *string `json:"variance_reason,omitempty"`
+	// Nota del corte.
+	Notes *string `json:"notes,omitempty"`
+}
+
+// ClosePurchaseOrderParams: los campos de «Cerrar una orden de compra».
+type ClosePurchaseOrderParams struct {
+	// Por qué: uno de los «Motivos de cambio» de Configurar compras.
+	Reason *string `json:"reason,omitempty"`
+	// Una nota.
+	Note *string `json:"note,omitempty"`
+}
+
 // CloseSalesOrderParams: los campos de «Cerrar un pedido».
 type CloseSalesOrderParams struct {
 	// Por qué (queda en el historial).
 	Reason *string `json:"reason,omitempty"`
+}
+
+// CloseStep: Un paso del cierre marcado (o desmarcado).
+type CloseStep struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// AAAA-MM, o AAAA.
+	Period string `json:"period"`
+	// El paso.
+	Step string `json:"step"`
+	// true si quedó hecho.
+	Done bool `json:"done"`
+	// Su nota, o null.
+	Note *string `json:"note,omitempty"`
 }
 
 // ClosedPeriod: Hasta qué mes está cerrada la contabilidad del emisor: lo capturado (pólizas a mano y de banco, bajas de activos, saldos iniciales) con fecha en un mes cerrado no se registra, corrige ni borra.
@@ -2941,6 +3369,274 @@ type ClosedPeriod struct {
 	ClosedThrough *string `json:"closed_through,omitempty"`
 	// Cuándo se cerró, o null.
 	ClosedAt *string `json:"closed_at,omitempty"`
+}
+
+// ClosedPeriodChanges: Qué cambió en un mes cerrado desde que se cerró.
+type ClosedPeriodChanges struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// El mes (AAAA-MM).
+	Month string `json:"month"`
+	// true si algo cambió desde que se cerró; false si no está cerrado, se cerró antes de guardar sus saldos o nada cambió.
+	Changed bool `json:"changed"`
+	// Cuándo se cerró, o null.
+	ClosedAt *string `json:"closed_at,omitempty"`
+	// Las cuentas cuyos cargos, abonos o saldo cambiaron.
+	Accounts []ClosedPeriodChangesAccount `json:"accounts"`
+	// Los CFDI del mes que probablemente lo cambiaron (hasta 50).
+	CFDI []ClosedPeriodChangesCFDIItem `json:"cfdi"`
+}
+
+// ClosedPeriodChangesAccount: ClosedPeriodChangesAccount.
+type ClosedPeriodChangesAccount struct {
+	// El número de cuenta.
+	Number string `json:"number"`
+	// Su nombre.
+	Name string `json:"name"`
+	// Al cerrar.
+	Before ClosedPeriodChangesAccountBefore `json:"before"`
+	// Ahora.
+	Now ClosedPeriodChangesAccountNow `json:"now"`
+}
+
+// ClosedPeriodChangesAccountBefore: Al cerrar.
+type ClosedPeriodChangesAccountBefore struct {
+	// Cargos.
+	Debit float64 `json:"debit"`
+	// Abonos.
+	Credit float64 `json:"credit"`
+	// Saldo final.
+	Balance float64 `json:"balance"`
+}
+
+// ClosedPeriodChangesAccountNow: Ahora.
+type ClosedPeriodChangesAccountNow struct {
+	// Cargos.
+	Debit float64 `json:"debit"`
+	// Abonos.
+	Credit float64 `json:"credit"`
+	// Saldo final.
+	Balance float64 `json:"balance"`
+}
+
+// ClosedPeriodChangesCFDIItem: ClosedPeriodChangesCFDIItem.
+type ClosedPeriodChangesCFDIItem struct {
+	// Su folio fiscal.
+	UUID string `json:"uuid"`
+	// Su fecha (AAAA-MM-DD).
+	Date string `json:"date"`
+	// Su tipo de comprobante (I, E, P…).
+	Type string `json:"type"`
+	// Su total.
+	Total float64 `json:"total"`
+	// El cliente o proveedor.
+	Counterparty string `json:"counterparty"`
+	// new (llegó después del cierre) o canceled (se canceló después).
+	//
+	// Valores: new, canceled.
+	Reason string `json:"reason"`
+}
+
+// CollectionReminder: Un recordatorio de cobro a un cliente: el que le toca en los próximos días o uno que no salió, con por qué.
+type CollectionReminder struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// upcoming: le toca en los próximos 14 días; not_sent: le tocaba y no salió.
+	//
+	// Valores: upcoming, not_sent.
+	Status string `json:"status"`
+	// El día en que sale (o en que tocaba), AAAA-MM-DD.
+	Date string `json:"date"`
+	// A quién.
+	Customer CollectionReminderCustomer `json:"customer"`
+	// Qué mensaje: before_due antes de que venza, due_today el día que vence, overdue ya vencida, thank_you gracias por su pago.
+	//
+	// Valores: before_due, due_today, overdue, thank_you.
+	Message string `json:"message"`
+	// A qué correos sale.
+	Emails []string `json:"emails"`
+	// El WhatsApp al que se manda a mano (reason whatsapp); si no, null.
+	Whatsapp *string `json:"whatsapp,omitempty"`
+	// Lo que debe de las facturas que lista.
+	AmountDue float64 `json:"amount_due"`
+	// El vencimiento más antiguo de las que lista.
+	DueDate *string `json:"due_date,omitempty"`
+	// Cuántos días va vencida la más antigua.
+	DaysLate *int64 `json:"days_late,omitempty"`
+	// Cuántas facturas lista.
+	InvoiceCount int64 `json:"invoice_count"`
+	// Las facturas que lista (vacía en not_sent).
+	Invoices []CollectionReminderInvoice `json:"invoices"`
+	// Por qué no sale (o no salió): off no se le recuerda, paused en pausa, no_email sin correo, no_whatsapp sin WhatsApp (Solo WhatsApp), below_minimum debe menos del mínimo, recently se le escribió hace poco, whatsapp se le manda a mano por WhatsApp, no_mail el correo no estaba configurado, failed el envío falló. null: sale.
+	//
+	// Valores: off, paused, no_email, no_whatsapp, below_minimum, recently, whatsapp, no_mail, failed.
+	Reason *string `json:"reason,omitempty"`
+	// En pausa hasta este día, o null.
+	PausedUntil *string `json:"paused_until,omitempty"`
+}
+
+// CollectionReminderCustomer: A quién.
+type CollectionReminderCustomer struct {
+	// Su id (cus_…), si está en sus clientes.
+	ID *string `json:"id,omitempty"`
+	// RFC (Rfc), 12 caracteres una persona moral y 13 una física.
+	TaxID string `json:"tax_id"`
+	// Nombre o razón social tal como está en la constancia de situación fiscal, sin el régimen de capital (sin «S.A. de C.V.»).
+	LegalName *string `json:"legal_name,omitempty"`
+}
+
+// CollectionReminderInvoice: CollectionReminderInvoice.
+type CollectionReminderInvoice struct {
+	// Folio fiscal que asigna el SAT (UUID del Timbre Fiscal Digital), en mayúsculas.
+	UUID string `json:"uuid"`
+	// La serie de la factura, si tiene.
+	Series *string `json:"series,omitempty"`
+	// El folio de la factura, si tiene.
+	Folio *string `json:"folio,omitempty"`
+	// Fecha de emisión (Fecha), hora de la Ciudad de México.
+	Date string `json:"date"`
+	// Total en la moneda del comprobante (Total).
+	Total *float64 `json:"total,omitempty"`
+	// Lo que falta por cobrar de esta factura.
+	AmountDue *float64 `json:"amount_due,omitempty"`
+	// Moneda, clave ISO 4217 de c_Moneda (MXN, USD, EUR…). Por omisión MXN.
+	Currency string `json:"currency"`
+	// Cuándo vence, AAAA-MM-DD.
+	DueDate string `json:"due_date"`
+}
+
+// CollectionReminderList: Una página de la lista.
+type CollectionReminderList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []CollectionReminder `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// CollectionSettings: La cobranza automática de la empresa (Ajustes › Cobranza automática): cuándo y cómo les recuerda a sus clientes lo que deben. Vale para todos sus RFC.
+type CollectionSettings struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Si manda los recordatorios cada mañana.
+	Enabled bool `json:"enabled"`
+	// Días de crédito de la empresa (un cliente o su grupo pueden tener los suyos).
+	CreditDays int64 `json:"credit_days"`
+	// Los avisos, en días desde el vencimiento (negativo antes, 0 el día).
+	Steps []int64 `json:"steps"`
+	// Después del último aviso, cada cuántos días se repite; null: no se repite.
+	RepeatDays *int64 `json:"repeat_days,omitempty"`
+	// Cuántas veces como máximo se repite.
+	RepeatTimes int64 `json:"repeat_times"`
+	// No se le escribe a quien debe menos de esto (pesos).
+	MinBalance float64 `json:"min_balance"`
+	// Solo de lunes a viernes.
+	BusinessDaysOnly bool `json:"business_days_only"`
+	// Si recuerda también las PUE por cobrar.
+	IncludePue bool `json:"include_pue"`
+	// Si las PUE nuevas empiezan por cobrar en lugar de pagadas.
+	PueUnpaidByDefault bool `json:"pue_unpaid_by_default"`
+	// Si adjunta el estado de cuenta en PDF.
+	AttachStatement bool `json:"attach_statement"`
+	// Si pone el enlace a su portal.
+	PortalLink bool `json:"portal_link"`
+	// Si agradece cuando le pagan lo recordado.
+	ThankYou bool `json:"thank_you"`
+	// Solo WhatsApp: no sale ningún correo; se mandan a mano por WhatsApp.
+	WhatsappOnly bool `json:"whatsapp_only"`
+	// Días mínimos entre dos correos al mismo cliente.
+	MinDaysBetween int64 `json:"min_days_between"`
+	// Solo facturas desde este día; null: todas.
+	Since *string `json:"since,omitempty"`
+	// A quién le llega copia de cada recordatorio.
+	Cc []string `json:"cc"`
+	// A dónde llegan las respuestas; null: al correo de la empresa.
+	ReplyTo *string `json:"reply_to,omitempty"`
+	// El texto de cada mensaje.
+	Templates CollectionSettingsTemplates `json:"templates"`
+	// Cuándo se cambió por última vez; null: nunca.
+	UpdatedAt *string `json:"updated_at,omitempty"`
+}
+
+// CollectionSettingsTemplates: El texto de cada mensaje.
+type CollectionSettingsTemplates struct {
+	// Su propio asunto y texto, o null: el de Fiscalisto.
+	BeforeDue *CollectionSettingsTemplatesBeforeDue `json:"before_due,omitempty"`
+	// Su propio asunto y texto, o null: el de Fiscalisto.
+	DueToday *CollectionSettingsTemplatesDueToday `json:"due_today,omitempty"`
+	// Su propio asunto y texto, o null: el de Fiscalisto.
+	Overdue *CollectionSettingsTemplatesOverdue `json:"overdue,omitempty"`
+	// Su propio asunto y texto, o null: el de Fiscalisto.
+	ThankYou *CollectionSettingsTemplatesThankYou `json:"thank_you,omitempty"`
+}
+
+// CollectionSettingsTemplatesBeforeDue: CollectionSettingsTemplatesBeforeDue.
+type CollectionSettingsTemplatesBeforeDue struct {
+	// El asunto del correo.
+	Subject string `json:"subject"`
+	// El texto del correo.
+	Body string `json:"body"`
+}
+
+// CollectionSettingsTemplatesDueToday: CollectionSettingsTemplatesDueToday.
+type CollectionSettingsTemplatesDueToday struct {
+	// El asunto del correo.
+	Subject string `json:"subject"`
+	// El texto del correo.
+	Body string `json:"body"`
+}
+
+// CollectionSettingsTemplatesOverdue: CollectionSettingsTemplatesOverdue.
+type CollectionSettingsTemplatesOverdue struct {
+	// El asunto del correo.
+	Subject string `json:"subject"`
+	// El texto del correo.
+	Body string `json:"body"`
+}
+
+// CollectionSettingsTemplatesThankYou: CollectionSettingsTemplatesThankYou.
+type CollectionSettingsTemplatesThankYou struct {
+	// El asunto del correo.
+	Subject string `json:"subject"`
+	// El texto del correo.
+	Body string `json:"body"`
+}
+
+// CollectionWhatsapp: Un recordatorio para mandar por WhatsApp: Fiscalisto no lo envía; quedó registrado como enviado.
+type CollectionWhatsapp struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El RFC del cliente.
+	Customer string `json:"customer"`
+	// Su WhatsApp, como se muestra.
+	To string `json:"to"`
+	// El enlace de WhatsApp (wa.me) con el mensaje escrito, para mandarlo usted.
+	URL string `json:"url"`
+}
+
+// CommentPurchaseOrderParams: los campos de «Comentar una orden de compra».
+type CommentPurchaseOrderParams struct {
+	// El comentario: queda en el historial, para su equipo (el proveedor no lo ve).
+	Text string `json:"text"`
 }
 
 // CompanyReport: El Reporte de la empresa de un emisor en un periodo: su salud fiscal, sus indicadores de riesgo, sus años, sus clientes y proveedores, sus socios y los avisos de sus contrapartes.
@@ -3447,6 +4143,32 @@ type ComplianceOpinion struct {
 	LastErrorCause *string `json:"last_error_cause,omitempty"`
 }
 
+// ConnectIdseParams: los campos de «Conectar o actualizar el IDSE de un emisor».
+type ConnectIdseParams struct {
+	// Con qué e.firma inicia sesión en el IDSE: own usa la e.firma guardada del emisor (POST /v1/issuers/{id}/efirma con keep_for_downloads: true); representative usa la e.firma de una persona física (representante legal) mandada en representative.
+	//
+	// Valores: own, representative.
+	Signer *string `json:"signer,omitempty"`
+	// Certificado (.cer), llave privada (.key) en base64 y contraseña de la e.firma del representante legal (persona física, RFC de 13 caracteres). Requerido la primera vez que signer es representative; opcional al actualizar banderas si ya está guardada.
+	Representative *ConnectIdseParamsRepresentative `json:"representative,omitempty"`
+	// true permite enviar movimientos directamente al IDSE con POST /v1/idse_submissions; false deja la conexión solo de lectura (lotes, constancias y emisiones).
+	SendEnabled *bool `json:"send_enabled,omitempty"`
+	// true habilita la revisión automática en segundo plano en empresas con el módulo Nómina. En emisores de API, los envíos pagados siempre se concilian automáticamente al procesarse su lote y las revisiones bajo demanda se piden con POST /v1/issuers/{id}/idse/sync.
+	SyncEnabled *bool `json:"sync_enabled,omitempty"`
+	// true prueba la conexión con el IDSE inmediatamente después de guardarla y devuelve los registros patronales encontrados.
+	Test *bool `json:"test,omitempty"`
+}
+
+// ConnectIdseParamsRepresentative: Certificado (.cer), llave privada (.key) en base64 y contraseña de la e.firma del representante legal (persona física, RFC de 13 caracteres). Requerido la primera vez que signer es representative; opcional al actualizar banderas si ya está guardada.
+type ConnectIdseParamsRepresentative struct {
+	// El archivo .cer en base64 (puede traer el prefijo data:).
+	Cer string `json:"cer"`
+	// El archivo .key en base64 (puede traer el prefijo data:).
+	Key string `json:"key"`
+	// La contraseña de la llave privada (.key). Se usa para abrirla y no se guarda en texto.
+	Password string `json:"password"`
+}
+
 // ConsolidatedStatements: Los estados financieros consolidados de varios RFC de un mes: sus balanzas sumadas cuenta por cuenta menos las eliminaciones del mes.
 type ConsolidatedStatements struct {
 	// Qué tipo de objeto es («invoice», «customer»…).
@@ -3749,6 +4471,50 @@ type ConsolidationEliminationList struct {
 	URL string `json:"url"`
 }
 
+// Contrarecibo: El contrarecibo de una factura de proveedor aprobada: el comprobante de que la empresa la recibió y cuándo la pagará.
+type Contrarecibo struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// La factura de proveedor (spi_…).
+	SupplierInvoice StringOr[SupplierInvoice] `json:"supplier_invoice"`
+	// El folio del contrarecibo.
+	Folio int64 `json:"folio"`
+	// El día en que se dio (AAAA-MM-DD), al aprobar la factura.
+	IssuedOn string `json:"issued_on"`
+	// La empresa que la recibe: su RFC y su razón social.
+	Company ContrareciboCompany `json:"company"`
+	// El proveedor: su RFC y su nombre.
+	Supplier ContrareciboSupplier `json:"supplier"`
+	// El día en que vence su pago (AAAA-MM-DD), o null.
+	DueOn *string `json:"due_on,omitempty"`
+}
+
+// ContrareciboCompany: La empresa que la recibe: su RFC y su razón social.
+type ContrareciboCompany struct {
+	// RFC (Rfc), 12 caracteres una persona moral y 13 una física.
+	TaxID string `json:"tax_id"`
+	// Nombre o razón social tal como está en la constancia de situación fiscal, sin el régimen de capital (sin «S.A. de C.V.»).
+	LegalName *string `json:"legal_name,omitempty"`
+}
+
+// ContrareciboSupplier: El proveedor: su RFC y su nombre.
+type ContrareciboSupplier struct {
+	// RFC (Rfc), 12 caracteres una persona moral y 13 una física.
+	TaxID string `json:"tax_id"`
+	// Nombre o razón social tal como está en la constancia de situación fiscal, sin el régimen de capital (sin «S.A. de C.V.»).
+	LegalName *string `json:"legal_name,omitempty"`
+}
+
+// CopyConsolidationEliminationsParams: los campos de «Copiar las eliminaciones del mes anterior».
+type CopyConsolidationEliminationsParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// El mes que recibe las eliminaciones del anterior (AAAA-MM).
+	Month string `json:"month"`
+}
+
 // CostCenter: Un centro de costo del emisor: una obra, proyecto, sucursal o área por la que separa sus ingresos y gastos.
 type CostCenter struct {
 	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
@@ -3889,6 +4655,18 @@ type CostOfSalesPurchaseReturn struct {
 	Amount float64 `json:"amount"`
 }
 
+// CountStockCountLineParams: los campos de «Registrar lo contado».
+type CountStockCountLineParams struct {
+	// El producto contado (prd_…).
+	Product string `json:"product"`
+	// El lote o número de serie contado, si el producto los lleva.
+	Lot *string `json:"lot,omitempty"`
+	// Cuánto hay, en la unidad del producto.
+	Counted float64 `json:"counted"`
+	// true para sumarlo a lo ya contado (como un escáner). Por omisión lo reemplaza.
+	Add *bool `json:"add,omitempty"`
+}
+
 // CreateAdvanceParams: los campos de «Timbrar un anticipo».
 type CreateAdvanceParams struct {
 	// Emisor (iss_…). Si la llave tiene un solo emisor o la cuenta tiene uno solo, puede omitirse.
@@ -4011,6 +4789,30 @@ type CreateAttendanceShiftParamsSegment struct {
 	Start string `json:"start"`
 	// Salida del tramo, HH:MM. Antes de la entrada: termina al día siguiente.
 	End string `json:"end"`
+}
+
+// CreateAttendanceSiteParams: los campos de «Crear un lugar de asistencia».
+type CreateAttendanceSiteParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Su nombre: «Planta Norte».
+	Name string `json:"name"`
+	// Su sucursal (brn_…), o null.
+	Branch *string `json:"branch,omitempty"`
+	// Su zona horaria (America/Mexico_City, America/Cancun, America/Tijuana…). Por omisión la de su sucursal o la de la empresa.
+	//
+	// Valores: America/Mexico_City, America/Cancun, America/Hermosillo, America/Mazatlan, America/Tijuana, America/Chihuahua, America/Ciudad_Juarez, America/Matamoros.
+	Zone *string `json:"zone,omitempty"`
+	// Su latitud; con longitude, las marcas por teléfono deben ser cerca.
+	Latitude *float64 `json:"latitude,omitempty"`
+	// Su longitud.
+	Longitude *float64 `json:"longitude,omitempty"`
+	// Hasta cuántos metros de ahí se puede marcar (30 a 5,000). Por omisión 150.
+	RadiusM *int64 `json:"radius_m,omitempty"`
+	// true (por omisión): pide la ubicación al marcar por teléfono.
+	AskLocation *bool `json:"ask_location,omitempty"`
+	// true (por omisión): el checador del lugar pide el PIN de cada persona.
+	KioskPin *bool `json:"kiosk_pin,omitempty"`
 }
 
 // CreateBankTransactionsParams: los campos de «Mandar depósitos».
@@ -4349,6 +5151,62 @@ type CreateCustomerParamsForeign struct {
 	TaxID string `json:"tax_id"`
 }
 
+// CreateDirectPurchaseParams: los campos de «Registrar una compra».
+type CreateDirectPurchaseParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// El almacén donde se recibe (whs_…). Por omisión, el de la Matriz.
+	Warehouse *string `json:"warehouse,omitempty"`
+	// Datos del enajenante o copropietarios enajenantes (DatosEnajenante).
+	Seller CreateDirectPurchaseParamsSeller `json:"seller"`
+	// Cuándo se pagó (AAAA-MM-DD), hoy o antes.
+	PaidOn string `json:"paid_on"`
+	// Forma de pago del SAT: 01 efectivo, 03 transferencia, 04 tarjeta de crédito…
+	PaymentForm string `json:"payment_form"`
+	// true: no llegará factura (una nota a mano): no es deducible y se cierra al llegar todo. false: espera su factura.
+	NoInvoice bool `json:"no_invoice"`
+	// Una nota.
+	Note *string `json:"note,omitempty"`
+	// Lo que se compró, con su lote o series si los lleva.
+	Lines []CreateDirectPurchaseParamsLine `json:"lines"`
+}
+
+// CreateDirectPurchaseParamsLine: CreateDirectPurchaseParamsLine.
+type CreateDirectPurchaseParamsLine struct {
+	// El producto (prd_…) de su catálogo.
+	Product string `json:"product"`
+	// Cuánto, en la unidad del producto.
+	Quantity float64 `json:"quantity"`
+	// Precio por unidad antes de impuestos, en la moneda de la orden.
+	UnitPrice float64 `json:"unit_price"`
+	// Tasa de IVA: 0.16, 0.08, 0 o exempt. Por omisión, la del producto.
+	//
+	// Valores: 0, 0.16, 0.08, exempt.
+	IVARate *string `json:"iva_rate,omitempty"`
+	// Descuento de la línea, en %.
+	DiscountPercent *float64 `json:"discount_percent,omitempty"`
+	// IEPS como % del importe. Por omisión, el del producto.
+	IEPSRate *float64 `json:"ieps_rate,omitempty"`
+	// IEPS en pesos por unidad (cuota), en vez de ieps_rate.
+	IEPSQuota *float64 `json:"ieps_quota,omitempty"`
+	// El código del proveedor para el producto (su NoIdentificacion).
+	SupplierCode *string `json:"supplier_code,omitempty"`
+	// El lote, si el producto lleva lotes.
+	Lot *string `json:"lot,omitempty"`
+	// La caducidad de ese lote (AAAA-MM-DD).
+	ExpiresOn *string `json:"expires_on,omitempty"`
+	// Los números de serie, si el producto lleva series: uno por pieza.
+	Serials []string `json:"serials,omitempty"`
+}
+
+// CreateDirectPurchaseParamsSeller: Datos del enajenante o copropietarios enajenantes (DatosEnajenante).
+type CreateDirectPurchaseParamsSeller struct {
+	// A quién se le compró: «Mercado de Jamaica, puesto 14».
+	Name string `json:"name"`
+	// Su RFC, si tiene. Sin él, XAXX010101000.
+	TaxID *string `json:"tax_id,omitempty"`
+}
+
 // CreateEmployeeDeductionParams: los campos de «Agregar un descuento a un empleado».
 type CreateEmployeeDeductionParams struct {
 	// El empleado (emp_…).
@@ -4457,6 +5315,8 @@ type CreateEmployeeParams struct {
 	//
 	// Valores: 1, 2, 3, 4, 5, 6, 7, 8, 9, A.
 	ExitReason *string `json:"exit_reason,omitempty"`
+	// Registro patronal del IMSS al que pertenece el empleado (11 caracteres). Si se omite o es null, usa el registro patronal principal del emisor.
+	EmployerRegistration *string `json:"employer_registration,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
 	Metadata map[string]string `json:"metadata,omitempty"`
 }
@@ -4713,6 +5573,20 @@ type CreateFxRevaluationParams struct {
 	Rates map[string]any `json:"rates"`
 }
 
+// CreateIdseSubmissionParams: los campos de «Enviar movimientos directamente al IDSE».
+type CreateIdseSubmissionParams struct {
+	// El emisor (iss_…) cuyos movimientos se envían. Opcional si la cuenta tiene un solo emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// Los movimientos pendientes (imv_…) a presentar en el IDSE, hasta 500 por solicitud. Si se omite, se envían todos los movimientos pendientes listos del emisor.
+	Movements []string `json:"movements,omitempty"`
+	// La guía de 5 dígitos de su subdelegación del IMSS. Si se omite, usa la configurada para el emisor.
+	Guide *string `json:"guide,omitempty"`
+	// Cuando el emisor tiene varios registros patronales: mapa { registro_patronal: guia_5_digitos }. Tiene prioridad sobre la guía guardada y sobre guide.
+	Guides map[string]string `json:"guides,omitempty"`
+	// Opcional cuando se omite movements: envía solo los movimientos pendientes listos de ese registro patronal.
+	EmployerRegistration *string `json:"employer_registration,omitempty"`
+}
+
 // CreateImssFilesParams: los campos de «Archivos para IDSE o SUA».
 type CreateImssFilesParams struct {
 	// Emisor (iss_…). Si la llave tiene un solo emisor o la cuenta tiene uno solo, puede omitirse.
@@ -4725,6 +5599,10 @@ type CreateImssFilesParams struct {
 	Movements []string `json:"movements,omitempty"`
 	// IDSE: la guía de 5 dígitos de su subdelegación. Por omisión, la que se guardó en la app.
 	Guide *string `json:"guide,omitempty"`
+	// IDSE con varios registros patronales: mapa { registro_patronal: guia_5_digitos }. Tiene prioridad sobre la guía guardada y sobre guide.
+	Guides map[string]string `json:"guides,omitempty"`
+	// Opcional cuando se omite movements: genera archivos solo para los movimientos pendientes de ese registro patronal.
+	EmployerRegistration *string `json:"employer_registration,omitempty"`
 }
 
 // CreateImssMovementParams: los campos de «Agregar un movimiento del IMSS».
@@ -4743,6 +5621,8 @@ type CreateImssMovementParams struct {
 	//
 	// Valores: 1, 2, 3, 4, 5, 6, 7, 8, 9, A.
 	ExitReason *string `json:"exit_reason,omitempty"`
+	// Registro patronal ante el IMSS (11 caracteres). Si se omite, usa el asignado al empleado o el principal del emisor.
+	EmployerRegistration *string `json:"employer_registration,omitempty"`
 }
 
 // CreateInvitationParams: los campos de «Invitar a alguien a la empresa».
@@ -4879,6 +5759,12 @@ type CreateInvoiceBatchParamsInvoice struct {
 	Reference *string `json:"reference,omitempty"`
 }
 
+// CreateInvoiceShareLinkParams: los campos de «Crear un enlace para descargar una factura».
+type CreateInvoiceShareLinkParams struct {
+	// Cuántos días dura el enlace, de 1 a 30. Por omisión, 1.
+	Days *int64 `json:"days,omitempty"`
+}
+
 // CreateIssuerOnboardingLinkParams: los campos de «Crear una liga de alta».
 type CreateIssuerOnboardingLinkParams struct {
 	// A dónde regresa el botón al terminar, por ejemplo la página de su plataforma donde su cliente sigue. Sin ella, la página solo dice que ya terminó.
@@ -4903,6 +5789,8 @@ type CreateIssuerParams struct {
 	Zip string `json:"zip"`
 	// Registro patronal ante el IMSS (RegistroPatronal), 11 caracteres. Necesario para timbrar nómina.
 	EmployerRegistration *string `json:"employer_registration,omitempty"`
+	// Catálogo de registros patronales del emisor ante el IMSS (uno o varios por RFC).
+	EmployerRegistrations []CreateIssuerParamsEmployerRegistration `json:"employer_registrations,omitempty"`
 	// CURP, 18 caracteres.
 	CURP *string `json:"curp,omitempty"`
 	// Donataria autorizada (régimen 603): el oficio del SAT que la autoriza a recibir donativos deducibles (o su renovación). Va en cada recibo de donativo (`donation` de POST /v1/invoices); null lo quita. El emisor debe tener tax_system 603. En pruebas sirve cualquier número y una fecha pasada.
@@ -4917,6 +5805,20 @@ type CreateIssuerParamsDonationAuthorization struct {
 	Number string `json:"number"`
 	// Fecha del oficio, AAAA-MM-DD; no puede ser futura.
 	Date string `json:"date"`
+}
+
+// CreateIssuerParamsEmployerRegistration: CreateIssuerParamsEmployerRegistration.
+type CreateIssuerParamsEmployerRegistration struct {
+	// Registro patronal ante el IMSS (11 caracteres).
+	Registration string `json:"registration"`
+	// Etiqueta opcional para identificar la sucursal o centro de trabajo.
+	Label *string `json:"label,omitempty"`
+	// Guía de 5 dígitos de su subdelegación del IMSS.
+	ImssGuide *string `json:"imss_guide,omitempty"`
+	// Prima de riesgo de trabajo de este registro (como fracción).
+	RiskPremium *float64 `json:"risk_premium,omitempty"`
+	// true si es el registro patronal principal del emisor.
+	IsDefault *bool `json:"is_default,omitempty"`
 }
 
 // CreateJobFormParams: los campos de «Crear un formulario de solicitud».
@@ -5053,6 +5955,36 @@ type CreateManualEntryParamsLine struct {
 	CFDITaxID *string `json:"cfdi_tax_id,omitempty"`
 }
 
+// CreateOrdersFromRequisitionsParams: los campos de «Hacer órdenes de compra de requisiciones».
+type CreateOrdersFromRequisitionsParams struct {
+	// Las requisiciones (prq_…) por atender, de un mismo emisor.
+	Requisitions []string `json:"requisitions"`
+	// Solo estas líneas, con lo que Compras cambie. Sin mandarlas, todas las que esperan.
+	Lines []CreateOrdersFromRequisitionsParamsLine `json:"lines,omitempty"`
+}
+
+// CreateOrdersFromRequisitionsParamsLine: CreateOrdersFromRequisitionsParamsLine.
+type CreateOrdersFromRequisitionsParamsLine struct {
+	// Una línea de esas requisiciones (rql_…).
+	Line string `json:"line"`
+	// Cuánto pedir. Por omisión, lo que se pidió.
+	Quantity *float64 `json:"quantity,omitempty"`
+	// A quién (su RFC). Por omisión, su proveedor preferido o el último que se lo vendió.
+	Supplier *string `json:"supplier,omitempty"`
+}
+
+// CreateOrgChartAreaParams: los campos de «Crear un área».
+type CreateOrgChartAreaParams struct {
+	// El emisor (iss_…) de la empresa. Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// Su nombre: «Compras».
+	Name string `json:"name"`
+	// El área de arriba (su id), o null: va hasta arriba.
+	Parent *string `json:"parent,omitempty"`
+	// Quien la encabeza (mem_…), o null.
+	Lead *string `json:"lead,omitempty"`
+}
+
 // CreatePaymentParams: los campos de «Timbrar un complemento de pago».
 type CreatePaymentParams struct {
 	// Emisor (iss_…). Si la llave tiene un solo emisor o la cuenta tiene uno solo, puede omitirse.
@@ -5107,6 +6039,8 @@ type CreatePayoutParams struct {
 	//
 	// Valores: official, fixed.
 	ExchangeRate *string `json:"exchange_rate,omitempty"`
+	// Un tipo de cambio acordado con el proveedor, por moneda (pesos por 1: {"USD": 18.2}): todas las facturas de este pago en esa moneda se pagan a él y salen por esos pesos aunque el oficial se mueva. Debe estar dentro de la tolerancia de Configurar pagos. Por omisión, el oficial de hoy.
+	AgreedExchangeRates map[string]any `json:"agreed_exchange_rates,omitempty"`
 	// Las facturas recibidas a pagar (hasta 500). Las de un mismo proveedor van en una sola transferencia a su cuenta aprobada. Mande invoices, payments o las dos.
 	Invoices []CreatePayoutParamsInvoice `json:"invoices,omitempty"`
 	// Pagos sin factura (hasta 500 entre los dos arreglos): una nómina, un anticipo, un reembolso. Los de un mismo RFC van en una sola transferencia.
@@ -5365,6 +6299,8 @@ type CreatePayrollProvisionParams struct {
 	Issuer *string `json:"issuer,omitempty"`
 	// La prima de riesgo de trabajo de su determinación anual, como fracción (0.0054355 es 0.54355%). Se guarda para los meses siguientes. Sin ella, la guardada o la prima media de la clase.
 	EmployerRiskPremium *float64 `json:"employer_risk_premium,omitempty"`
+	// Cuando el emisor tiene varios registros patronales: prima de riesgo por registro patronal ({ registro_patronal: fraccion }). Se guarda en cada registro.
+	EmployerRiskPremiums map[string]any `json:"employer_risk_premiums,omitempty"`
 	// Las cuotas patronales al IMSS en pesos, si no quiere el calculado (el del SUA, por ejemplo).
 	Imss *float64 `json:"imss,omitempty"`
 	// Retiro y cesantía y vejez en pesos, si no quiere el calculado (el del SUA, por ejemplo).
@@ -5487,6 +6423,20 @@ type CreatePayrollVacancyParams struct {
 	State *string `json:"state,omitempty"`
 }
 
+// CreatePosCashMovementParams: los campos de «Registrar un ingreso o retiro de efectivo».
+type CreatePosCashMovementParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// `in`: ingreso o fondo al cajón; `out`: retiro o sangría.
+	//
+	// Valores: in, out.
+	Kind string `json:"kind"`
+	// El monto, en pesos.
+	Amount float64 `json:"amount"`
+	// El motivo.
+	Reason string `json:"reason"`
+}
+
 // CreatePosGiftCardParams: los campos de «Emitir una tarjeta de regalo recargable».
 type CreatePosGiftCardParams struct {
 	// El emisor (iss_…). Por omisión, su único emisor.
@@ -5553,6 +6503,124 @@ type CreatePosLoyaltyAccountParams struct {
 	CustomerTaxID *string `json:"customer_tax_id,omitempty"`
 	// Puntos de bienvenida iniciales (por omisión 0).
 	InitialPoints *int64 `json:"initial_points,omitempty"`
+}
+
+// CreatePosReturnParams: los campos de «Registrar una devolución».
+type CreatePosReturnParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// La venta (el id de su pos_sale).
+	TicketID string `json:"ticket_id"`
+	// Los renglones que regresan.
+	Items []CreatePosReturnParamsItem `json:"items"`
+	// Cómo se reembolsa: 01, 03, 04 o 28 (nunca más de lo pagado de esa forma), `store_credit` (saldo a favor), `credit` (abono al fiado) o `exchange` (cambio).
+	//
+	// Valores: 28, 01, 03, 04, store_credit, credit, exchange.
+	RefundMethod string `json:"refund_method"`
+	// El motivo.
+	Reason string `json:"reason"`
+	// Si la venta ya se facturó: timbrar la nota de crédito (por omisión, lo que diga la caja). Omitirla solo puede un supervisor.
+	CreditNote *bool `json:"credit_note,omitempty"`
+}
+
+// CreatePosReturnParamsItem: CreatePosReturnParamsItem.
+type CreatePosReturnParamsItem struct {
+	// El renglón de la venta (line_index de su pos_sale).
+	LineIndex int64 `json:"line_index"`
+	// Cuánto regresa.
+	Quantity float64 `json:"quantity"`
+	// `restock` regresa al inventario; `merma` se da de baja.
+	//
+	// Valores: restock, merma.
+	Disposition string `json:"disposition"`
+}
+
+// CreatePosSaleParams: los campos de «Cobrar una venta».
+type CreatePosSaleParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// Lo que se vende.
+	Items []CreatePosSaleParamsItem `json:"items"`
+	// Cómo se paga; varias si la caja permite pagos divididos.
+	Payments []CreatePosSaleParamsPayment `json:"payments"`
+	// Descuento a toda la venta, si la caja lo permite.
+	GlobalDiscount *CreatePosSaleParamsGlobalDiscount `json:"global_discount,omitempty"`
+	// RFC del cliente.
+	CustomerTaxID *string `json:"customer_tax_id,omitempty"`
+	// Nombre del cliente.
+	CustomerName *string `json:"customer_name,omitempty"`
+	// Correo del cliente.
+	CustomerEmail *string `json:"customer_email,omitempty"`
+	// Propina, si la caja las acepta.
+	Tip *float64 `json:"tip,omitempty"`
+	// Un cupón de las promociones de la caja.
+	CouponCode *string `json:"coupon_code,omitempty"`
+	// La cuenta de lealtad que acumula (o canjea) puntos.
+	LoyaltyAccountID *string `json:"loyalty_account_id,omitempty"`
+	// Puntos a canjear como descuento.
+	LoyaltyRedeemPoints *int64 `json:"loyalty_redeem_points,omitempty"`
+	// Manda el ticket a este correo con su liga para facturarlo. En pruebas solo a las personas de su cuenta.
+	ReceiptEmail *string `json:"receipt_email,omitempty"`
+}
+
+// CreatePosSaleParamsGlobalDiscount: Descuento a toda la venta, si la caja lo permite.
+type CreatePosSaleParamsGlobalDiscount struct {
+	// `percent` (porcentaje) o `amount` (pesos).
+	//
+	// Valores: percent, amount.
+	Kind string `json:"kind"`
+	// El descuento.
+	Value float64 `json:"value"`
+}
+
+// CreatePosSaleParamsItem: CreatePosSaleParamsItem.
+type CreatePosSaleParamsItem struct {
+	// Un producto del catálogo: su descripción, claves, impuestos y precio (o su lista de precios) son los del catálogo.
+	ProductID *int64 `json:"product_id,omitempty"`
+	// Sin product_id (concepto libre): qué se vende.
+	Description *string `json:"description,omitempty"`
+	// Cantidad.
+	Quantity float64 `json:"quantity"`
+	// Sin product_id, o de un producto de precio abierto: el precio unitario, con impuestos salvo que price_includes_tax sea false.
+	UnitPrice *float64 `json:"unit_price,omitempty"`
+	// Si unit_price ya trae impuestos. Por omisión true.
+	PriceIncludesTax *bool `json:"price_includes_tax,omitempty"`
+	// Concepto libre: su clave de producto del SAT. Por omisión 01010101.
+	ProductKey *string `json:"product_key,omitempty"`
+	// Concepto libre: su clave de unidad del SAT. Por omisión H87.
+	UnitKey *string `json:"unit_key,omitempty"`
+	// Concepto libre: su tasa de IVA. Por omisión 0.16.
+	//
+	// Valores: 0, 0.16, 0.08, exento.
+	IVA *string `json:"iva,omitempty"`
+	// Descuento del renglón, en porcentaje.
+	DiscountPct *float64 `json:"discount_pct,omitempty"`
+	// Descuento del renglón, en pesos.
+	DiscountAmount *float64 `json:"discount_amount,omitempty"`
+	// La variante elegida del producto (talla, tamaño…).
+	VariantID *string `json:"variant_id,omitempty"`
+	// Los modificadores elegidos del producto.
+	ModifierOptionIDs []string `json:"modifier_option_ids,omitempty"`
+	// Nota del renglón (cocina, empaque…).
+	Note *string `json:"note,omitempty"`
+}
+
+// CreatePosSaleParamsPayment: CreatePosSaleParamsPayment.
+type CreatePosSaleParamsPayment struct {
+	// Forma de pago: 01 efectivo, 03 transferencia, 04 tarjeta de crédito, 08 vales, 28 tarjeta de débito, `store_credit` saldo a favor (con store_credit_code) o `credit` fiado.
+	//
+	// Valores: 28, 01, 03, 04, 08, store_credit, credit.
+	Method string `json:"method"`
+	// Lo que paga con esta forma. En efectivo puede pasar del total: la diferencia es el cambio.
+	Amount float64 `json:"amount"`
+	// Referencia del cobro (transferencia, terminal).
+	Reference *string `json:"reference,omitempty"`
+	// Con `store_credit`: el código del saldo a favor (SC-…).
+	StoreCreditCode *string `json:"store_credit_code,omitempty"`
+	// Con tarjeta: sus últimos 4 dígitos.
+	CardLast4 *string `json:"card_last4,omitempty"`
+	// Con tarjeta: el número de autorización.
+	AuthCode *string `json:"auth_code,omitempty"`
 }
 
 // CreatePriceListParams: los campos de «Crear una lista de precios».
@@ -5697,6 +6765,108 @@ type CreateProductionOrderParams struct {
 	Metadata map[string]string `json:"metadata,omitempty"`
 }
 
+// CreatePurchaseOrderParams: los campos de «Crear una orden de compra».
+type CreatePurchaseOrderParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// El proveedor.
+	Supplier CreatePurchaseOrderParamsSupplier `json:"supplier"`
+	// El almacén donde se recibe (whs_…). Por omisión, el de la Matriz.
+	Warehouse *string `json:"warehouse,omitempty"`
+	// Cuándo debe llegar (AAAA-MM-DD).
+	ExpectedDate *string `json:"expected_date,omitempty"`
+	// Una nota.
+	Note *string `json:"note,omitempty"`
+	// ISO 4217 (MXN, USD…). Por omisión, la del proveedor o MXN.
+	Currency *string `json:"currency,omitempty"`
+	// Pesos por unidad de la moneda. Por omisión, el del día.
+	ExchangeRate *float64 `json:"exchange_rate,omitempty"`
+	// Un descuento a toda la orden, en % (o discount_amount).
+	DiscountPercent *float64 `json:"discount_percent,omitempty"`
+	// Un descuento a toda la orden, en su moneda: se reparte entre sus líneas.
+	DiscountAmount *float64 `json:"discount_amount,omitempty"`
+	// ISR que se le retiene, % del importe antes de impuestos (10 en honorarios o arrendamiento de persona física). Por omisión, el del proveedor.
+	ISRWithholdingRate *float64 `json:"isr_withholding_rate,omitempty"`
+	// IVA que se le retiene, % del importe (10.6667 en honorarios o arrendamiento, 4 en fletes). Por omisión, el del proveedor.
+	IVAWithholdingRate *float64 `json:"iva_withholding_rate,omitempty"`
+	// Lo que se pide: hasta 500 productos.
+	Lines []CreatePurchaseOrderParamsLine `json:"lines"`
+	// Sus propios datos de la orden (su id en el ERP…): hasta 50 llaves de texto. Solo la API los ve.
+	Metadata map[string]string `json:"metadata,omitempty"`
+}
+
+// CreatePurchaseOrderParamsLine: CreatePurchaseOrderParamsLine.
+type CreatePurchaseOrderParamsLine struct {
+	// El producto (prd_…) de su catálogo.
+	Product string `json:"product"`
+	// Cuánto, en la unidad del producto.
+	Quantity float64 `json:"quantity"`
+	// Precio por unidad antes de impuestos, en la moneda de la orden.
+	UnitPrice float64 `json:"unit_price"`
+	// Tasa de IVA: 0.16, 0.08, 0 o exempt. Por omisión, la del producto.
+	//
+	// Valores: 0, 0.16, 0.08, exempt.
+	IVARate *string `json:"iva_rate,omitempty"`
+	// Descuento de la línea, en %.
+	DiscountPercent *float64 `json:"discount_percent,omitempty"`
+	// IEPS como % del importe. Por omisión, el del producto.
+	IEPSRate *float64 `json:"ieps_rate,omitempty"`
+	// IEPS en pesos por unidad (cuota), en vez de ieps_rate.
+	IEPSQuota *float64 `json:"ieps_quota,omitempty"`
+	// El código del proveedor para el producto (su NoIdentificacion).
+	SupplierCode *string `json:"supplier_code,omitempty"`
+}
+
+// CreatePurchaseOrderParamsSupplier: El proveedor.
+type CreatePurchaseOrderParamsSupplier struct {
+	// Su RFC (o, si está en el extranjero, la clave EXT-<país>-<tax ID> de su página de proveedor).
+	TaxID string `json:"tax_id"`
+	// Su nombre. Por omisión, el que ya tiene o el del SAT.
+	Name *string `json:"name,omitempty"`
+	// A dónde se le mandan las órdenes. Por omisión, el que ya tiene.
+	Email *string `json:"email,omitempty"`
+}
+
+// CreatePurchaseOrderPaymentParams: los campos de «Registrar un pago de una orden».
+type CreatePurchaseOrderPaymentParams struct {
+	// Cuánto se pagó, en la moneda de la orden.
+	Amount float64 `json:"amount"`
+	// Cuándo (AAAA-MM-DD), hoy o antes.
+	PaidOn string `json:"paid_on"`
+	// Cómo: una forma de pago del SAT (03 transferencia, 01 efectivo…) o una de las de su empresa (m_…, Configurar compras › Pagos).
+	Method string `json:"method"`
+	// La referencia de la transferencia, el número de cheque…
+	Reference *string `json:"reference,omitempty"`
+	// Una nota.
+	Note *string `json:"note,omitempty"`
+}
+
+// CreatePurchaseProjectParams: los campos de «Crear un proyecto de compras».
+type CreatePurchaseProjectParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// Su nombre (no se repite).
+	Name string `json:"name"`
+	// Para quién es.
+	Client *string `json:"client,omitempty"`
+	// Su presupuesto, en pesos sin impuestos.
+	Budget *float64 `json:"budget,omitempty"`
+	// Cuándo empieza (AAAA-MM-DD).
+	StartsOn *string `json:"starts_on,omitempty"`
+	// Cuándo termina.
+	EndsOn *string `json:"ends_on,omitempty"`
+	// Una nota.
+	Note *string `json:"note,omitempty"`
+	// Su color en la app.
+	//
+	// Valores: blue, green, yellow, red, gray.
+	Color *string `json:"color,omitempty"`
+	// active (en curso), done (terminado) o canceled. Sus órdenes siguen en él.
+	//
+	// Valores: active, done, canceled.
+	Status *string `json:"status,omitempty"`
+}
+
 // CreatePurchaseReceiptParams: los campos de «Guardar un ticket de compra».
 type CreatePurchaseReceiptParams struct {
 	// Emisor (iss_…). Si la llave tiene un solo emisor o la cuenta tiene uno solo, puede omitirse.
@@ -5743,6 +6913,52 @@ type CreatePurchaseReceiptParamsField struct {
 	Label string `json:"label"`
 	// Lo que dice el ticket en ese dato.
 	Value string `json:"value"`
+}
+
+// CreatePurchaseScheduleParams: los campos de «Crear una compra frecuente».
+type CreatePurchaseScheduleParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// Su nombre: «Verduras de los lunes».
+	Name string `json:"name"`
+	// El almacén donde se recibe (whs_…).
+	Warehouse string `json:"warehouse"`
+	// El proveedor.
+	Supplier CreatePurchaseScheduleParamsSupplier `json:"supplier"`
+	// Lo que se pide.
+	Lines []CreatePurchaseScheduleParamsLine `json:"lines"`
+	// weekly (cada semana), monthly (cada mes) o none (solo a mano).
+	//
+	// Valores: weekly, monthly, none.
+	Repeat string `json:"repeat"`
+	// weekly: días de la semana (0 domingo … 6 sábado); monthly: días del mes (31 = el último).
+	Days []int64 `json:"days"`
+	// remind: recuerda hacer la orden; draft: hace la orden en borrador.
+	//
+	// Valores: remind, draft.
+	Action string `json:"action"`
+	// A quién avisarle (mem_…, solo en una empresa). Por omisión, a nadie más.
+	Notify []string `json:"notify,omitempty"`
+	// true: pausada (no corre).
+	Paused *bool `json:"paused,omitempty"`
+}
+
+// CreatePurchaseScheduleParamsLine: CreatePurchaseScheduleParamsLine.
+type CreatePurchaseScheduleParamsLine struct {
+	// El producto (prd_…).
+	Product string `json:"product"`
+	// Cuánto se pide cada vez.
+	Quantity float64 `json:"quantity"`
+	// Su precio, si el proveedor aún no tiene uno.
+	UnitPrice *float64 `json:"unit_price,omitempty"`
+}
+
+// CreatePurchaseScheduleParamsSupplier: El proveedor.
+type CreatePurchaseScheduleParamsSupplier struct {
+	// Su RFC.
+	TaxID string `json:"tax_id"`
+	// Su nombre.
+	Name *string `json:"name,omitempty"`
 }
 
 // CreateQuoteParams: los campos de «Crear una cotización».
@@ -6131,6 +7347,30 @@ type CreateRepseContractParamsWorker struct {
 	StartDate string `json:"start_date"`
 	// Hasta cuándo; null mientras siga.
 	EndDate *string `json:"end_date,omitempty"`
+}
+
+// CreateRequisitionParams: los campos de «Crear una requisición».
+type CreateRequisitionParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// El almacén que lo pide (whs_…). Por omisión, el de la Matriz.
+	Warehouse *string `json:"warehouse,omitempty"`
+	// Para cuándo (AAAA-MM-DD).
+	NeededBy *string `json:"needed_by,omitempty"`
+	// Una nota.
+	Note *string `json:"note,omitempty"`
+	// Lo que se pide.
+	Lines []CreateRequisitionParamsLine `json:"lines"`
+}
+
+// CreateRequisitionParamsLine: CreateRequisitionParamsLine.
+type CreateRequisitionParamsLine struct {
+	// El producto (prd_…).
+	Product string `json:"product"`
+	// Cuánto, en la unidad del producto.
+	Quantity float64 `json:"quantity"`
+	// Una nota de la línea.
+	Note *string `json:"note,omitempty"`
 }
 
 // CreateRetentionParams: los campos de «Timbrar una constancia de retenciones».
@@ -7277,6 +8517,46 @@ type CreateStockAdjustmentParamsLine struct {
 	ExpiresOn *string `json:"expires_on,omitempty"`
 }
 
+// CreateStockCountParams: los campos de «Empezar un conteo físico».
+type CreateStockCountParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// El almacén que se cuenta (whs_…).
+	Warehouse string `json:"warehouse"`
+	// Su nombre. Por omisión, «Conteo de <almacén>».
+	Name *string `json:"name,omitempty"`
+	// Solo estos productos (prd_…). Por omisión, los que llevan existencias y han tenido algo en el almacén.
+	Products []string `json:"products,omitempty"`
+	// true para un conteo a ciegas: la app no muestra lo esperado a quien cuenta. Por omisión false.
+	Blind *bool `json:"blind,omitempty"`
+}
+
+// CreateStockTransferParams: los campos de «Crear un traspaso».
+type CreateStockTransferParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// El almacén de donde sale (whs_…).
+	FromWarehouse string `json:"from_warehouse"`
+	// El almacén al que llega (whs_…), del mismo emisor.
+	ToWarehouse string `json:"to_warehouse"`
+	// Una nota.
+	Note *string `json:"note,omitempty"`
+	// true para mandarlo de una vez (status in_transit: sale del origen). Por omisión queda en borrador.
+	Send *bool `json:"send,omitempty"`
+	// Lo que se traspasa, hasta 500 líneas.
+	Lines []CreateStockTransferParamsLine `json:"lines"`
+}
+
+// CreateStockTransferParamsLine: CreateStockTransferParamsLine.
+type CreateStockTransferParamsLine struct {
+	// El producto (prd_…), con track_stock: true.
+	Product string `json:"product"`
+	// Cuánto sale, en la unidad del producto.
+	Quantity float64 `json:"quantity"`
+	// El lote o número de serie, si el producto los lleva.
+	Lot *string `json:"lot,omitempty"`
+}
+
 // CreateStoreConnectionParams: los campos de «Conectar una tienda».
 type CreateStoreConnectionParams struct {
 	// El emisor (iss_…) dueño de la tienda. Por omisión, su único emisor.
@@ -7349,6 +8629,50 @@ type CreateSupplierGroupParams struct {
 	Suppliers []string `json:"suppliers,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
 	Metadata map[string]string `json:"metadata,omitempty"`
+}
+
+// CreateSupplierPortalRequirementParams: los campos de «Pedir algo nuevo en el portal».
+type CreateSupplierPortalRequirementParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// onboarding: en su alta; invoice: con cada factura.
+	//
+	// Valores: onboarding, invoice.
+	Scope string `json:"scope"`
+	// document (un archivo) o field (un dato).
+	//
+	// Valores: document, field.
+	Kind string `json:"kind"`
+	// Un documento: csf y opinion_32d se leen solos; también opinion_imss, opinion_infonavit, repse, icsoe, sisub, caratula, acta, poder, ine, domicilio, contrato, evidencia u otro.
+	//
+	// Valores: csf, opinion_32d, opinion_imss, opinion_infonavit, repse, icsoe, sisub, caratula, acta, poder, ine, domicilio, contrato, evidencia, otro.
+	Preset *string `json:"preset,omitempty"`
+	// Su nombre. Por omisión, el del documento.
+	Label *string `json:"label,omitempty"`
+	// Indicaciones para el proveedor.
+	Help *string `json:"help,omitempty"`
+	// Un campo: text, number, date, select, yesno, email o phone.
+	//
+	// Valores: text, number, date, select, yesno, email, phone.
+	FieldType *string `json:"field_type,omitempty"`
+	// Con select: sus opciones.
+	Options []string `json:"options,omitempty"`
+	// Un campo: sus validaciones como las devuelve GET (minLength, maxLength, format, min, max, integer, dates, days, from, to, expect, example). Reemplaza las que tenía.
+	Validation map[string]any `json:"validation,omitempty"`
+	// Obligatorio (por omisión true).
+	Required *bool `json:"required,omitempty"`
+	// A quién: todos, morales, fisicas o repse.
+	//
+	// Valores: todos, morales, fisicas, repse.
+	AppliesTo *string `json:"applies_to,omitempty"`
+	// Cada cuánto vence: nunca, mensual, trimestral, anual o dias.
+	//
+	// Valores: nunca, mensual, trimestral, anual, dias.
+	Renewal *string `json:"renewal,omitempty"`
+	// Con renewal dias: cuántos.
+	RenewalDays *int64 `json:"renewal_days,omitempty"`
+	// Un documento: los archivos que acepta. null: los de ese documento.
+	Formats []string `json:"formats,omitempty"`
 }
 
 // CreateTagParams: los campos de «Crear una etiqueta».
@@ -7519,6 +8843,68 @@ type CreateTrainingCourseParams struct {
 	Objective *string `json:"objective,omitempty"`
 	// Quiénes lo tomaron (emp_…); en una actualización reemplaza la lista.
 	Employees []string `json:"employees,omitempty"`
+}
+
+// CreateVatRefundRequestParams: los campos de «Registrar una solicitud de devolución de IVA».
+type CreateVatRefundRequestParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// El mes del saldo a favor (AAAA-MM).
+	Month string `json:"month"`
+	// preparing (por presentar en el SAT), filed (presentada), information_requested (con requerimiento), authorized (autorizada), partially_authorized (autorizada en parte), deposited (depositada), denied (negada) o withdrawn (desistida).
+	//
+	// Valores: preparing, filed, information_requested, authorized, partially_authorized, deposited, denied, withdrawn.
+	Status string `json:"status"`
+	// El monto que pide de vuelta.
+	Amount float64 `json:"amount"`
+	// true si pide un remanente de un saldo ya pedido en parte.
+	Remainder *bool `json:"remainder,omitempty"`
+	// El número de control que dio el SAT al presentarla.
+	ControlNumber *string `json:"control_number,omitempty"`
+	// Cuándo la presentó; requerido salvo en preparing y withdrawn.
+	FiledOn *string `json:"filed_on,omitempty"`
+	// Sus requerimientos de información, hasta dos.
+	InformationRequests []CreateVatRefundRequestParamsInformationRequest `json:"information_requests,omitempty"`
+	// Cuándo le notificaron la resolución; requerido en authorized, partially_authorized y denied.
+	ResolvedOn *string `json:"resolved_on,omitempty"`
+	// Lo autorizado; en partially_authorized, menos que amount.
+	AmountAuthorized *float64 `json:"amount_authorized,omitempty"`
+	// Cuándo se lo depositaron.
+	DepositedOn *string `json:"deposited_on,omitempty"`
+	// Lo depositado; requerido con deposited_on en deposited.
+	AmountDeposited *float64 `json:"amount_deposited,omitempty"`
+	// La CLABE donde pidió el depósito (18 dígitos).
+	CLABE *string `json:"clabe,omitempty"`
+	// Notas.
+	Notes *string `json:"notes,omitempty"`
+}
+
+// CreateVatRefundRequestParamsInformationRequest: CreateVatRefundRequestParamsInformationRequest.
+type CreateVatRefundRequestParamsInformationRequest struct {
+	// Cuándo se lo notificaron (el día que abrió el mensaje del Buzón Tributario).
+	NotifiedOn string `json:"notified_on"`
+	// Días hábiles para contestar: 20 el primero, 10 el segundo.
+	BusinessDays json.RawMessage `json:"business_days,omitempty"`
+	// Cuándo lo contestó; null mientras está pendiente.
+	AnsweredOn *string `json:"answered_on,omitempty"`
+}
+
+// CreateWarehouseParams: los campos de «Crear un almacén».
+type CreateWarehouseParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// Su nombre: «Bodega norte».
+	Name string `json:"name"`
+	// Una clave corta para listas y etiquetas («BN»).
+	Code *string `json:"code,omitempty"`
+	// La sucursal (brn_…) a la que pertenece. Por omisión, la Matriz.
+	Branch *string `json:"branch,omitempty"`
+	// warehouse (por omisión) o consignment: mercancía en casa de un cliente que sigue siendo suya.
+	//
+	// Valores: warehouse, consignment.
+	Type *string `json:"type,omitempty"`
+	// true para que sea el almacén de su sucursal: de él salen sus ventas y a él llegan sus compras.
+	Default *bool `json:"default,omitempty"`
 }
 
 // CreateWebhookEndpointParams: los campos de «Crear un webhook».
@@ -7807,6 +9193,32 @@ type Customer struct {
 	UpdatedAt *string `json:"updated_at,omitempty"`
 }
 
+// CustomerCollection: La cobranza de un cliente: si se le recuerda, si está en pausa y cómo puede pagar en línea.
+type CustomerCollection struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El cliente (cus_…).
+	Customer StringOr[Customer] `json:"customer"`
+	// RFC (Rfc), 12 caracteres una persona moral y 13 una física.
+	TaxID string `json:"tax_id"`
+	// auto: la cobranza automática le recuerda; off: nunca.
+	//
+	// Valores: auto, off.
+	Reminders string `json:"reminders"`
+	// Sin recordatorios hasta este día, o null.
+	PausedUntil *string `json:"paused_until,omitempty"`
+	// Sus días de crédito; null: los de su grupo o los de la empresa.
+	CreditDays *int64 `json:"credit_days,omitempty"`
+	// Su cobro en línea: auto las reglas del emisor, off solo SPEI, always todos los procesadores, stripe o mercadopago solo ese.
+	//
+	// Valores: auto, off, always, stripe, mercadopago.
+	OnlinePayments string `json:"online_payments"`
+}
+
 // CustomerDataRequest: Una liga para que un cliente dé sus datos fiscales.
 type CustomerDataRequest struct {
 	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
@@ -8059,6 +9471,32 @@ type CustomerPaymentBehaviorTrend struct {
 	EarlierDays float64 `json:"earlier_days"`
 }
 
+// DecidePortalSupplierParams: los campos de «Aprobar, rechazar o suspender un proveedor».
+type DecidePortalSupplierParams struct {
+	// approve: aprueba su alta (con todos sus documentos); reject: la rechaza; suspend: lo suspende (no puede mandar facturas); reactivate: lo vuelve a activar.
+	//
+	// Valores: approve, reject, suspend, reactivate.
+	Decision string `json:"decision"`
+	// El motivo: obligatorio al rechazar o suspender (el proveedor lo ve).
+	Note *string `json:"note,omitempty"`
+}
+
+// DecideSupplierInvoiceEarlyPaymentParams: los campos de «Responder un pronto pago».
+type DecideSupplierInvoiceEarlyPaymentParams struct {
+	// true: la acepta (queda programada ese día, con el descuento); false: la declina.
+	Accept bool `json:"accept"`
+	// Por qué la declina, si quiere (el proveedor lo ve).
+	Note *string `json:"note,omitempty"`
+}
+
+// DecideSupplierPriceRequestParams: los campos de «Decidir un cambio de precio».
+type DecideSupplierPriceRequestParams struct {
+	// Los productos (prd_…) cuyo precio se aprueba; lo demás que espera en la propuesta se rechaza. [] la rechaza toda.
+	Approve []string `json:"approve"`
+	// Por qué (el proveedor lo ve), sobre todo al rechazar.
+	Note *string `json:"note,omitempty"`
+}
+
 // DeleteCostCenterParams: los campos de «Borrar un centro de costo».
 type DeleteCostCenterParams struct {
 	// Otro centro de costo (ccn_…) que se queda con sus facturas.
@@ -8077,10 +9515,28 @@ type DeleteFxRevaluationParams struct {
 	Issuer *string `json:"issuer,omitempty"`
 }
 
+// DeleteLedgerAccountParams: los campos de «Borrar una cuenta del catálogo».
+type DeleteLedgerAccountParams struct {
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+}
+
 // DeleteMemberParams: los campos de «Quitar a un miembro».
 type DeleteMemberParams struct {
 	// El miembro (mem_…) que recibe su trabajo; sin él, cualquiera con permiso.
 	TransferTo *string `json:"transfer_to,omitempty"`
+}
+
+// DeleteOrgChartAreaParams: los campos de «Borrar un área».
+type DeleteOrgChartAreaParams struct {
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+}
+
+// DeletePaymentPlanTemplateParams: los campos de «Borrar un plan de pagos de la empresa».
+type DeletePaymentPlanTemplateParams struct {
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
 }
 
 // DeletePayrollProvisionParams: los campos de «Quitar las cuotas patronales de un mes».
@@ -8108,6 +9564,18 @@ type Deleted struct {
 	// Qué tipo de objeto es («invoice», «customer»…).
 	Object string `json:"object"`
 	// Siempre true.
+	Deleted bool `json:"deleted"`
+}
+
+// DeletedSupplierProduct: Un producto que salió del catálogo de un proveedor.
+type DeletedSupplierProduct struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El proveedor (su RFC).
+	Supplier string `json:"supplier"`
+	// El producto (prd_…).
+	Product StringOr[Product] `json:"product"`
+	// Siempre true: ya no está en su catálogo.
 	Deleted bool `json:"deleted"`
 }
 
@@ -8235,6 +9703,16 @@ type DiotLineReturns struct {
 	Vat float64 `json:"vat"`
 }
 
+// DismissPendingItemParams: los campos de «Esconder un pendiente».
+type DismissPendingItemParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// next_month: no aparece hasta el mes que entra («Este mes no»); one_week: por 7 días («Todavía no»).
+	//
+	// Valores: next_month, one_week.
+	Until string `json:"until"`
+}
+
 // DisposeFixedAssetParams: los campos de «Vender o dar de baja un activo fijo».
 type DisposeFixedAssetParams struct {
 	// El día de la venta o la baja.
@@ -8245,6 +9723,50 @@ type DisposeFixedAssetParams struct {
 	Reason *string `json:"reason,omitempty"`
 	// Una nota.
 	Note *string `json:"note,omitempty"`
+}
+
+// DuplicateInvoiceParams: los campos de «Duplicar una factura en un borrador».
+type DuplicateInvoiceParams struct {
+	// true: el borrador corrige y sustituye a esta factura (relación 04): al timbrarlo con POST /v1/invoices/{id}/stamp se cancela la original con motivo 01.
+	Substitute *bool `json:"substitute,omitempty"`
+}
+
+// ElectronicAccountingReceipts: La contabilidad electrónica que el SAT tiene recibida del RFC del emisor en un año, leída con su e.firma.
+type ElectronicAccountingReceipts struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// El ejercicio.
+	Year int64 `json:"year"`
+	// Los envíos de ese año, por mes.
+	Receipts []ElectronicAccountingReceiptsReceipt `json:"receipts"`
+}
+
+// ElectronicAccountingReceiptsReceipt: ElectronicAccountingReceiptsReceipt.
+type ElectronicAccountingReceiptsReceipt struct {
+	// El mes (1 a 12; 13 la balanza ajustada al cierre).
+	Month int64 `json:"month"`
+	// trial_balance (balanza), chart_of_accounts (catálogo) u other.
+	//
+	// Valores: trial_balance, chart_of_accounts, other.
+	Kind string `json:"kind"`
+	// El tipo de archivo, como lo dice el SAT.
+	FileType string `json:"file_type"`
+	// Normal o complementaria, como lo dice el SAT.
+	SubmissionType *string `json:"submission_type,omitempty"`
+	// El motivo de un envío de pólizas o auxiliares, o null.
+	Reason *string `json:"reason,omitempty"`
+	// Su folio.
+	Folio string `json:"folio"`
+	// Cuándo lo recibió el SAT, o null.
+	ReceivedAt *string `json:"received_at,omitempty"`
+	// Su estado en el SAT (Aceptado, Rechazado…).
+	Status string `json:"status"`
+	// Los motivos de un rechazo, o null.
+	Messages *string `json:"messages,omitempty"`
 }
 
 // Employee: Un empleado de un emisor, para sus recibos de nómina.
@@ -8329,6 +9851,8 @@ type Employee struct {
 	FamilyMedicineUnit *string `json:"family_medicine_unit,omitempty"`
 	// Causa de la baja ante el IMSS cuando tiene end_date (2 separación voluntaria por omisión), o null.
 	ExitReason *string `json:"exit_reason,omitempty"`
+	// Registro patronal asignado al empleado, o null si usa el principal del emisor.
+	EmployerRegistration *string `json:"employer_registration,omitempty"`
 	// Lo que el SAT podría observar de sus datos, antes de timbrar.
 	Warnings []string `json:"warnings"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
@@ -8811,7 +10335,7 @@ type Event struct {
 	ID string `json:"id"`
 	// Qué tipo de objeto es («invoice», «customer»…).
 	Object string `json:"object"`
-	// Qué pasó: invoice.stamped, invoice.failed, invoice.canceled, invoice.cancellation_pending, invoice.cancellation_rejected, invoice.cancellation_failed, invoice.paid, invoice.partially_paid, retention.stamped, retention.failed, retention.canceled, invoice_batch.completed, payroll_batch.completed, customer.created, customer.updated, customer.deleted, product.created, product.updated, product.deleted, customer_data_request.completed, sat_download.completed, sat_download.failed, sat_declaration.created, sat_declaration.updated, sat_refresh.completed, sat_refresh.failed, ticket.invoiced, ticket.included_in_global, pos.shift_closed, recurring_invoice.failed, quote.viewed, quote.accepted, quote.changes_requested, quote.rejected, quote.withdrawn, sales_order.confirmed, sales_order.customer_confirmed, sales_order.delivered, sales_order.paid, sales_order.canceled, supplier_invoice.received, supplier_invoice.approved, supplier_invoice.rejected, supplier_invoice.scheduled, supplier_invoice.paid, portal_supplier.approved, payout.approved, payout.paid, payout.partially_paid, payout.failed, payout.canceled, payout_transfer.succeeded, payout_transfer.failed, payout_transfer.returned, issuer.ready, balance.low, usage.high, test_clock.ready o rule.matched.
+	// Qué pasó: invoice.stamped, invoice.failed, invoice.canceled, invoice.cancellation_pending, invoice.cancellation_rejected, invoice.cancellation_failed, invoice.paid, invoice.partially_paid, retention.stamped, retention.failed, retention.canceled, invoice_batch.completed, payroll_batch.completed, customer.created, customer.updated, customer.deleted, product.created, product.updated, product.deleted, customer_data_request.completed, sat_download.completed, sat_download.failed, sat_declaration.created, sat_declaration.updated, sat_refresh.completed, sat_refresh.failed, idse_lote.processed, idse_emision.ready, idse_connection.failed, ticket.invoiced, ticket.included_in_global, pos.shift_closed, recurring_invoice.failed, quote.viewed, quote.accepted, quote.changes_requested, quote.rejected, quote.withdrawn, sales_order.confirmed, sales_order.customer_confirmed, sales_order.delivered, sales_order.paid, sales_order.canceled, purchase_order.created, purchase_order.approved, purchase_order.rejected, purchase_order.sent, purchase_order.partially_received, purchase_order.received, purchase_order.paid, purchase_order.closed, purchase_order.canceled, supplier_invoice.received, supplier_invoice.approved, supplier_invoice.rejected, supplier_invoice.scheduled, supplier_invoice.paid, portal_supplier.approved, payout.approved, payout.paid, payout.partially_paid, payout.failed, payout.canceled, payout_transfer.succeeded, payout_transfer.failed, payout_transfer.returned, issuer.ready, balance.low, usage.high, test_clock.ready o rule.matched.
 	Type string `json:"type"`
 	// Versión de la API con que se armó el objeto.
 	APIVersion string `json:"api_version"`
@@ -10313,6 +11837,12 @@ type GetAnnualReturnParams struct {
 	ThroughMonth *int64 `json:"through_month,omitempty"`
 }
 
+// GetApprovalPolicyParams: los campos de «Ver las aprobaciones de facturas».
+type GetApprovalPolicyParams struct {
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+}
+
 // GetAttendanceCalendarParams: los campos de «Ver el calendario de turnos».
 type GetAttendanceCalendarParams struct {
 	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
@@ -10333,6 +11863,12 @@ type GetAttendanceParams struct {
 	To string `json:"to"`
 	// Solo este empleado (emp_…), con sus días y marcas.
 	Employee *string `json:"employee,omitempty"`
+}
+
+// GetAttendanceSettingsParams: los campos de «Ver las reglas de asistencia».
+type GetAttendanceSettingsParams struct {
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
 }
 
 // GetAutomaticEntryParams: los campos de «Ver la póliza de un CFDI».
@@ -10395,9 +11931,23 @@ type GetClimateParams struct {
 	Issuer *string `json:"issuer,omitempty"`
 }
 
+// GetClosedPeriodChangesParams: los campos de «Ver qué cambió en un mes cerrado».
+type GetClosedPeriodChangesParams struct {
+	// El mes (AAAA-MM).
+	Month string `json:"month"`
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+}
+
 // GetClosedPeriodParams: los campos de «Ver hasta qué mes está cerrada la contabilidad».
 type GetClosedPeriodParams struct {
 	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+}
+
+// GetCollectionSettingsParams: los campos de «Ver la cobranza automática».
+type GetCollectionSettingsParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
@@ -10515,6 +12065,14 @@ type GetElectronicAccountingParams struct {
 	OrderNumber *string `json:"order_number,omitempty"`
 	// DE y CO: el número de trámite (AB123456789012).
 	ProcedureNumber *string `json:"procedure_number,omitempty"`
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+}
+
+// GetElectronicAccountingReceiptsParams: los campos de «Ver la contabilidad electrónica que recibió el SAT».
+type GetElectronicAccountingReceiptsParams struct {
+	// El ejercicio (AAAA).
+	Year int64 `json:"year"`
 	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
 	Issuer *string `json:"issuer,omitempty"`
 }
@@ -10637,6 +12195,28 @@ type GetInflationAdjustmentParams struct {
 	ThroughMonth *int64 `json:"through_month,omitempty"`
 }
 
+// GetInventoryReportParams: los campos de «Ver un reporte de inventario».
+type GetInventoryReportParams struct {
+	// valuation, rotation, slow_moving, expiring o abc.
+	//
+	// Valores: valuation, rotation, slow_moving, expiring, abc.
+	Type string `json:"type"`
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Solo este almacén (whs_…). Por omisión, todos.
+	Warehouse *string `json:"warehouse,omitempty"`
+	// valuation: el día (AAAA-MM-DD). Por omisión, hoy.
+	Date *string `json:"date,omitempty"`
+	// El periodo, de 7 a 730 días (no en valuation). Por omisión 90; 60 en expiring y 365 en abc.
+	Days *int64 `json:"days,omitempty"`
+}
+
+// GetInventorySettingsParams: los campos de «Ver la configuración del inventario».
+type GetInventorySettingsParams struct {
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+}
+
 // GetInvoiceCancellationReceiptParams: los campos de «Descargar el acuse de cancelación».
 type GetInvoiceCancellationReceiptParams struct {
 	// Con un UUID en vez del id, el emisor (iss_…) si la cuenta tiene varios.
@@ -10663,8 +12243,20 @@ type GetInvoiceXmlParams struct {
 	Issuer *string `json:"issuer,omitempty"`
 }
 
+// GetOnlinePaymentSettingsParams: los campos de «Ver los cobros en línea».
+type GetOnlinePaymentSettingsParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+}
+
 // GetOpeningBalancesParams: los campos de «Ver los saldos iniciales».
 type GetOpeningBalancesParams struct {
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+}
+
+// GetOrgChartParams: los campos de «Ver el organigrama».
+type GetOrgChartParams struct {
 	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
 	Issuer *string `json:"issuer,omitempty"`
 }
@@ -10743,6 +12335,12 @@ type GetPrepaidExpenseParams struct {
 	Issuer *string `json:"issuer,omitempty"`
 }
 
+// GetPurchaseApprovalStepsParams: los campos de «Ver los pasos de aprobación de compras».
+type GetPurchaseApprovalStepsParams struct {
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+}
+
 // GetRepseProfileParams: los campos de «Ver los datos del sujeto obligado».
 type GetRepseProfileParams struct {
 	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
@@ -10807,6 +12405,22 @@ type GetSatRiskCheckParams struct {
 
 // GetScheduleSettingsParams: los campos de «Ver los horarios».
 type GetScheduleSettingsParams struct {
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+}
+
+// GetSupplierPortalSettingsParams: los campos de «Ver la configuración del portal».
+type GetSupplierPortalSettingsParams struct {
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+}
+
+// GetTaxDeadlinesParams: los campos de «Ver el calendario fiscal».
+type GetTaxDeadlinesParams struct {
+	// true: solo las que no se han presentado.
+	//
+	// Valores: true, false.
+	Pending *string `json:"pending,omitempty"`
 	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
 	Issuer *string `json:"issuer,omitempty"`
 }
@@ -10983,6 +12597,466 @@ type IEPSCustomersQuarterCustomer struct {
 	IEPS float64 `json:"ieps"`
 }
 
+// IdseConnection: La conexión directa con el IDSE del IMSS de un emisor.
+type IdseConnection struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…) dueño de la conexión.
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// true si este emisor tiene una conexión configurada con el IDSE.
+	Connected bool `json:"connected"`
+	// e.firma usada para iniciar sesión: own o representative.
+	//
+	// Valores: own, representative.
+	Signer *string `json:"signer,omitempty"`
+	// RFC de la e.firma con la que se firma ante el IDSE.
+	SignerRFC *string `json:"signer_rfc,omitempty"`
+	// Vigencia del certificado de la e.firma (ISO 8601).
+	CertificateValidTo *string `json:"certificate_valid_to,omitempty"`
+	// Registros patronales devueltos por el IDSE al probar la conexión.
+	EmployerRegistrations []string `json:"employer_registrations"`
+	// Estado de la conexión: untested, ok o error.
+	//
+	// Valores: untested, ok, error.
+	Status *string `json:"status,omitempty"`
+	// Si permite enviar movimientos directos al IDSE.
+	SendEnabled bool `json:"send_enabled"`
+	// Si revisa lotes, constancias y emisiones automáticamente.
+	SyncEnabled bool `json:"sync_enabled"`
+	// Última prueba de conexión.
+	CheckedAt *string `json:"checked_at,omitempty"`
+	// Última revisión exitosa del IDSE.
+	SyncedAt *string `json:"synced_at,omitempty"`
+	// Próxima revisión programada.
+	NextSyncAt *string `json:"next_sync_at,omitempty"`
+	// Fallos seguidos al revisar el IDSE (se reinicia al éxito).
+	SyncFailures int64 `json:"sync_failures"`
+	// Último error al iniciar sesión o revisar el IDSE.
+	LastError *IdseConnectionLastError `json:"last_error,omitempty"`
+}
+
+// IdseConnectionLastError: IdseConnectionLastError.
+type IdseConnectionLastError struct {
+	// Tipo de error del IDSE.
+	//
+	// Valores: firewall, login, fiel, network, idse, session.
+	Kind *string `json:"kind,omitempty"`
+	// Código devuelto por el IDSE.
+	Code *string `json:"code,omitempty"`
+	// Detalle legible del último error.
+	Message string `json:"message"`
+}
+
+// IdseEmision: Emisión mensual (EMA) y bimestral (EBA) descargada del IDSE con confronta en vivo.
+type IdseEmision struct {
+	// Identificador de la emisión (ide_…).
+	ID string `json:"id"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// Mes de la emisión en formato AAAA-MM.
+	Period string `json:"period"`
+	// Registro patronal principal del periodo.
+	EmployerRegistration string `json:"employer_registration"`
+	// Total mensual (EMA) sumado entre los registros patronales del periodo.
+	EmaTotal *float64 `json:"ema_total,omitempty"`
+	// Total bimestral (EBA, RCV e Infonavit) cuando el mes cierra bimestre.
+	EbaTotal *float64 `json:"eba_total,omitempty"`
+	// Trabajadores únicos facturados por el IMSS en el periodo.
+	Workers *int64 `json:"workers,omitempty"`
+	// true si la confronta también revisó créditos Infonavit contra la EBA.
+	InfonavitChecked bool `json:"infonavit_checked"`
+	// Trabajadores con al menos una diferencia entre el IMSS y la nómina.
+	DifferencesCount *int64 `json:"differences_count,omitempty"`
+	// Confronta en vivo entre la emisión del IMSS y los empleados actuales.
+	Differences []IdseEmisionDifference `json:"differences,omitempty"`
+	// Desglose por registro patronal y sus archivos descargables.
+	Registrations []IdseEmisionRegistration `json:"registrations"`
+	// Última actualización de la emisión.
+	UpdatedAt *string `json:"updated_at,omitempty"`
+}
+
+// IdseEmisionAlignment: Resultado de alinear el registro patronal de los empleados con el que lista la emisión del IMSS.
+type IdseEmisionAlignment struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// La emisión usada (ide_…).
+	ID string `json:"id"`
+	// Emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// Periodo de la emisión (AAAA-MM).
+	Period string `json:"period"`
+	// Empleados a los que se les cambió el registro patronal.
+	Updated int64 `json:"updated"`
+	// Registros patronales que aparecen en la emisión.
+	EmployerRegistrations []string `json:"employer_registrations"`
+}
+
+// IdseEmisionDifference: IdseEmisionDifference.
+type IdseEmisionDifference struct {
+	// Tipo de diferencia detectada en la confronta.
+	//
+	// Valores: missing_alta, missing_baja, unknown_worker, wrong_registration, salary_mismatch, days_mismatch, infonavit_mismatch.
+	Kind string `json:"kind"`
+	// NSS del trabajador.
+	NSS string `json:"nss"`
+	// Nombre del trabajador.
+	Name string `json:"name"`
+	// Empleado (emp_…) en Fiscalisto, si existe.
+	EmployeeID *StringOr[Employee] `json:"employee_id,omitempty"`
+	// Registro patronal donde el IMSS cobra al trabajador.
+	EmployerRegistration *string `json:"employer_registration,omitempty"`
+	// Registro patronal asignado al empleado en la nómina de Fiscalisto.
+	PayrollRegistration *string `json:"payroll_registration,omitempty"`
+	// Días y SBC que cobra el IMSS en la emisión.
+	Imss *IdseEmisionDifferenceImss `json:"imss,omitempty"`
+	// Días, SBC y fechas que tiene la nómina de Fiscalisto.
+	Payroll *IdseEmisionDifferencePayroll `json:"payroll,omitempty"`
+	// Desglose de incapacidades y faltas cuando difieren los días.
+	Leave *IdseEmisionDifferenceLeave `json:"leave,omitempty"`
+	// Detalle cuando difiere el crédito Infonavit de la EBA.
+	Infonavit *IdseEmisionDifferenceInfonavit `json:"infonavit,omitempty"`
+}
+
+// IdseEmisionDifferenceImss: IdseEmisionDifferenceImss.
+type IdseEmisionDifferenceImss struct {
+	// Días pagados (NumDiasPagados). Por omisión, todos los del periodo que le tocan.
+	Days float64 `json:"days"`
+	// Salario diario integrado (SalarioDiarioIntegrado): no menor al salario diario.
+	IntegratedDailySalary float64 `json:"integrated_daily_salary"`
+}
+
+// IdseEmisionDifferenceInfonavit: IdseEmisionDifferenceInfonavit.
+type IdseEmisionDifferenceInfonavit struct {
+	// Motivo de la diferencia del crédito Infonavit.
+	//
+	// Valores: missing_discount, no_credit, credit_number_mismatch, discount_type_mismatch, discount_value_mismatch.
+	Problem string `json:"problem"`
+	// Datos del crédito Infonavit facturados en la EBA.
+	Imss *IdseEmisionDifferenceInfonavitImss `json:"imss,omitempty"`
+	// El recibo de nómina 1.2: empleado, periodo, percepciones, deducciones y otros pagos.
+	Payroll *IdseEmisionDifferenceInfonavitPayroll `json:"payroll,omitempty"`
+}
+
+// IdseEmisionDifferenceInfonavitImss: IdseEmisionDifferenceInfonavitImss.
+type IdseEmisionDifferenceInfonavitImss struct {
+	// Número de crédito Infonavit en la EBA.
+	CreditNumber *string `json:"credit_number,omitempty"`
+	// Tipo de descuento en la EBA (porcentaje, cuota fija o VSM).
+	DiscountType *string `json:"discount_type,omitempty"`
+	// Valor o factor de descuento en la EBA.
+	DiscountValue *float64 `json:"discount_value,omitempty"`
+	// Amortización cobrada en el bimestre por la EBA.
+	Amortization float64 `json:"amortization"`
+}
+
+// IdseEmisionDifferenceInfonavitPayroll: IdseEmisionDifferenceInfonavitPayroll.
+type IdseEmisionDifferenceInfonavitPayroll struct {
+	// Número de crédito Infonavit configurado en la nómina.
+	CreditNumber *string `json:"credit_number,omitempty"`
+	// Medio en que va esa cantidad (CvesTransporte), c_CveTransporte.
+	Mode string `json:"mode"`
+	// Valor de la mercancía (ValorMercancia); obligatorio en transporte aéreo.
+	Value float64 `json:"value"`
+}
+
+// IdseEmisionDifferenceLeave: IdseEmisionDifferenceLeave.
+type IdseEmisionDifferenceLeave struct {
+	// Días de incapacidad en recibos timbrados.
+	DisabilityDays float64 `json:"disability_days"`
+	// Días de faltas en recibos timbrados.
+	AbsenceDays float64 `json:"absence_days"`
+	// Días de ausentismo o incapacidad que reportó la EMA.
+	ImssDays float64 `json:"imss_days"`
+}
+
+// IdseEmisionDifferencePayroll: IdseEmisionDifferencePayroll.
+type IdseEmisionDifferencePayroll struct {
+	// Días pagados (NumDiasPagados). Por omisión, todos los del periodo que le tocan.
+	Days float64 `json:"days"`
+	// Salario diario integrado (SalarioDiarioIntegrado): no menor al salario diario.
+	IntegratedDailySalary float64 `json:"integrated_daily_salary"`
+	// Fecha de inicio de la relación laboral (FechaInicioRelLaboral), AAAA-MM-DD.
+	StartDate string `json:"start_date"`
+	// Último día trabajado si ya no trabaja ahí, AAAA-MM-DD.
+	EndDate *string `json:"end_date,omitempty"`
+}
+
+// IdseEmisionList: Una página de la lista.
+type IdseEmisionList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []IdseEmision `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// IdseEmisionRegistration: IdseEmisionRegistration.
+type IdseEmisionRegistration struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// Registro patronal ante el IMSS (RegistroPatronal), 11 caracteres. Necesario para timbrar nómina.
+	EmployerRegistration string `json:"employer_registration"`
+	// Clave de subdelegación de 2 dígitos leída de la emisión.
+	Subdelegacion *string `json:"subdelegacion,omitempty"`
+	// Prima de riesgo de trabajo (fracción) leída de la emisión EMA.
+	RiskPremium *float64 `json:"risk_premium,omitempty"`
+	// Total mensual (EMA) de este registro patronal.
+	EmaTotal *float64 `json:"ema_total,omitempty"`
+	// Total bimestral (EBA) de este registro patronal.
+	EbaTotal *float64 `json:"eba_total,omitempty"`
+	// Trabajadores en la emisión de este registro patronal.
+	Workers *int64 `json:"workers,omitempty"`
+	// Archivos originales descargables de este registro patronal.
+	Files []IdseEmisionRegistrationFile `json:"files"`
+}
+
+// IdseEmisionRegistrationFile: IdseEmisionRegistrationFile.
+type IdseEmisionRegistrationFile struct {
+	// Tipo de archivo (ema_pdf, eba_pdf, ema_xls, eba_xls).
+	Kind string `json:"kind"`
+	// Nombre.
+	Name string `json:"name"`
+}
+
+// IdseLote: Un lote registrado en el IDSE del IMSS con su resultado y constancias.
+type IdseLote struct {
+	// Identificador del lote (idl_…).
+	ID string `json:"id"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// Registro patronal del lote.
+	EmployerRegistration string `json:"employer_registration"`
+	// Número de lote asignado por el IMSS.
+	Lote string `json:"lote"`
+	// fiscalisto si se envió desde Fiscalisto; portal si se subió directo en el IDSE.
+	//
+	// Valores: fiscalisto, portal.
+	Source string `json:"source"`
+	// El envío (ids_…) que originó este lote, o null si vino del portal.
+	Submission *string `json:"submission,omitempty"`
+	// sent mientras el IMSS lo procesa; processed cuando ya tiene resultado.
+	//
+	// Valores: sent, processed.
+	State string `json:"state"`
+	// Fecha y hora en que el IMSS recibió el lote (hora Ciudad de México).
+	ReceivedAt *string `json:"received_at,omitempty"`
+	// Cuándo aplicó Fiscalisto el resultado a los movimientos.
+	AppliedAt *string `json:"applied_at,omitempty"`
+	// Total de movimientos en el lote.
+	Total *int64 `json:"total,omitempty"`
+	// Movimientos aceptados por el IMSS.
+	Accepted *int64 `json:"accepted,omitempty"`
+	// Movimientos rechazados por el IMSS.
+	Rejected *int64 `json:"rejected,omitempty"`
+	// true si la constancia PDF está lista en GET /v1/idse_lotes/{id}/pdf.
+	ConstanciaPDF bool `json:"constancia_pdf"`
+	// true si la constancia CSV está lista en GET /v1/idse_lotes/{id}/csv.
+	ConstanciaCsv bool `json:"constancia_csv"`
+	// Resultado renglón por renglón cuando state es processed.
+	Rows []IdseLoteRow `json:"rows"`
+}
+
+// IdseLoteList: Una página de la lista.
+type IdseLoteList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []IdseLote `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// IdseLoteRow: IdseLoteRow.
+type IdseLoteRow struct {
+	// Número de Seguridad Social (11 dígitos).
+	NSS string `json:"nss"`
+	// Nombre del trabajador en la constancia.
+	Name string `json:"name"`
+	// CURP del trabajador, si viene.
+	CURP *string `json:"curp,omitempty"`
+	// Clave IMSS del movimiento (08, 07 o 02).
+	KindCode string `json:"kind_code"`
+	// Fecha del movimiento (AAAA-MM-DD).
+	Date *string `json:"date,omitempty"`
+	// Salario Base de Cotización reportado.
+	IntegratedDailySalary *float64 `json:"integrated_daily_salary,omitempty"`
+	// Resultado individual del IMSS.
+	//
+	// Valores: accepted, rejected.
+	Status string `json:"status"`
+	// Código de rechazo del IMSS, si fue rechazado.
+	ErrorCode *string `json:"error_code,omitempty"`
+	// Descripción del rechazo del IMSS, si fue rechazado.
+	ErrorMessage *string `json:"error_message,omitempty"`
+	// Movimiento (imv_…) emparejado en Fiscalisto, si existe.
+	MovementID *StringOr[ImssMovement] `json:"movement_id,omitempty"`
+}
+
+// IdseSubmission: Un archivo DISPMAG firmado y enviado directamente al IDSE del IMSS.
+type IdseSubmission struct {
+	// Identificador del envío (ids_…).
+	ID string `json:"id"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// Registro patronal de 11 caracteres con el que se envió el archivo.
+	EmployerRegistration string `json:"employer_registration"`
+	// Clave IMSS del archivo: 08 altas/reingresos, 07 modificaciones, 02 bajas.
+	//
+	// Valores: 08, 07, 02.
+	KindCode string `json:"kind_code"`
+	// Tipo de movimientos incluidos en este envío.
+	//
+	// Valores: alta_reingreso, modificacion_salario, baja.
+	MovementKind string `json:"movement_kind"`
+	// Nombre del archivo DISPMAG subido al IDSE.
+	FileName string `json:"file_name"`
+	// Huella SHA-256 del archivo DISPMAG en Windows-1252.
+	ContentSha256 string `json:"content_sha256"`
+	// Cantidad de movimientos en el envío.
+	MovementsCount int64 `json:"movements_count"`
+	// Los movimientos (imv_…) incluidos en el envío.
+	MovementIDs []StringOr[ImssMovement] `json:"movement_ids"`
+	// Estado del envío: sending, sent, unconfirmed o failed.
+	//
+	// Valores: sending, sent, unconfirmed, failed.
+	Status string `json:"status"`
+	// Número de lote asignado por el IMSS.
+	Lote *string `json:"lote,omitempty"`
+	// El objeto lote (idl_…) una vez registrado por la revisión.
+	LoteID *string `json:"lote_id,omitempty"`
+	// Motivo si el envío falló o quedó sin confirmar.
+	Error *string `json:"error,omitempty"`
+	// RFC de la e.firma que firmó el envío.
+	SignerRFC *string `json:"signer_rfc,omitempty"`
+	// Número de serie del certificado que firmó el envío.
+	CertificateSerial *string `json:"certificate_serial,omitempty"`
+	// Cuándo inició el envío.
+	StartedAt *string `json:"started_at,omitempty"`
+	// Cuándo terminó el envío.
+	FinishedAt *string `json:"finished_at,omitempty"`
+}
+
+// IdseSubmissionBatch: Los envíos creados al presentar movimientos en el IDSE (uno por tipo de movimiento).
+type IdseSubmissionBatch struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Dirección https de su servidor que recibe los avisos.
+	URL string `json:"url"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// Timbres consumidos por los movimientos efectivamente enviados (0 en pruebas).
+	TimbresCharged int64 `json:"timbres_charged"`
+	// Los objetos de esta página.
+	Data []IdseSubmission `json:"data"`
+}
+
+// IdseSubmissionList: Una página de la lista.
+type IdseSubmissionList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []IdseSubmission `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// IdseSubmissionRelease: Un envío sin confirmar liberado para reintentar sus movimientos.
+type IdseSubmissionRelease struct {
+	// Identificador del envío (ids_…).
+	ID string `json:"id"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// Registro patronal de 11 caracteres con el que se envió el archivo.
+	EmployerRegistration string `json:"employer_registration"`
+	// Clave IMSS del archivo: 08 altas/reingresos, 07 modificaciones, 02 bajas.
+	//
+	// Valores: 08, 07, 02.
+	KindCode string `json:"kind_code"`
+	// Tipo de movimientos incluidos en este envío.
+	//
+	// Valores: alta_reingreso, modificacion_salario, baja.
+	MovementKind string `json:"movement_kind"`
+	// Nombre del archivo DISPMAG subido al IDSE.
+	FileName string `json:"file_name"`
+	// Huella SHA-256 del archivo DISPMAG en Windows-1252.
+	ContentSha256 string `json:"content_sha256"`
+	// Cantidad de movimientos en el envío.
+	MovementsCount int64 `json:"movements_count"`
+	// Los movimientos (imv_…) incluidos en el envío.
+	MovementIDs []StringOr[ImssMovement] `json:"movement_ids"`
+	// Estado del envío: sending, sent, unconfirmed o failed.
+	//
+	// Valores: sending, sent, unconfirmed, failed.
+	Status string `json:"status"`
+	// Número de lote asignado por el IMSS.
+	Lote *string `json:"lote,omitempty"`
+	// El objeto lote (idl_…) una vez registrado por la revisión.
+	LoteID *string `json:"lote_id,omitempty"`
+	// Motivo si el envío falló o quedó sin confirmar.
+	Error *string `json:"error,omitempty"`
+	// RFC de la e.firma que firmó el envío.
+	SignerRFC *string `json:"signer_rfc,omitempty"`
+	// Número de serie del certificado que firmó el envío.
+	CertificateSerial *string `json:"certificate_serial,omitempty"`
+	// Cuándo inició el envío.
+	StartedAt *string `json:"started_at,omitempty"`
+	// Cuándo terminó el envío.
+	FinishedAt *string `json:"finished_at,omitempty"`
+	// Movimientos devueltos a pendientes para poder enviarse de nuevo.
+	ReleasedMovements int64 `json:"released_movements"`
+}
+
+// IdseSync: Resultado de una revisión manual del IDSE para un emisor.
+type IdseSync struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// Timbres consumidos por esta revisión (1 en producción, 0 en pruebas).
+	TimbresCharged int64 `json:"timbres_charged"`
+	// Lotes nuevos encontrados en el IDSE.
+	NewLotes int64 `json:"new_lotes"`
+	// Envíos sin confirmar que se emparejaron con su lote.
+	SettledSends int64 `json:"settled_sends"`
+	// Lotes procesados cuyo resultado se aplicó a los movimientos.
+	AppliedLotes int64 `json:"applied_lotes"`
+	// Movimientos aceptados por el IMSS en esta revisión.
+	AcceptedMovements int64 `json:"accepted_movements"`
+	// Movimientos rechazados por el IMSS en esta revisión.
+	RejectedMovements int64 `json:"rejected_movements"`
+	// Periodo (AAAA-MM) de la emisión EMA/EBA descargada, si hubo nueva.
+	EmisionPeriod *string `json:"emision_period,omitempty"`
+	// connection.
+	Connection IdseConnection `json:"connection"`
+}
+
 // ImportManualEntriesParams: los campos de «Importar pólizas de otro sistema».
 type ImportManualEntriesParams struct {
 	// El emisor (iss_…). Por omisión, su único emisor.
@@ -11035,6 +13109,36 @@ type ImportStoreOrdersParams struct {
 	Since *string `json:"since,omitempty"`
 }
 
+// ImportSupplierPricesParams: los campos de «Importar la lista de precios de un proveedor».
+type ImportSupplierPricesParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// El proveedor (su RFC).
+	Supplier string `json:"supplier"`
+	// true: lo que no se encuentre en su catálogo se crea como producto nuevo. Por omisión, se queda fuera (unmatched).
+	CreateProducts *bool `json:"create_products,omitempty"`
+	// Los renglones de su lista de precios.
+	Rows []ImportSupplierPricesParamsRow `json:"rows"`
+}
+
+// ImportSupplierPricesParamsRow: ImportSupplierPricesParamsRow.
+type ImportSupplierPricesParamsRow struct {
+	// El código del proveedor.
+	SupplierCode *string `json:"supplier_code,omitempty"`
+	// Su SKU o código de barras, para encontrar el producto.
+	Code *string `json:"code,omitempty"`
+	// Su descripción, si no hay código.
+	Description *string `json:"description,omitempty"`
+	// Precio por unidad sin impuestos.
+	Price float64 `json:"price"`
+	// La unidad.
+	Unit *string `json:"unit,omitempty"`
+	// Lo mínimo que vende.
+	MinQuantity *float64 `json:"min_quantity,omitempty"`
+	// En cuántos días entrega.
+	LeadDays *int64 `json:"lead_days,omitempty"`
+}
+
 // ImssFiles: Los archivos para presentar movimientos en IDSE o importarlos en SUA.
 type ImssFiles struct {
 	// Qué tipo de objeto es («invoice», «customer»…).
@@ -11061,6 +13165,8 @@ type ImssFilesFile struct {
 	FileName string `json:"file_name"`
 	// Qué lleva, en palabras.
 	Description string `json:"description"`
+	// Registro patronal de los movimientos incluidos en el archivo.
+	EmployerRegistration *string `json:"employer_registration,omitempty"`
 	// Cuántos movimientos lleva.
 	Count int64 `json:"count"`
 	// El archivo como texto, renglones terminados en CR LF.
@@ -11089,6 +13195,8 @@ type ImssMovement struct {
 	Object string `json:"object"`
 	// El emisor (iss_…).
 	Issuer StringOr[Issuer] `json:"issuer"`
+	// Registro patronal ante el IMSS en el que se presenta el movimiento.
+	EmployerRegistration *string `json:"employer_registration,omitempty"`
 	// El empleado (emp_…).
 	Employee StringOr[Employee] `json:"employee"`
 	// Su número de empleado.
@@ -11123,8 +13231,22 @@ type ImssMovement struct {
 	ReportedAt *string `json:"reported_at,omitempty"`
 	// El IMSS lo rechazó en el acuse del IDSE (sigue pending para corregirlo y enviarlo otra vez); null si no.
 	ImssRejection *ImssMovementImssRejection `json:"imss_rejection,omitempty"`
+	// El último día para presentarlo: 5 días hábiles después de su fecha (LSS art. 15); la modificación bimestral de salario variable, el quinto día hábil del bimestre. null si ya se presentó.
+	DueDate *string `json:"due_date,omitempty"`
+	// Enviado al IDSE desde la app (Enviar al IDSE en Nómina › IMSS) y esperando la respuesta del IMSS: no se puede cambiar ni borrar hasta entonces. null si no.
+	IdseSubmission *ImssMovementIdseSubmission `json:"idse_submission,omitempty"`
 	// Lo que el IMSS rechazaría en su renglón (vacío: listo para el archivo).
 	Problems []string `json:"problems"`
+}
+
+// ImssMovementIdseSubmission: ImssMovementIdseSubmission.
+type ImssMovementIdseSubmission struct {
+	// sending: se está subiendo; sent: el IDSE lo recibió en un lote y falta su resultado; unconfirmed: no se supo si llegó (la app lo busca en los lotes del IDSE).
+	//
+	// Valores: sending, sent, unconfirmed.
+	Status string `json:"status"`
+	// El número de lote del IDSE.
+	Lote *string `json:"lote,omitempty"`
 }
 
 // ImssMovementImssRejection: ImssMovementImssRejection.
@@ -11145,6 +13267,22 @@ type ImssMovementList struct {
 	HasMore bool `json:"has_more"`
 	// La ruta de esta lista.
 	URL string `json:"url"`
+}
+
+// IncomeUpTo4m: Si los ingresos de un año de una persona física llegaron a $4,000,000 (regla 2.8.1.17).
+type IncomeUpTo4m struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// El año de los ingresos.
+	IncomeYear int64 `json:"income_year"`
+	// El ejercicio que decide.
+	DecidesYear int64 `json:"decides_year"`
+	// La respuesta, o null (borrada).
+	UpTo4m *bool `json:"up_to_4m,omitempty"`
 }
 
 // InflationAccounts: Cómo cuentan las cuentas en el ajuste anual por inflación, después del cambio.
@@ -11243,6 +13381,164 @@ type InflationAdjustmentAccount struct {
 	AverageBalance float64 `json:"average_balance"`
 }
 
+// InpcAdjustment: El ajuste anual por INPC de una factura recurrente, por decidir: aceptarlo, cambiarlo o mantener el precio.
+type InpcAdjustment struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// La factura recurrente (rin_…).
+	RecurringInvoice StringOr[RecurringInvoice] `json:"recurring_invoice"`
+	// El nombre de la recurrente.
+	Name string `json:"name"`
+	// proposed: el ajuste calculado, por decidir; waiting_for_index: falta el INPC (acéptelo con factor); applied: aceptado; kept: se mantuvo el precio.
+	//
+	// Valores: proposed, waiting_for_index, applied, kept.
+	Status string `json:"status"`
+	// El cliente.
+	Customer InpcAdjustmentCustomer `json:"customer"`
+	// La fecha de la factura que sube.
+	InvoiceDate string `json:"invoice_date"`
+	// El importe antes de impuestos, antes del ajuste.
+	OldAmount float64 `json:"old_amount"`
+	// El importe nuevo antes de impuestos.
+	NewAmount *float64 `json:"new_amount,omitempty"`
+	// El total nuevo con impuestos.
+	NewTotal *float64 `json:"new_total,omitempty"`
+	// Cuánto sube, en %.
+	Percent *float64 `json:"percent,omitempty"`
+	// El factor de actualización.
+	Factor *float64 `json:"factor,omitempty"`
+	// El INPC base, AAAA-MM.
+	BasePeriod string `json:"base_period"`
+	// El INPC más reciente usado, AAAA-MM.
+	LatestPeriod *string `json:"latest_period,omitempty"`
+	// El ajuste en una línea.
+	Headline string `json:"headline"`
+	// Cómo se calculó, línea por línea.
+	Explanation []string `json:"explanation"`
+	// Al aceptarlo: por qué no se pudo avisar al cliente, o null.
+	CustomerNoticeError *string `json:"customer_notice_error,omitempty"`
+}
+
+// InpcAdjustmentCustomer: El cliente.
+type InpcAdjustmentCustomer struct {
+	// RFC (Rfc), 12 caracteres una persona moral y 13 una física.
+	TaxID string `json:"tax_id"`
+	// Nombre o razón social tal como está en la constancia de situación fiscal, sin el régimen de capital (sin «S.A. de C.V.»).
+	LegalName *string `json:"legal_name,omitempty"`
+}
+
+// InpcAdjustmentList: Una página de la lista.
+type InpcAdjustmentList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []InpcAdjustment `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// InventoryReport: Un reporte de Inventario › Reportes: valuación a una fecha, rotación, sin movimiento, por caducar o ABC.
+type InventoryReport struct {
+	// Siempre inventory_report.
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// Qué reporte es (ver GET /v1/inventory_report).
+	//
+	// Valores: valuation, rotation, slow_moving, expiring, abc.
+	Type string `json:"type"`
+	// El almacén (whs_…), o null: todos.
+	Warehouse *string `json:"warehouse,omitempty"`
+	// valuation: el día al cierre del cual se valúa; si no, null.
+	Date *string `json:"date,omitempty"`
+	// El periodo en días; null en valuation.
+	Days *int64 `json:"days,omitempty"`
+	// Cuántas filas tiene el reporte completo.
+	TotalRows int64 `json:"total_rows"`
+	// Lo que valen sus existencias, en pesos sin IVA.
+	TotalValue float64 `json:"total_value"`
+	// Sus filas, hasta las primeras del reporte; cada una con los campos de su tipo.
+	Rows []InventoryReportRow `json:"rows"`
+}
+
+// InventoryReportRow: InventoryReportRow.
+type InventoryReportRow struct {
+	// El producto (prd_…).
+	Product StringOr[Product] `json:"product"`
+	// Su nombre.
+	Name string `json:"name"`
+	// Su SKU, o null.
+	SKU *string `json:"sku,omitempty"`
+	// Lo que hay (al día, en valuation).
+	Quantity float64 `json:"quantity"`
+	// Lo que vale, en pesos sin IVA.
+	Value float64 `json:"value"`
+	// valuation: su precio de lista sin IVA.
+	UnitPrice *float64 `json:"unit_price,omitempty"`
+	// rotation, slow_moving: lo vendido en el periodo.
+	Sold *float64 `json:"sold,omitempty"`
+	// rotation, slow_moving, abc: lo que costó lo vendido en el periodo.
+	CostOfSales *float64 `json:"cost_of_sales,omitempty"`
+	// rotation: cuántos días dura lo que hay al ritmo del periodo.
+	DaysOfStock *float64 `json:"days_of_stock,omitempty"`
+	// rotation: cuántas veces rotó en el periodo.
+	Turns *float64 `json:"turns,omitempty"`
+	// rotation, slow_moving: su última salida (AAAA-MM-DD).
+	LastExit *string `json:"last_exit,omitempty"`
+	// rotation: un mínimo que cubre su tiempo de entrega más una semana.
+	SuggestedMin *float64 `json:"suggested_min,omitempty"`
+	// expiring: el lote.
+	Lot *string `json:"lot,omitempty"`
+	// expiring: su caducidad (AAAA-MM-DD).
+	ExpiresOn *string `json:"expires_on,omitempty"`
+	// expiring: el almacén (whs_…) donde está.
+	Warehouse *string `json:"warehouse,omitempty"`
+	// abc: su parte del costo de ventas, en %.
+	Share *float64 `json:"share,omitempty"`
+	// abc: la parte acumulada, en %.
+	CumulativeShare *float64 `json:"cumulative_share,omitempty"`
+	// abc: su grupo.
+	//
+	// Valores: A, B, C.
+	Group *string `json:"group,omitempty"`
+}
+
+// InventorySettings: La configuración del inventario (Inventario › Configurar inventario): sus funciones y reglas son de toda la empresa; el método de valuación, de cada emisor.
+type InventorySettings struct {
+	// Siempre inventory_settings.
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// true si el inventario está encendido.
+	Enabled bool `json:"enabled"`
+	// Las funciones encendidas (ver POST /v1/inventory_settings).
+	Features []string `json:"features"`
+	// Al facturar más de lo que hay: warn, allow o block.
+	//
+	// Valores: allow, warn, block.
+	NegativeStock string `json:"negative_stock"`
+	// Desde cuánto (pesos) un ajuste espera aprobación con approvals encendido; null: todos.
+	ApprovalOver *float64 `json:"approval_over,omitempty"`
+	// A quién se avisa cuando un producto baja de su mínimo.
+	LowStockEmails []string `json:"low_stock_emails"`
+	// Cómo se valúan las salidas del emisor: average (costo promedio) o fifo (PEPS).
+	//
+	// Valores: average, fifo.
+	ValuationMethod string `json:"valuation_method"`
+}
+
 // Invitation: Una invitación a la empresa que aún no se acepta.
 type Invitation struct {
 	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
@@ -11285,6 +13581,24 @@ type InvitationList struct {
 	HasMore bool `json:"has_more"`
 	// La ruta de esta lista.
 	URL string `json:"url"`
+}
+
+// InvitePortalSupplierParams: los campos de «Invitar un proveedor al portal».
+type InvitePortalSupplierParams struct {
+	// El emisor (iss_…) al que se invita.
+	Issuer *string `json:"issuer,omitempty"`
+	// Su RFC, o la clave EXT-… de un proveedor del extranjero (EXT-USA-123456789).
+	TaxID string `json:"tax_id"`
+	// Su nombre (obligatorio para uno del extranjero).
+	Name *string `json:"name,omitempty"`
+	// Sus correos: a ellos llega la invitación.
+	Emails []string `json:"emails,omitempty"`
+	// true si presta servicios especializados (REPSE): el portal le pide su expediente.
+	Repse *bool `json:"repse,omitempty"`
+	// true (por omisión): le manda la invitación por correo; false: solo lo da de alta.
+	Send *bool `json:"send,omitempty"`
+	// Un mensaje suyo en la invitación.
+	Message *string `json:"message,omitempty"`
 }
 
 // Invoice: Un CFDI 4.0 emitido: factura de ingreso o global, traslado, nota de crédito (E), complemento de pago (P) o recibo de nómina (N).
@@ -12937,6 +15251,68 @@ type InvoiceList struct {
 	URL string `json:"url"`
 }
 
+// InvoiceNumbering: Las series y folios de un emisor, como Ajustes › Series y folios: la serie predeterminada de cada tipo de CFDI y el siguiente folio de cada serie.
+type InvoiceNumbering struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// La serie que usa cada tipo de CFDI cuando no se manda una; null: sin serie.
+	DefaultSeries InvoiceNumberingDefaultSeries `json:"default_series"`
+	// Cada serie en uso, con su siguiente folio.
+	Series []InvoiceNumberingSery `json:"series"`
+}
+
+// InvoiceNumberingDefaultSeries: La serie que usa cada tipo de CFDI cuando no se manda una; null: sin serie.
+type InvoiceNumberingDefaultSeries struct {
+	// La serie predeterminada de las facturas de ingreso.
+	Income *string `json:"income,omitempty"`
+	// La de las notas de crédito.
+	CreditNote *string `json:"credit_note,omitempty"`
+	// La de los complementos de pago.
+	Payment *string `json:"payment,omitempty"`
+	// La de los recibos de nómina.
+	Payroll *string `json:"payroll,omitempty"`
+}
+
+// InvoiceNumberingSery: InvoiceNumberingSery.
+type InvoiceNumberingSery struct {
+	// La serie ("" es sin serie).
+	Series string `json:"series"`
+	// El tipo de CFDI para el que es; null: cualquiera.
+	//
+	// Valores: income, credit_note, payment, payroll.
+	Type *string `json:"type,omitempty"`
+	// El folio que tomará el siguiente CFDI de la serie.
+	NextFolio int64 `json:"next_folio"`
+	// El folio más alto ya emitido en la serie, o null.
+	HighestIssued *int64 `json:"highest_issued,omitempty"`
+}
+
+// InvoiceOnlinePayment: El cobro en línea de una factura y si ahora se puede pagar en línea.
+type InvoiceOnlinePayment struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// La factura (inv_…).
+	Invoice StringOr[Invoice] `json:"invoice"`
+	// Lo que se eligió para esta factura.
+	//
+	// Valores: auto, allow, off, stripe, mercadopago.
+	Mode string `json:"mode"`
+	// Si ahora se puede pagar con Stripe.
+	Stripe bool `json:"stripe"`
+	// Si ahora se puede pagar con Mercado Pago.
+	Mercadopago bool `json:"mercadopago"`
+	// Por qué, en pocas palabras.
+	Reason string `json:"reason"`
+}
+
 // InvoiceOrigin: InvoiceOrigin.
 type InvoiceOrigin struct {
 	// Qué la timbró: `app` (una persona en Fiscalisto), `api`, `assistant` (un asistente de IA por MCP), `point_of_sale` (una llave de punto de venta), `autofactura` (su cliente con un ticket, o los datos del comprador de Stripe o Mercado Libre), `invoice_link` (su cliente al llenar el enlace de factura), `quote` (su cliente al aceptar la cotización), `recurring_invoice` (una factura recurrente sola) o `global_invoice` (la factura global automática de los tickets).
@@ -13375,6 +15751,24 @@ type InvoiceSalesOrderParamsItem struct {
 	Quantity float64 `json:"quantity"`
 }
 
+// InvoiceShareLink: Un enlace temporal para descargar el PDF y el XML de una factura timbrada, como «Compartir» en la app.
+type InvoiceShareLink struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// La factura (inv_…).
+	Invoice StringOr[Invoice] `json:"invoice"`
+	// La página con su PDF y su XML, que abre cualquiera con el enlace.
+	URL string `json:"url"`
+	// Descarga directa del PDF.
+	PDFURL string `json:"pdf_url"`
+	// Descarga directa del XML.
+	XMLURL string `json:"xml_url"`
+	// Cuándo deja de servir.
+	ExpiresAt string `json:"expires_at"`
+}
+
 // InvoiceSubstitutes: La factura que esta sustituyó y si quedó cancelada.
 type InvoiceSubstitutes struct {
 	// La factura sustituida (inv_…).
@@ -13419,6 +15813,32 @@ type InvoiceTaxes struct {
 	LocalWithheld *float64 `json:"local_withheld,omitempty"`
 }
 
+// InvoiceTicketParams: los campos de «Facturar un ticket a un cliente».
+type InvoiceTicketParams struct {
+	// RFC del cliente (XEXX010101000 para uno del extranjero).
+	TaxID string `json:"tax_id"`
+	// Su nombre o razón social, como en su constancia de situación fiscal.
+	LegalName string `json:"legal_name"`
+	// Su régimen fiscal (c_RegimenFiscal, ej. 612).
+	TaxSystem string `json:"tax_system"`
+	// Su código postal fiscal. Vacío para uno del extranjero (lleva el del emisor).
+	Zip string `json:"zip"`
+	// Uno o más correos, separados por coma (hasta 5), a los que se manda la factura. En pruebas solo a las personas de su cuenta.
+	Email *string `json:"email,omitempty"`
+	// Con XEXX010101000: de dónde es y su tax ID.
+	Foreign *InvoiceTicketParamsForeign `json:"foreign,omitempty"`
+	// Uso del CFDI (c_UsoCFDI, ej. G03).
+	CFDIUse string `json:"cfdi_use"`
+}
+
+// InvoiceTicketParamsForeign: Con XEXX010101000: de dónde es y su tax ID.
+type InvoiceTicketParamsForeign struct {
+	// País de residencia fiscal (c_Pais, ej. USA).
+	Country string `json:"country"`
+	// Su número de registro tributario allá.
+	TaxID string `json:"tax_id"`
+}
+
 // IssueTrainingCertificatesParams: los campos de «Emitir constancias DC-3».
 type IssueTrainingCertificatesParams struct {
 	// A quiénes; por omisión a todos los que aprobaron y no la tienen.
@@ -13461,6 +15881,8 @@ type Issuer struct {
 	SATDownloads IssuerSATDownloads `json:"sat_downloads"`
 	// Registro patronal ante el IMSS (RegistroPatronal), 11 caracteres. Necesario para timbrar nómina.
 	EmployerRegistration *string `json:"employer_registration,omitempty"`
+	// Catálogo de registros patronales del emisor ante el IMSS (uno o varios por RFC).
+	EmployerRegistrations []IssuerEmployerRegistration `json:"employer_registrations"`
 	// CURP, 18 caracteres.
 	CURP *string `json:"curp,omitempty"`
 	// Donataria autorizada (régimen 603): el oficio del SAT que la autoriza a recibir donativos deducibles (o su renovación). Va en cada recibo de donativo (`donation` de POST /v1/invoices); null lo quita. El emisor debe tener tax_system 603. En pruebas sirve cualquier número y una fecha pasada.
@@ -13513,6 +15935,20 @@ type IssuerDonationAuthorization struct {
 	Number string `json:"number"`
 	// Fecha del oficio, AAAA-MM-DD; no puede ser futura.
 	Date *string `json:"date,omitempty"`
+}
+
+// IssuerEmployerRegistration: IssuerEmployerRegistration.
+type IssuerEmployerRegistration struct {
+	// Registro patronal ante el IMSS (11 caracteres).
+	Registration string `json:"registration"`
+	// Etiqueta opcional para identificar la sucursal o centro de trabajo.
+	Label *string `json:"label,omitempty"`
+	// Guía de 5 dígitos de su subdelegación del IMSS.
+	ImssGuide *string `json:"imss_guide,omitempty"`
+	// Prima de riesgo de trabajo de este registro (como fracción).
+	RiskPremium *float64 `json:"risk_premium,omitempty"`
+	// true si es el registro patronal principal del emisor.
+	IsDefault bool `json:"is_default"`
 }
 
 // IssuerList: Una página de la lista.
@@ -13729,6 +16165,12 @@ type LedgerBankAccountList struct {
 	URL string `json:"url"`
 }
 
+// LinkPurchaseOrderInvoiceParams: los campos de «Vincular una factura a una orden».
+type LinkPurchaseOrderInvoiceParams struct {
+	// El folio fiscal de una factura recibida del proveedor de la orden a su RFC (GET /v1/purchase_orders/{id}/linkable_invoices).
+	UUID string `json:"uuid"`
+}
+
 // ListAdvancesParams: los campos de «Listar anticipos sin aplicar».
 type ListAdvancesParams struct {
 	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
@@ -13753,6 +16195,20 @@ type ListApiKeysParams struct {
 	CreatedLt *string `json:"created[lt],omitempty"`
 }
 
+// ListApprovalRequestsParams: los campos de «Listar aprobaciones».
+type ListApprovalRequestsParams struct {
+	// Cuántos por página, de 1 a 100. Por omisión 10.
+	Limit *int64 `json:"limit,omitempty"`
+	// El id del último de la página anterior, para la siguiente.
+	StartingAfter *string `json:"starting_after,omitempty"`
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+	// pending (por omisión), approved, rejected o withdrawn.
+	//
+	// Valores: pending, approved, rejected, withdrawn.
+	Status *string `json:"status,omitempty"`
+}
+
 // ListAttendanceRotationsParams: los campos de «Listar los roles de turnos».
 type ListAttendanceRotationsParams struct {
 	// Cuántos por página, de 1 a 100. Por omisión 10.
@@ -13769,6 +16225,12 @@ type ListAttendanceShiftsParams struct {
 	Limit *int64 `json:"limit,omitempty"`
 	// El id del último de la página anterior, para la siguiente.
 	StartingAfter *string `json:"starting_after,omitempty"`
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+}
+
+// ListAttendanceSitesParams: los campos de «Listar lugares de asistencia».
+type ListAttendanceSitesParams struct {
 	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
@@ -13865,6 +16327,16 @@ type ListBranchesParams struct {
 	Metadata map[string]string `json:"metadata,omitempty"`
 }
 
+// ListCancellationRequestsParams: los campos de «Listar solicitudes de cancelación recibidas».
+type ListCancellationRequestsParams struct {
+	// Cuántos por página, de 1 a 100. Por omisión 10.
+	Limit *int64 `json:"limit,omitempty"`
+	// El id del último de la página anterior, para la siguiente.
+	StartingAfter *string `json:"starting_after,omitempty"`
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+}
+
 // ListCandidatesParams: los campos de «Listar candidatos».
 type ListCandidatesParams struct {
 	// Cuántos por página, de 1 a 100. Por omisión 10.
@@ -13941,6 +16413,16 @@ type ListClimateSurveysParams struct {
 	CreatedLte *string `json:"created[lte],omitempty"`
 	// Creados antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
 	CreatedLt *string `json:"created[lt],omitempty"`
+}
+
+// ListCollectionRemindersParams: los campos de «Listar recordatorios de cobro».
+type ListCollectionRemindersParams struct {
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+	// upcoming (por omisión) o not_sent.
+	//
+	// Valores: upcoming, not_sent.
+	Status *string `json:"status,omitempty"`
 }
 
 // ListConsolidationEliminationsParams: los campos de «Listar las eliminaciones de consolidación de un mes».
@@ -14051,6 +16533,8 @@ type ListEmployeesParams struct {
 	StartingAfter *string `json:"starting_after,omitempty"`
 	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
 	Issuer *string `json:"issuer,omitempty"`
+	// Filtrar por registro patronal ante el IMSS (11 caracteres).
+	EmployerRegistration *string `json:"employer_registration,omitempty"`
 	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
 	CreatedGte *string `json:"created[gte],omitempty"`
 	// Creados después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
@@ -14079,7 +16563,7 @@ type ListEventsParams struct {
 	EndingBefore *string `json:"ending_before,omitempty"`
 	// Solo de este tipo (invoice.stamped), o todos los de un recurso con un comodín (invoice.*).
 	//
-	// Valores: invoice.stamped, invoice.failed, invoice.canceled, invoice.cancellation_pending, invoice.cancellation_rejected, invoice.cancellation_failed, invoice.paid, invoice.partially_paid, invoice.email_bounced, invoice.email_complained, invoice.draft_created, invoice.draft_updated, invoice.draft_deleted, retention.stamped, retention.failed, retention.canceled, invoice_batch.completed, payroll_batch.completed, customer.created, customer.updated, customer.deleted, product.created, product.updated, product.deleted, customer_data_request.completed, sat_download.completed, sat_download.failed, sat_declaration.created, sat_declaration.updated, sat_refresh.completed, sat_refresh.failed, pos.shift_closed, ticket.invoiced, ticket.included_in_global, recurring_invoice.failed, quote.viewed, quote.accepted, quote.changes_requested, quote.rejected, quote.withdrawn, sales_order.confirmed, sales_order.customer_confirmed, sales_order.delivered, sales_order.paid, sales_order.canceled, supplier_invoice.received, supplier_invoice.approved, supplier_invoice.rejected, supplier_invoice.scheduled, supplier_invoice.paid, portal_supplier.approved, payout.approved, payout.paid, payout.partially_paid, payout.failed, payout.canceled, payout_transfer.succeeded, payout_transfer.failed, payout_transfer.returned, issuer.ready, balance.low, usage.high, test_clock.ready, rule.matched, invoice.*, invoice_batch.*, payroll_batch.*, recurring_invoice.*, quote.*, sales_order.*, supplier_invoice.*, portal_supplier.*, payout.*, payout_transfer.*, pos.*, ticket.*, retention.*, customer.*, product.*, customer_data_request.*, sat_download.*, sat_declaration.*, sat_refresh.*, issuer.*, balance.*, usage.*, test_clock.*, rule.*.
+	// Valores: invoice.stamped, invoice.failed, invoice.canceled, invoice.cancellation_pending, invoice.cancellation_rejected, invoice.cancellation_failed, invoice.paid, invoice.partially_paid, invoice.email_bounced, invoice.email_complained, invoice.draft_created, invoice.draft_updated, invoice.draft_deleted, retention.stamped, retention.failed, retention.canceled, invoice_batch.completed, payroll_batch.completed, idse_lote.processed, idse_emision.ready, idse_connection.failed, customer.created, customer.updated, customer.deleted, product.created, product.updated, product.deleted, customer_data_request.completed, sat_download.completed, sat_download.failed, sat_declaration.created, sat_declaration.updated, sat_refresh.completed, sat_refresh.failed, pos.shift_closed, ticket.invoiced, ticket.included_in_global, recurring_invoice.failed, quote.viewed, quote.accepted, quote.changes_requested, quote.rejected, quote.withdrawn, sales_order.confirmed, sales_order.customer_confirmed, sales_order.delivered, sales_order.paid, sales_order.canceled, purchase_order.created, purchase_order.approved, purchase_order.rejected, purchase_order.sent, purchase_order.partially_received, purchase_order.received, purchase_order.paid, purchase_order.closed, purchase_order.canceled, supplier_invoice.received, supplier_invoice.approved, supplier_invoice.rejected, supplier_invoice.scheduled, supplier_invoice.paid, portal_supplier.approved, payout.approved, payout.paid, payout.partially_paid, payout.failed, payout.canceled, payout_transfer.succeeded, payout_transfer.failed, payout_transfer.returned, issuer.ready, balance.low, usage.high, test_clock.ready, rule.matched, invoice.*, invoice_batch.*, payroll_batch.*, idse_lote.*, idse_emision.*, idse_connection.*, recurring_invoice.*, quote.*, sales_order.*, purchase_order.*, supplier_invoice.*, portal_supplier.*, payout.*, payout_transfer.*, pos.*, ticket.*, retention.*, customer.*, product.*, customer_data_request.*, sat_download.*, sat_declaration.*, sat_refresh.*, issuer.*, balance.*, usage.*, test_clock.*, rule.*.
 	Type *string `json:"type,omitempty"`
 	// Solo los de este objeto (inv_…, ret_…, bat_…).
 	Object *string `json:"object,omitempty"`
@@ -14201,6 +16685,52 @@ type ListFixedAssetsParams struct {
 	Issuer *string `json:"issuer,omitempty"`
 }
 
+// ListIdseEmisionesParams: los campos de «Listar emisiones mensuales (EMA/EBA)».
+type ListIdseEmisionesParams struct {
+	// Cuántos por página, de 1 a 100. Por omisión 10.
+	Limit *int64 `json:"limit,omitempty"`
+	// El id del último de la página anterior, para la siguiente.
+	StartingAfter *string `json:"starting_after,omitempty"`
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Filtrar por periodo en formato AAAA-MM (por ejemplo 2026-10).
+	Period *string `json:"period,omitempty"`
+}
+
+// ListIdseLotesParams: los campos de «Listar lotes del IDSE».
+type ListIdseLotesParams struct {
+	// Cuántos por página, de 1 a 100. Por omisión 10.
+	Limit *int64 `json:"limit,omitempty"`
+	// El id del último de la página anterior, para la siguiente.
+	StartingAfter *string `json:"starting_after,omitempty"`
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Filtrar por estado: sent o processed.
+	//
+	// Valores: sent, processed.
+	State *string `json:"state,omitempty"`
+	// Filtrar por el número de lote asignado por el IMSS.
+	Lote *string `json:"lote,omitempty"`
+	// Filtrar por registro patronal ante el IMSS (11 caracteres).
+	EmployerRegistration *string `json:"employer_registration,omitempty"`
+}
+
+// ListIdseSubmissionsParams: los campos de «Listar envíos al IDSE».
+type ListIdseSubmissionsParams struct {
+	// Cuántos por página, de 1 a 100. Por omisión 10.
+	Limit *int64 `json:"limit,omitempty"`
+	// El id del último de la página anterior, para la siguiente.
+	StartingAfter *string `json:"starting_after,omitempty"`
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Filtrar por estado del envío.
+	//
+	// Valores: sending, sent, unconfirmed, failed.
+	Status *string `json:"status,omitempty"`
+	// Filtrar por registro patronal ante el IMSS (11 caracteres).
+	EmployerRegistration *string `json:"employer_registration,omitempty"`
+}
+
 // ListImssMovementsParams: los campos de «Listar movimientos del IMSS».
 type ListImssMovementsParams struct {
 	// Cuántos por página, de 1 a 100. Por omisión 10.
@@ -14213,6 +16743,14 @@ type ListImssMovementsParams struct {
 	//
 	// Valores: pending, reported.
 	Status *string `json:"status,omitempty"`
+	// Filtrar por registro patronal ante el IMSS (11 caracteres).
+	EmployerRegistration *string `json:"employer_registration,omitempty"`
+}
+
+// ListInpcAdjustmentsParams: los campos de «Listar ajustes por INPC por decidir».
+type ListInpcAdjustmentsParams struct {
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
 }
 
 // ListInvitationsParams: los campos de «Listar invitaciones».
@@ -14371,6 +16909,18 @@ type ListManualEntriesParams struct {
 	To *string `json:"to,omitempty"`
 }
 
+// ListManualEntryFilesParams: los campos de «Listar los archivos de una póliza a mano».
+type ListManualEntryFilesParams struct {
+	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGte *string `json:"created[gte],omitempty"`
+	// Creados después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGt *string `json:"created[gt],omitempty"`
+	// Creados hasta, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLte *string `json:"created[lte],omitempty"`
+	// Creados antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLt *string `json:"created[lt],omitempty"`
+}
+
 // ListMaterialityInvoicesParams: los campos de «Listar facturas recibidas por probar».
 type ListMaterialityInvoicesParams struct {
 	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
@@ -14467,6 +17017,12 @@ type ListPayeeAccountsParams struct {
 	CreatedLt *string `json:"created[lt],omitempty"`
 }
 
+// ListPaymentPlanTemplatesParams: los campos de «Listar los planes de pago».
+type ListPaymentPlanTemplatesParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+}
+
 // ListPayoutMandatesParams: los campos de «Listar pagos recurrentes».
 type ListPayoutMandatesParams struct {
 	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
@@ -14551,6 +17107,16 @@ type ListPayrollBatchesParams struct {
 	CreatedLte *string `json:"created[lte],omitempty"`
 	// Creados antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
 	CreatedLt *string `json:"created[lt],omitempty"`
+}
+
+// ListPendingItemsParams: los campos de «Listar pendientes».
+type ListPendingItemsParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Solo los de este grupo: ready, ask, waiting, scheduled o suggested.
+	//
+	// Valores: ready, ask, waiting, scheduled, suggested.
+	Group *string `json:"group,omitempty"`
 }
 
 // ListPortalSuppliersParams: los campos de «Listar proveedores del portal».
@@ -14733,6 +17299,76 @@ type ListProductsParams struct {
 	Metadata map[string]string `json:"metadata,omitempty"`
 }
 
+// ListPurchaseOrderHistoryParams: los campos de «Ver el historial de una orden de compra».
+type ListPurchaseOrderHistoryParams struct {
+	// Cuántos por página, de 1 a 100. Por omisión 10.
+	Limit *int64 `json:"limit,omitempty"`
+	// El id del último de la página anterior, para la siguiente.
+	StartingAfter *string `json:"starting_after,omitempty"`
+	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGte *string `json:"created[gte],omitempty"`
+	// Creados después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGt *string `json:"created[gt],omitempty"`
+	// Creados hasta, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLte *string `json:"created[lte],omitempty"`
+	// Creados antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLt *string `json:"created[lt],omitempty"`
+}
+
+// ListPurchaseOrderPaymentsParams: los campos de «Listar los pagos de una orden».
+type ListPurchaseOrderPaymentsParams struct {
+	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGte *string `json:"created[gte],omitempty"`
+	// Creados después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGt *string `json:"created[gt],omitempty"`
+	// Creados hasta, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLte *string `json:"created[lte],omitempty"`
+	// Creados antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLt *string `json:"created[lt],omitempty"`
+}
+
+// ListPurchaseOrdersParams: los campos de «Listar órdenes de compra».
+type ListPurchaseOrdersParams struct {
+	// Cuántos por página, de 1 a 100. Por omisión 10.
+	Limit *int64 `json:"limit,omitempty"`
+	// El id del último de la página anterior, para la siguiente.
+	StartingAfter *string `json:"starting_after,omitempty"`
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+	// draft, sent, partially_received, received, closed o canceled.
+	//
+	// Valores: draft, sent, partially_received, received, closed, canceled.
+	Status *string `json:"status,omitempty"`
+	// pending (esperan aprobación), approved o rejected.
+	//
+	// Valores: pending, approved, rejected.
+	Approval *string `json:"approval,omitempty"`
+	// Solo las de este proveedor (su RFC).
+	Supplier *string `json:"supplier,omitempty"`
+	// Solo las que llegan a este almacén (whs_…).
+	Warehouse *string `json:"warehouse,omitempty"`
+	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGte *string `json:"created[gte],omitempty"`
+	// Creados después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGt *string `json:"created[gt],omitempty"`
+	// Creados hasta, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLte *string `json:"created[lte],omitempty"`
+	// Creados antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLt *string `json:"created[lt],omitempty"`
+	// Solo los que tienen este valor en esta llave de su metadata: metadata[pedido]=A-1042. Hasta 10 llaves, todas deben coincidir.
+	Metadata map[string]string `json:"metadata,omitempty"`
+}
+
+// ListPurchaseProjectsParams: los campos de «Listar los proyectos de compras».
+type ListPurchaseProjectsParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+	// active, done o canceled.
+	//
+	// Valores: active, done, canceled.
+	Status *string `json:"status,omitempty"`
+}
+
 // ListPurchaseReceiptsParams: los campos de «Listar tickets de compra».
 type ListPurchaseReceiptsParams struct {
 	// Cuántos por página, de 1 a 100. Por omisión 10.
@@ -14755,6 +17391,12 @@ type ListPurchaseReceiptsParams struct {
 	CreatedLt *string `json:"created[lt],omitempty"`
 	// Solo los que tienen este valor en esta llave de su metadata: metadata[pedido]=A-1042. Hasta 10 llaves, todas deben coincidir.
 	Metadata map[string]string `json:"metadata,omitempty"`
+}
+
+// ListPurchaseSchedulesParams: los campos de «Listar las compras frecuentes».
+type ListPurchaseSchedulesParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
 }
 
 // ListQuotesParams: los campos de «Listar cotizaciones».
@@ -14817,6 +17459,14 @@ type ListRecurringInvoicesParams struct {
 	Metadata map[string]string `json:"metadata,omitempty"`
 }
 
+// ListReorderSuggestionsParams: los campos de «Listar lo que hay que surtir».
+type ListReorderSuggestionsParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Solo los de este almacén (whs_…).
+	Warehouse *string `json:"warehouse,omitempty"`
+}
+
 // ListRepseContractsParams: los campos de «Listar contratos de servicios especializados».
 type ListRepseContractsParams struct {
 	// Cuántos por página, de 1 a 100. Por omisión 10.
@@ -14835,6 +17485,30 @@ type ListRepseContractsParams struct {
 	CreatedLt *string `json:"created[lt],omitempty"`
 	// Solo los que tienen este valor en esta llave de su metadata: metadata[pedido]=A-1042. Hasta 10 llaves, todas deben coincidir.
 	Metadata map[string]string `json:"metadata,omitempty"`
+}
+
+// ListRequisitionsParams: los campos de «Listar requisiciones».
+type ListRequisitionsParams struct {
+	// Cuántos por página, de 1 a 100. Por omisión 10.
+	Limit *int64 `json:"limit,omitempty"`
+	// El id del último de la página anterior, para la siguiente.
+	StartingAfter *string `json:"starting_after,omitempty"`
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+	// pending, ordered, rejected o canceled.
+	//
+	// Valores: pending, ordered, rejected, canceled.
+	Status *string `json:"status,omitempty"`
+	// Solo las de este almacén (whs_…).
+	Warehouse *string `json:"warehouse,omitempty"`
+	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGte *string `json:"created[gte],omitempty"`
+	// Creados después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGt *string `json:"created[gt],omitempty"`
+	// Creados hasta, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLte *string `json:"created[lte],omitempty"`
+	// Creados antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLt *string `json:"created[lt],omitempty"`
 }
 
 // ListRetentionsParams: los campos de «Listar constancias».
@@ -15233,6 +17907,12 @@ type ListSettingChangesParams struct {
 	Setting *string `json:"setting,omitempty"`
 }
 
+// ListStampQueueParams: los campos de «Listar facturas en cola».
+type ListStampQueueParams struct {
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+}
+
 // ListStockAdjustmentsParams: los campos de «Listar ajustes».
 type ListStockAdjustmentsParams struct {
 	// Cuántos por página, de 1 a 100. Por omisión 10.
@@ -15257,6 +17937,42 @@ type ListStockAdjustmentsParams struct {
 	CreatedLt *string `json:"created[lt],omitempty"`
 	// Solo los que tienen este valor en esta llave de su metadata: metadata[pedido]=A-1042. Hasta 10 llaves, todas deben coincidir.
 	Metadata map[string]string `json:"metadata,omitempty"`
+}
+
+// ListStockCountLinesParams: los campos de «Listar las líneas de un conteo».
+type ListStockCountLinesParams struct {
+	// Cuántos por página, de 1 a 100. Por omisión 10.
+	Limit *int64 `json:"limit,omitempty"`
+	// El id del último de la página anterior, para la siguiente.
+	StartingAfter *string `json:"starting_after,omitempty"`
+	// pending (falta contarlas), counted o differences (contadas con diferencia).
+	//
+	// Valores: pending, counted, differences.
+	Show *string `json:"show,omitempty"`
+}
+
+// ListStockCountsParams: los campos de «Listar conteos».
+type ListStockCountsParams struct {
+	// Cuántos por página, de 1 a 100. Por omisión 10.
+	Limit *int64 `json:"limit,omitempty"`
+	// El id del último de la página anterior, para la siguiente.
+	StartingAfter *string `json:"starting_after,omitempty"`
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+	// open, pending_approval, applied o canceled.
+	//
+	// Valores: open, pending_approval, applied, canceled.
+	Status *string `json:"status,omitempty"`
+	// Solo los de este almacén (whs_…).
+	Warehouse *string `json:"warehouse,omitempty"`
+	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGte *string `json:"created[gte],omitempty"`
+	// Creados después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGt *string `json:"created[gt],omitempty"`
+	// Creados hasta, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLte *string `json:"created[lte],omitempty"`
+	// Creados antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLt *string `json:"created[lt],omitempty"`
 }
 
 // ListStockMovementsParams: los campos de «Listar movimientos (kárdex)».
@@ -15299,6 +18015,30 @@ type ListStockMovementsParams struct {
 	//
 	// Deprecated: se conserva por compatibilidad.
 	DateLteValue *string `json:"date_lte,omitempty"`
+}
+
+// ListStockTransfersParams: los campos de «Listar traspasos».
+type ListStockTransfersParams struct {
+	// Cuántos por página, de 1 a 100. Por omisión 10.
+	Limit *int64 `json:"limit,omitempty"`
+	// El id del último de la página anterior, para la siguiente.
+	StartingAfter *string `json:"starting_after,omitempty"`
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+	// draft, in_transit, received o canceled.
+	//
+	// Valores: draft, in_transit, received, canceled.
+	Status *string `json:"status,omitempty"`
+	// Solo los que salen de este almacén o llegan a él (whs_…).
+	Warehouse *string `json:"warehouse,omitempty"`
+	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGte *string `json:"created[gte],omitempty"`
+	// Creados después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGt *string `json:"created[gt],omitempty"`
+	// Creados hasta, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLte *string `json:"created[lte],omitempty"`
+	// Creados antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLt *string `json:"created[lt],omitempty"`
 }
 
 // ListStoreConnectionsParams: los campos de «Listar tiendas».
@@ -15365,6 +18105,42 @@ type ListSupplierInvoicesParams struct {
 	//
 	// Deprecated: se conserva por compatibilidad.
 	ReceivedSince *string `json:"received_since,omitempty"`
+}
+
+// ListSupplierPortalRequirementsParams: los campos de «Listar los requisitos del portal».
+type ListSupplierPortalRequirementsParams struct {
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+}
+
+// ListSupplierPriceRequestsParams: los campos de «Listar cambios de precio de proveedores».
+type ListSupplierPriceRequestsParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Solo los de este proveedor (su RFC).
+	Supplier *string `json:"supplier,omitempty"`
+	// pending, approved, partial, rejected o withdrawn.
+	//
+	// Valores: pending, approved, partial, rejected, withdrawn.
+	Status *string `json:"status,omitempty"`
+	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGte *string `json:"created[gte],omitempty"`
+	// Creados después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGt *string `json:"created[gt],omitempty"`
+	// Creados hasta, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLte *string `json:"created[lte],omitempty"`
+	// Creados antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLt *string `json:"created[lt],omitempty"`
+}
+
+// ListSupplierProductsParams: los campos de «Listar productos de proveedores».
+type ListSupplierProductsParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Lo que vende este proveedor (su RFC).
+	Supplier *string `json:"supplier,omitempty"`
+	// Quién vende este producto (prd_…).
+	Product *string `json:"product,omitempty"`
 }
 
 // ListTagsParams: los campos de «Listar etiquetas».
@@ -15471,6 +18247,20 @@ type ListVacationRequestsParams struct {
 	CreatedLt *string `json:"created[lt],omitempty"`
 }
 
+// ListVatRefundRequestsParams: los campos de «Listar las solicitudes de devolución de IVA».
+type ListVatRefundRequestsParams struct {
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGte *string `json:"created[gte],omitempty"`
+	// Creados después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGt *string `json:"created[gt],omitempty"`
+	// Creados hasta, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLte *string `json:"created[lte],omitempty"`
+	// Creados antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLt *string `json:"created[lt],omitempty"`
+}
+
 // ListWarehouseStockParams: los campos de «Ver las existencias de un almacén».
 type ListWarehouseStockParams struct {
 	// Cuántos por página, de 1 a 100. Por omisión 10.
@@ -15531,6 +18321,42 @@ type ListWebhookEndpointsParams struct {
 	CreatedLt *string `json:"created[lt],omitempty"`
 	// Solo los que tienen este valor en esta llave de su metadata: metadata[pedido]=A-1042. Hasta 10 llaves, todas deben coincidir.
 	Metadata map[string]string `json:"metadata,omitempty"`
+}
+
+// ManualEntryFile: Un archivo guardado con una póliza a mano: el estado de cuenta, un contrato, el cálculo de una provisión.
+type ManualEntryFile struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// Su póliza (mje_…).
+	ManualEntry string `json:"manual_entry"`
+	// Su nombre.
+	FileName string `json:"file_name"`
+	// Su tipo (application/pdf…).
+	ContentType string `json:"content_type"`
+	// Su tamaño en bytes.
+	Size int64 `json:"size"`
+	// Quién lo subió (su nombre), o null si fue la API de un emisor.
+	UploadedBy *string `json:"uploaded_by,omitempty"`
+	// Cuándo se subió.
+	CreatedAt string `json:"created_at"`
+}
+
+// ManualEntryFileList: Una página de la lista.
+type ManualEntryFileList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []ManualEntryFile `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
 }
 
 // ManualEntryImport: Las pólizas que entraron de otro sistema (CONTPAQi, COI, una hoja de cálculo) en una importación.
@@ -15883,6 +18709,12 @@ type MemberList struct {
 	URL string `json:"url"`
 }
 
+// MessageSupplierInvoiceParams: los campos de «Escribirle al proveedor sobre una factura».
+type MessageSupplierInvoiceParams struct {
+	// El mensaje (hasta 1,000 caracteres): le llega al proveedor por correo y queda en el historial de la factura.
+	Text string `json:"text"`
+}
+
 // NetToGross: Neto a bruto: el salario diario cuyo recibo ordinario de un periodo completo paga un neto, sin faltas, incidencias ni descuentos como Infonavit o préstamos. No guarda nada.
 type NetToGross struct {
 	// Qué tipo de objeto es («invoice», «customer»…).
@@ -15945,6 +18777,140 @@ type NetToGrossPeriod struct {
 	End string `json:"end"`
 }
 
+// OnlinePaymentRules: Dónde, para qué facturas y con qué procesador aparece «Pagar en línea».
+type OnlinePaymentRules struct {
+	// Tarjeta con Stripe.
+	Stripe OnlinePaymentRulesStripe `json:"stripe"`
+	// Mercado Pago.
+	Mercadopago OnlinePaymentRulesMercadopago `json:"mercadopago"`
+	// De qué método de pago.
+	//
+	// Valores: all, PPD, PUE.
+	PaymentMethod string `json:"payment_method"`
+	// all todas las series; include solo las de series; exclude todas menos esas.
+	//
+	// Valores: all, include, exclude.
+	SeriesMode string `json:"series_mode"`
+	// Las series de series_mode.
+	Series []string `json:"series"`
+	// always desde que se emite; overdue solo ya vencida.
+	//
+	// Valores: always, overdue.
+	Timing string `json:"timing"`
+	// Con overdue: días vencida como mínimo.
+	OverdueMinDays int64 `json:"overdue_min_days"`
+	// El que se muestra primero.
+	//
+	// Valores: stripe, mercadopago.
+	PrimaryProvider string `json:"primary_provider"`
+	// Si aplican los dos: ambos, o solo el principal.
+	//
+	// Valores: both, primary_only.
+	ProviderDisplay string `json:"provider_display"`
+	// Si se pagan varias facturas juntas desde el portal.
+	PortalMultiInvoice bool `json:"portal_multi_invoice"`
+}
+
+// OnlinePaymentRulesMercadopago: Mercado Pago.
+type OnlinePaymentRulesMercadopago struct {
+	// Dónde aparece.
+	Channels OnlinePaymentRulesMercadopagoChannels `json:"channels"`
+	// Monto mínimo en pesos, o null.
+	MinAmount *float64 `json:"min_amount,omitempty"`
+	// Monto máximo en pesos, o null.
+	MaxAmount *float64 `json:"max_amount,omitempty"`
+	// Si se puede pagar en OXXO.
+	AllowCash bool `json:"allow_cash"`
+	// Si se puede pagar con transferencia.
+	AllowTransfer bool `json:"allow_transfer"`
+	// Hasta cuántos meses; null: los que ofrezca Mercado Pago.
+	MaxInstallments *int64 `json:"max_installments,omitempty"`
+}
+
+// OnlinePaymentRulesMercadopagoChannels: Dónde aparece.
+type OnlinePaymentRulesMercadopagoChannels struct {
+	// En el enlace de la factura y su PDF.
+	Invoice bool `json:"invoice"`
+	// En el portal del cliente.
+	Portal bool `json:"portal"`
+	// En Punto de venta.
+	Pos bool `json:"pos"`
+}
+
+// OnlinePaymentRulesStripe: Tarjeta con Stripe.
+type OnlinePaymentRulesStripe struct {
+	// Dónde aparece.
+	Channels OnlinePaymentRulesStripeChannels `json:"channels"`
+	// Qué monedas.
+	//
+	// Valores: all, MXN, USD.
+	Currencies string `json:"currencies"`
+	// Monto mínimo en pesos, o null.
+	MinAmount *float64 `json:"min_amount,omitempty"`
+	// Monto máximo en pesos, o null.
+	MaxAmount *float64 `json:"max_amount,omitempty"`
+}
+
+// OnlinePaymentRulesStripeChannels: Dónde aparece.
+type OnlinePaymentRulesStripeChannels struct {
+	// En el enlace de la factura y su PDF.
+	Invoice bool `json:"invoice"`
+	// En el portal del cliente.
+	Portal bool `json:"portal"`
+	// En Punto de venta.
+	Pos bool `json:"pos"`
+}
+
+// OnlinePaymentSettings: Los cobros en línea del RFC de un emisor (Ajustes › Cobros en línea): sus procesadores y sus reglas.
+type OnlinePaymentSettings struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Stripe (tarjeta).
+	Stripe OnlinePaymentSettingsStripe `json:"stripe"`
+	// Mercado Pago.
+	Mercadopago OnlinePaymentSettingsMercadopago `json:"mercadopago"`
+	// Si timbra solo el complemento de pago de lo cobrado en línea.
+	AutoPaymentComplement bool `json:"auto_payment_complement"`
+	// Si el PDF trae «Pague en línea» con QR y enlace.
+	PDFPayLink bool `json:"pdf_pay_link"`
+	// rules.
+	Rules OnlinePaymentRules `json:"rules"`
+}
+
+// OnlinePaymentSettingsMercadopago: Mercado Pago.
+type OnlinePaymentSettingsMercadopago struct {
+	// Si tiene su cuenta de Mercado Pago conectada.
+	Connected bool `json:"connected"`
+	// Si cobra con Mercado Pago.
+	Enabled bool `json:"enabled"`
+}
+
+// OnlinePaymentSettingsStripe: Stripe (tarjeta).
+type OnlinePaymentSettingsStripe struct {
+	// Si tiene su cuenta de Stripe conectada.
+	Connected bool `json:"connected"`
+	// Si cobra con Stripe.
+	Enabled bool `json:"enabled"`
+	// Si Stripe ya le permite cobrar.
+	ChargesEnabled bool `json:"charges_enabled"`
+}
+
+// OpenPosSessionParams: los campos de «Abrir un turno de caja».
+type OpenPosSessionParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// La caja (GET /v1/pos/registers). Sin ella, la primera caja activa del emisor (se crea «Caja 1» si no tiene ninguna).
+	RegisterID *string `json:"register_id,omitempty"`
+	// El fondo inicial en efectivo, en pesos.
+	OpeningCash float64 `json:"opening_cash"`
+	// Nota del turno.
+	Notes *string `json:"notes,omitempty"`
+}
+
 // OpeningBalances: Los saldos iniciales del emisor: con qué saldo empieza cada cuenta el día en que empiezan sus libros.
 type OpeningBalances struct {
 	// Qué tipo de objeto es («invoice», «customer»…).
@@ -15977,6 +18943,44 @@ type OrderRulesParams struct {
 	Issuer *string `json:"issuer,omitempty"`
 	// Las reglas (rul_…), de la primera a la última.
 	Rules []string `json:"rules"`
+}
+
+// OrgChart: El organigrama de la empresa: sus áreas y quién le reporta a quién.
+type OrgChart struct {
+	// Siempre org_chart.
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…) de la empresa.
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// Las áreas, en el orden de la app.
+	Areas []OrgChartArea `json:"areas"`
+	// Las personas con jefe, área o puesto.
+	People []OrgChartPeopleItem `json:"people"`
+}
+
+// OrgChartArea: OrgChartArea.
+type OrgChartArea struct {
+	// Su id («ar_…»).
+	ID string `json:"id"`
+	// Su nombre.
+	Name string `json:"name"`
+	// El área de arriba, o null.
+	Parent *string `json:"parent,omitempty"`
+	// Quien la encabeza (mem_…), o null.
+	Lead *string `json:"lead,omitempty"`
+}
+
+// OrgChartPeopleItem: OrgChartPeopleItem.
+type OrgChartPeopleItem struct {
+	// El miembro (mem_…).
+	Member string `json:"member"`
+	// Su jefe (mem_…), o null.
+	Manager *string `json:"manager,omitempty"`
+	// Su área, o null.
+	Area *string `json:"area,omitempty"`
+	// Su puesto, o null.
+	Title *string `json:"title,omitempty"`
 }
 
 // PausePayoutsParams: los campos de «Pausar todos los pagos».
@@ -16163,6 +19167,62 @@ type PayeeAccountList struct {
 	HasMore bool `json:"has_more"`
 	// La ruta de esta lista.
 	URL string `json:"url"`
+}
+
+// PaymentPlanTemplate: Un plan de pagos listo o de la empresa (Configurar compras › Planes de pago), para usar en sus órdenes.
+type PaymentPlanTemplate struct {
+	// Su id (para template).
+	ID string `json:"id"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Su nombre.
+	Name string `json:"name"`
+	// true si viene listo en Fiscalisto (no se borra).
+	BuiltIn bool `json:"built_in"`
+	// Sus pagos.
+	Steps []PaymentPlanTemplateStep `json:"steps"`
+}
+
+// PaymentPlanTemplateList: Una página de la lista.
+type PaymentPlanTemplateList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []PaymentPlanTemplate `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// PaymentPlanTemplateStep: PaymentPlanTemplateStep.
+type PaymentPlanTemplateStep struct {
+	// Su nombre: «Anticipo», «Finiquito».
+	Label string `json:"label"`
+	// percent: un % del total; amount: un monto fijo con IVA; rest: lo que falta.
+	//
+	// Valores: percent, amount, rest.
+	Share string `json:"share"`
+	// El % o el monto; null con rest.
+	Value *float64 `json:"value,omitempty"`
+	// Desde cuándo cuenta: confirmation (el proveedor confirma), delivery (entrega todo) o date.
+	//
+	// Valores: confirmation, delivery, date.
+	From string `json:"from"`
+	// Días o meses después (negativo: antes de la entrega).
+	Offset int64 `json:"offset"`
+	// days o months.
+	//
+	// Valores: days, months.
+	Unit string `json:"unit"`
+	// Con from date, el día (AAAA-MM-DD).
+	Date *string `json:"date,omitempty"`
+	// advance: un CFDI de anticipo (clave 84111506), antes de la entrega; partial: una factura por esa parte.
+	//
+	// Valores: advance, partial.
+	Invoice string `json:"invoice"`
 }
 
 // Payout: Un pago a proveedores con Fintoc: una o varias transferencias SPEI que salen juntas en su día, después de las firmas que la empresa pide. La API lo prepara; solo se firma en la app.
@@ -16355,10 +19415,18 @@ type PayoutTransfer struct {
 type PayoutTransferInvoice struct {
 	// Folio fiscal que asigna el SAT (UUID del Timbre Fiscal Digital), en mayúsculas.
 	UUID *string `json:"uuid,omitempty"`
-	// Importe.
+	// Lo que se paga de la factura, en su moneda (currency).
 	Amount float64 `json:"amount"`
 	// Moneda, clave ISO 4217 de c_Moneda (MXN, USD, EUR…). Por omisión MXN.
 	Currency string `json:"currency"`
+	// Lo mismo en pesos: lo que sale por SPEI. Igual a amount en una factura en pesos.
+	AmountMxn float64 `json:"amount_mxn"`
+	// En otra moneda, los pesos por 1 con que se convirtió (hasta 6 decimales); null en pesos.
+	ExchangeRate *float64 `json:"exchange_rate,omitempty"`
+	// De dónde salió exchange_rate: official (el oficial del día: DOF o Banxico), invoice (el de la factura), agreed (acordado con el proveedor: agreed_exchange_rates) o manual. null en pesos.
+	//
+	// Valores: official, invoice, agreed, manual.
+	ExchangeRateSource *string `json:"exchange_rate_source,omitempty"`
 	// true si es un pago sin factura (anticipo, depósito…).
 	WithoutInvoice bool `json:"without_invoice"`
 	// Descripción.
@@ -17029,6 +20097,8 @@ type PayrollProvision struct {
 	Employees []PayrollProvisionEmployee `json:"employees"`
 	// El impuesto sobre nómina de cada estado.
 	PayrollTaxStates []PayrollProvisionPayrollTaxState `json:"payroll_tax_states"`
+	// Desglose por registro patronal con su prima de riesgo, trabajadores y cuotas patronales.
+	Registrations []PayrollProvisionRegistration `json:"registrations"`
 	// La póliza de provisión (mje_…) si ya se registró, o null. Es una póliza a mano de tipo adjustment.
 	ManualEntry *string `json:"manual_entry,omitempty"`
 }
@@ -17089,6 +20159,28 @@ type PayrollProvisionPosted struct {
 	Infonavit float64 `json:"infonavit"`
 	// Registrado: el impuesto sobre nómina del mes.
 	PayrollTax float64 `json:"payroll_tax"`
+}
+
+// PayrollProvisionRegistration: PayrollProvisionRegistration.
+type PayrollProvisionRegistration struct {
+	// Registro patronal ante el IMSS (11 caracteres).
+	EmployerRegistration string `json:"employer_registration"`
+	// Etiqueta opcional para identificar la sucursal o centro de trabajo.
+	Label *string `json:"label,omitempty"`
+	// Prima de riesgo de trabajo de este registro (como fracción).
+	EmployerRiskPremium float64 `json:"employer_risk_premium"`
+	// true si la prima de riesgo de este registro fue guardada explícitamente.
+	EmployerRiskPremiumSaved bool `json:"employer_risk_premium_saved"`
+	// Prima de riesgo de trabajo (fracción) leída de la emisión EMA.
+	EmisionRiskPremium *float64 `json:"emision_risk_premium,omitempty"`
+	// Trabajadores en la emisión de este registro patronal.
+	EmployeesCount int64 `json:"employees_count"`
+	// Cuotas patronales al IMSS de este registro patronal.
+	Imss float64 `json:"imss"`
+	// Retiro y cesantía y vejez de este registro patronal.
+	Sar float64 `json:"sar"`
+	// Aportación al Infonavit de este registro patronal.
+	Infonavit float64 `json:"infonavit"`
 }
 
 // PayrollReceiptPreview: El recibo como se timbraría: percepciones, deducciones (ISR, IMSS), otros pagos (subsidio) y el neto.
@@ -17423,6 +20515,90 @@ type PayrollTaxStateSurcharge struct {
 	Amount float64 `json:"amount"`
 }
 
+// PendingItem: Algo que ya pasó y necesita una factura o una decisión (Pendientes en la app), con por qué y su siguiente paso.
+type PendingItem struct {
+	// Su clave (draft:…, quote:…, inpc:…): para esconderlo.
+	ID string `json:"id"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// Qué es: recurring un borrador de una recurrente, approved uno que el cliente aprobó, repeat un cliente que toca facturar, data datos fiscales que mandó, recurring_error una recurrente que falló, quote una cotización aceptada, portal_payment un pago que reportó, portal_correction una corrección que pidió, scheduled un borrador programado, global una factura global de tickets, inpc un ajuste por INPC, advance_note una nota de aplicación de anticipo que falta.
+	//
+	// Valores: recurring, approved, repeat, data, recurring_error, quote, portal_payment, portal_correction, scheduled, global, inpc, advance_note.
+	Kind string `json:"kind"`
+	// ready listo para hacerse, ask espera una decisión suya, waiting espera al cliente, scheduled se timbra solo, suggested una sugerencia.
+	//
+	// Valores: ready, ask, waiting, scheduled, suggested.
+	Group string `json:"group"`
+	// Cuándo o por qué apareció.
+	Label string `json:"label"`
+	// Qué es, en una línea.
+	Title string `json:"title"`
+	// Por qué se lo proponemos.
+	Why string `json:"why"`
+	// Cuánto, o null.
+	Amount *float64 `json:"amount,omitempty"`
+	// Moneda, clave ISO 4217 de c_Moneda (MXN, USD, EUR…). Por omisión MXN.
+	Currency string `json:"currency"`
+	// El cliente, o null.
+	Customer *PendingItemCustomer `json:"customer,omitempty"`
+	// Los conceptos del pendiente.
+	Lines []PendingItemLine `json:"lines"`
+	// El borrador (inv_…): se timbra con POST /v1/invoices/{id}/stamp.
+	Invoice *StringOr[Invoice] `json:"invoice,omitempty"`
+	// Su factura recurrente (rin_…), o null.
+	RecurringInvoice *StringOr[RecurringInvoice] `json:"recurring_invoice,omitempty"`
+	// La cotización aceptada (quo_…), o null.
+	Quote *StringOr[Quote] `json:"quote,omitempty"`
+	// El ajuste por INPC (ipa_…): se decide con POST /v1/inpc_adjustments/{id}/accept o …/keep.
+	InpcAdjustment *string `json:"inpc_adjustment,omitempty"`
+	// Cuándo se timbra solo, si está programado.
+	ScheduledAt *string `json:"scheduled_at,omitempty"`
+	// Por qué falló su timbrado programado, o null.
+	Error *string `json:"error,omitempty"`
+	// Si se puede esconder (POST /v1/pending_items/{id}/dismiss).
+	Dismissible bool `json:"dismissible"`
+	// Solo al esconderlo: hasta cuándo.
+	//
+	// Valores: next_month, one_week.
+	DismissedUntil *string `json:"dismissed_until,omitempty"`
+}
+
+// PendingItemCustomer: PendingItemCustomer.
+type PendingItemCustomer struct {
+	// RFC (Rfc), 12 caracteres una persona moral y 13 una física.
+	TaxID *string `json:"tax_id,omitempty"`
+	// Nombre o razón social tal como está en la constancia de situación fiscal, sin el régimen de capital (sin «S.A. de C.V.»).
+	LegalName *string `json:"legal_name,omitempty"`
+}
+
+// PendingItemLine: PendingItemLine.
+type PendingItemLine struct {
+	// Descripción.
+	Description string `json:"description"`
+	// Clave del producto o servicio (ClaveProdServ), 8 dígitos de c_ClaveProdServ. Búsquela con GET /v1/sat_catalogs/product_keys?q=…
+	ProductKey *string `json:"product_key,omitempty"`
+	// Cantidad (Cantidad). Por omisión 1.
+	Quantity float64 `json:"quantity"`
+	// El importe del concepto.
+	Amount float64 `json:"amount"`
+}
+
+// PendingItemList: Una página de la lista.
+type PendingItemList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []PendingItem `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
 // Permission: Algo que una persona puede hacer en la empresa.
 type Permission struct {
 	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
@@ -17623,6 +20799,46 @@ type PortalSupplierList struct {
 	URL string `json:"url"`
 }
 
+// PortalSupplierRequirement: Lo que un proveedor del portal subió para un requisito de su alta, y su revisión.
+type PortalSupplierRequirement struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El requisito que se le pide al proveedor.
+	Requirement SupplierPortalRequirement `json:"requirement"`
+	// missing, pending (espera revisión), rejected, approved, expiring o expired.
+	//
+	// Valores: missing, pending, rejected, approved, expiring, expired.
+	Status string `json:"status"`
+	// Un campo: lo que contestó.
+	Value *string `json:"value,omitempty"`
+	// Un documento: su archivo.
+	FileName *string `json:"file_name,omitempty"`
+	// Lo que Fiscalisto vio mal al leerlo.
+	Problem *string `json:"problem,omitempty"`
+	// Su fecha de emisión.
+	IssuedOn *string `json:"issued_on,omitempty"`
+	// Cuándo vence.
+	ExpiresOn *string `json:"expires_on,omitempty"`
+	// El motivo del rechazo.
+	Note *string `json:"note,omitempty"`
+	// Cuándo lo subió.
+	SubmittedAt *string `json:"submitted_at,omitempty"`
+	// Cuándo se revisó.
+	ReviewedAt *string `json:"reviewed_at,omitempty"`
+}
+
+// PortalSupplierRequirementList: Una página de la lista.
+type PortalSupplierRequirementList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []PortalSupplierRequirement `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
 // PortalSupplierScore: Su calificación de 0 a 100 de los últimos 12 meses (value, null sin datos; level excellent, good, fair o poor) y cada parte: invoices (facturas a la primera), deliveries (entregas a tiempo), prices (precio y cantidad de la orden), documents (documentos al día) y complements (complementos de pago), con good de total casos.
 type PortalSupplierScore struct {
 	// La calificación del proveedor, de 0 a 100, o null si aún no hay con qué calcularla.
@@ -17647,6 +20863,30 @@ type PortalSupplierScorePart struct {
 	Good int64 `json:"good"`
 	// Total en la moneda del comprobante (Total).
 	Total int64 `json:"total"`
+}
+
+// PosCashMovement: Un ingreso o retiro de efectivo del cajón durante un turno.
+type PosCashMovement struct {
+	// Identificador del movimiento.
+	ID string `json:"id"`
+	// Tipo de objeto (`pos_cash_movement`).
+	Object string `json:"object"`
+	// true en producción, false en pruebas.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…) dueño del turno.
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// El turno donde se registró.
+	SessionID string `json:"session_id"`
+	// `in`: ingreso o fondo al cajón; `out`: retiro o sangría.
+	//
+	// Valores: in, out.
+	Kind string `json:"kind"`
+	// El monto, en pesos.
+	Amount float64 `json:"amount"`
+	// El motivo.
+	Reason string `json:"reason"`
+	// Cuándo se registró.
+	CreatedAt string `json:"created_at"`
 }
 
 // PosClosedShift: El resumen del Corte Z guardado al cerrar el turno de caja.
@@ -17971,6 +21211,154 @@ type PosReport struct {
 	VoidCount int64 `json:"void_count"`
 	// Alertas operativas o antifraude activas.
 	AlertCount int64 `json:"alert_count"`
+}
+
+// PosReturn: Una devolución de Punto de venta, total o parcial.
+type PosReturn struct {
+	// Identificador de la devolución.
+	ID string `json:"id"`
+	// Tipo de objeto (`pos_return`).
+	Object string `json:"object"`
+	// true en producción, false en pruebas.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// El turno donde se registró.
+	SessionID string `json:"session_id"`
+	// La venta que se devolvió.
+	TicketID string `json:"ticket_id"`
+	// Lo que regresó.
+	Items []PosReturnItem `json:"items"`
+	// Cómo se reembolsó.
+	RefundMethod string `json:"refund_method"`
+	// Lo reembolsado.
+	RefundAmount float64 `json:"refund_amount"`
+	// El saldo a favor (SC-…) emitido, si se reembolsó así.
+	StoreCreditCode *string `json:"store_credit_code,omitempty"`
+	// La nota de crédito timbrada, si la venta estaba facturada.
+	CreditNoteUUID *string `json:"credit_note_uuid,omitempty"`
+	// El motivo.
+	Reason string `json:"reason"`
+	// Cuándo se registró.
+	CreatedAt string `json:"created_at"`
+}
+
+// PosReturnItem: PosReturnItem.
+type PosReturnItem struct {
+	// El renglón de la venta.
+	LineIndex int64 `json:"line_index"`
+	// El producto, o null.
+	ProductID *int64 `json:"product_id,omitempty"`
+	// Descripción.
+	Description string `json:"description"`
+	// Cuánto regresó.
+	Quantity float64 `json:"quantity"`
+	// Lo que se reembolsa por él.
+	RefundTotal float64 `json:"refund_total"`
+	// `restock` regresó al inventario; `merma` se dio de baja.
+	//
+	// Valores: restock, merma.
+	Disposition string `json:"disposition"`
+}
+
+// PosSale: Una venta de Punto de venta: su ticket, con los totales, impuestos y existencias como si se cobrara en la caja.
+type PosSale struct {
+	// La venta: su `ticket_id` al devolverla (POST /v1/pos/sessions/{id}/returns).
+	ID string `json:"id"`
+	// Tipo de objeto (`pos_sale`).
+	Object string `json:"object"`
+	// true en producción, false en pruebas.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…) que vendió.
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// Su ticket (tkt_…): se ve en GET /v1/tickets/{id} y se factura a un cliente con POST /v1/tickets/{id}/invoice.
+	Ticket StringOr[Ticket] `json:"ticket"`
+	// El turno donde se cobró.
+	SessionID string `json:"session_id"`
+	// La caja del turno.
+	RegisterID *string `json:"register_id,omitempty"`
+	// Folio del ticket.
+	Folio string `json:"folio"`
+	// Código del ticket con su dígito verificador: con él se factura.
+	Code string `json:"code"`
+	// Cuándo se vendió.
+	SoldAt string `json:"sold_at"`
+	// RFC del cliente.
+	CustomerTaxID *string `json:"customer_tax_id,omitempty"`
+	// Nombre del cliente.
+	CustomerName *string `json:"customer_name,omitempty"`
+	// Correo del cliente.
+	CustomerEmail *string `json:"customer_email,omitempty"`
+	// Los renglones, con los precios e impuestos de la caja.
+	Lines []PosSaleLine `json:"lines"`
+	// Suma sin impuestos.
+	Subtotal float64 `json:"subtotal"`
+	// Descuentos, con impuestos.
+	DiscountTotal float64 `json:"discount_total"`
+	// IEPS trasladado.
+	IEPSTotal float64 `json:"ieps_total"`
+	// IVA trasladado.
+	IVATotal float64 `json:"iva_total"`
+	// Impuestos locales.
+	LocalTaxTotal float64 `json:"local_tax_total"`
+	// Total de la venta (sin propina).
+	Total float64 `json:"total"`
+	// Propina.
+	Tip float64 `json:"tip"`
+	// Cómo se pagó.
+	Payments []PosSalePayment `json:"payments"`
+	// Lo que entregó el cliente en total.
+	AmountTendered float64 `json:"amount_tendered"`
+	// El cambio.
+	Change float64 `json:"change"`
+	// La liga para que el cliente facture el ticket en el portal de autofactura, o null si el emisor no lo tiene.
+	SelfInvoiceURL *string `json:"self_invoice_url,omitempty"`
+	// A quién se mandó el ticket por correo (receipt_email), o null.
+	ReceiptEmailedTo *string `json:"receipt_emailed_to,omitempty"`
+	// Si se pidió receipt_email y no se pudo mandar, por qué (la venta queda hecha).
+	ReceiptEmailError *string `json:"receipt_email_error,omitempty"`
+}
+
+// PosSaleLine: PosSaleLine.
+type PosSaleLine struct {
+	// Su número de renglón: el que se manda al devolverlo.
+	LineIndex int64 `json:"line_index"`
+	// El producto del catálogo, o null en un concepto libre.
+	ProductID *int64 `json:"product_id,omitempty"`
+	// Descripción.
+	Description string `json:"description"`
+	// Clave de producto del SAT.
+	ProductKey string `json:"product_key"`
+	// Clave de unidad del SAT.
+	UnitKey string `json:"unit_key"`
+	// Cantidad.
+	Quantity float64 `json:"quantity"`
+	// Precio unitario con impuestos, antes de descuentos.
+	UnitPrice float64 `json:"unit_price"`
+	// Descuento del renglón, con impuestos.
+	Discount float64 `json:"discount"`
+	// Importe sin impuestos.
+	Subtotal float64 `json:"subtotal"`
+	// IVA trasladado.
+	IVA float64 `json:"iva"`
+	// IEPS trasladado.
+	IEPS float64 `json:"ieps"`
+	// Lo que se cobró del renglón.
+	Total float64 `json:"total"`
+}
+
+// PosSalePayment: PosSalePayment.
+type PosSalePayment struct {
+	// Forma de pago de la caja.
+	Method string `json:"method"`
+	// Lo que se aplicó a la venta.
+	Amount float64 `json:"amount"`
+	// Lo que entregó el cliente.
+	Tendered float64 `json:"tendered"`
+	// El cambio que se le dio.
+	Change float64 `json:"change"`
+	// Referencia del cobro.
+	Reference *string `json:"reference,omitempty"`
 }
 
 // PosSession: Un turno de caja con su apertura, ventas y resultado de Corte Z.
@@ -18523,6 +21911,666 @@ type PublishPayrollVacancyParams struct {
 	Form *string `json:"form,omitempty"`
 }
 
+// PurchaseApprovalSteps: Los «Pasos de aprobación» de las órdenes de compra de la empresa (Configurar compras): en qué orden y quién aprueba, y cuándo aplica cada paso.
+type PurchaseApprovalSteps struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Una persona aprueba un solo paso de una orden.
+	SeparateDuties bool `json:"separate_duties"`
+	// Los pasos, en orden.
+	Steps []PurchaseApprovalStepsStep `json:"steps"`
+}
+
+// PurchaseApprovalStepsStep: PurchaseApprovalStepsStep.
+type PurchaseApprovalStepsStep struct {
+	// Su nombre.
+	Name string `json:"name"`
+	// Desde este total (MXN, con IVA).
+	MinAmount *float64 `json:"min_amount,omitempty"`
+	// Hasta este total.
+	MaxAmount *float64 `json:"max_amount,omitempty"`
+	// Condiciones «es»: basta un valor de cada lista.
+	Conditions PurchaseApprovalStepsStepConditions `json:"conditions"`
+	// Condiciones «no es».
+	Exclude PurchaseApprovalStepsStepExclude `json:"exclude"`
+	// Solo si subió un precio.
+	PriceRise bool `json:"price_rise"`
+	// Solo a un proveedor del extranjero.
+	ForeignSupplier bool `json:"foreign_supplier"`
+	// Solo la primera orden a un proveedor.
+	NewSupplier bool `json:"new_supplier"`
+	// Grupos de condiciones.
+	Groups []PurchaseApprovalStepsStepGroup `json:"groups"`
+	// all: todas sus condiciones; any: basta una.
+	//
+	// Valores: all, any.
+	Match string `json:"match"`
+	// Quién aprueba: members, roles, manager (el jefe en el organigrama) o anyone.
+	//
+	// Valores: members, roles, manager, anyone.
+	Approvers string `json:"approvers"`
+	// Con members: las personas (mem_…).
+	Members []string `json:"members"`
+	// Con roles: los roles.
+	Roles []string `json:"roles"`
+	// Con manager: cuántos jefes hacia arriba.
+	Levels int64 `json:"levels"`
+	// any: basta una persona; all: todas.
+	//
+	// Valores: any, all.
+	Mode string `json:"mode"`
+	// Recordar tras estos días.
+	RemindAfterDays *int64 `json:"remind_after_days,omitempty"`
+	// Escalar tras estos días.
+	EscalateAfterDays *int64 `json:"escalate_after_days,omitempty"`
+	// A quién se escala (mem_…).
+	EscalateTo []string `json:"escalate_to"`
+	// Espera junto con el paso anterior.
+	Parallel bool `json:"parallel"`
+	// Se aprueba sola cuando cumple sus condiciones.
+	Auto bool `json:"auto"`
+}
+
+// PurchaseApprovalStepsStepConditions: Condiciones «es»: basta un valor de cada lista.
+type PurchaseApprovalStepsStepConditions struct {
+	// Categorías, por ruta.
+	Categories []string `json:"categories,omitempty"`
+	// Productos (prd_…).
+	Products []StringOr[Product] `json:"products,omitempty"`
+	// Proveedores, por RFC.
+	Suppliers []string `json:"suppliers,omitempty"`
+	// RFC de la empresa que compra.
+	Rfcs []string `json:"rfcs,omitempty"`
+	// Almacenes (whs_…).
+	Warehouses []string `json:"warehouses,omitempty"`
+	// Proyectos (prj_…).
+	Projects []string `json:"projects,omitempty"`
+	// Quién hizo la orden (mem_…).
+	Members []string `json:"members,omitempty"`
+	// Áreas del organigrama.
+	Areas []string `json:"areas,omitempty"`
+	// Monedas.
+	Currencies []string `json:"currencies,omitempty"`
+	// Cómo se paga: contado, credito o anticipo.
+	Payment []string `json:"payment,omitempty"`
+}
+
+// PurchaseApprovalStepsStepExclude: Condiciones «no es».
+type PurchaseApprovalStepsStepExclude struct {
+	// Categorías, por ruta.
+	Categories []string `json:"categories,omitempty"`
+	// Productos (prd_…).
+	Products []StringOr[Product] `json:"products,omitempty"`
+	// Proveedores, por RFC.
+	Suppliers []string `json:"suppliers,omitempty"`
+	// RFC de la empresa que compra.
+	Rfcs []string `json:"rfcs,omitempty"`
+	// Almacenes (whs_…).
+	Warehouses []string `json:"warehouses,omitempty"`
+	// Proyectos (prj_…).
+	Projects []string `json:"projects,omitempty"`
+	// Quién hizo la orden (mem_…).
+	Members []string `json:"members,omitempty"`
+	// Áreas del organigrama.
+	Areas []string `json:"areas,omitempty"`
+	// Monedas.
+	Currencies []string `json:"currencies,omitempty"`
+	// Cómo se paga: contado, credito o anticipo.
+	Payment []string `json:"payment,omitempty"`
+}
+
+// PurchaseApprovalStepsStepGroup: PurchaseApprovalStepsStepGroup.
+type PurchaseApprovalStepsStepGroup struct {
+	// all o any.
+	//
+	// Valores: all, any.
+	Match string `json:"match"`
+	// Sus filas.
+	Rows []PurchaseApprovalStepsStepGroupRow `json:"rows"`
+}
+
+// PurchaseApprovalStepsStepGroupRow: PurchaseApprovalStepsStepGroupRow.
+type PurchaseApprovalStepsStepGroupRow struct {
+	// La condición.
+	Field string `json:"field"`
+	// is o not.
+	//
+	// Valores: is, not.
+	Operator *string `json:"operator,omitempty"`
+	// Sus valores.
+	Values []string `json:"values,omitempty"`
+	// Con amount: desde.
+	Min *float64 `json:"min,omitempty"`
+	// Con amount: hasta.
+	Max *float64 `json:"max,omitempty"`
+}
+
+// PurchaseOrder: Una orden de compra: lo que se le pide a un proveedor, aprobado si hace falta, enviado, recibido, facturado y pagado.
+type PurchaseOrder struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// Su número, con la serie de Ajustes › Series y folios: OC-12.
+	Number string `json:"number"`
+	// draft (borrador), sent (enviada), partially_received (llegó una parte), received (llegó todo), closed (cerrada) o canceled.
+	//
+	// Valores: draft, sent, partially_received, received, closed, canceled.
+	Status string `json:"status"`
+	// null si no necesita aprobación (o aún no se pide); pending espera, approved o rejected.
+	//
+	// Valores: pending, approved, rejected.
+	Approval *string `json:"approval,omitempty"`
+	// El comentario de quien la aprobó o rechazó.
+	ApprovalNote *string `json:"approval_note,omitempty"`
+	// El proveedor.
+	Supplier PurchaseOrderSupplier `json:"supplier"`
+	// El almacén donde se recibe (whs_…).
+	Warehouse string `json:"warehouse"`
+	// true si es una compra registrada (POST /v1/direct_purchases): ya pagada, nunca se envía.
+	Direct bool `json:"direct"`
+	// false cuando no llegará factura (una nota a mano): no es deducible.
+	InvoiceExpected bool `json:"invoice_expected"`
+	// ISO 4217: sus precios están en ella.
+	Currency string `json:"currency"`
+	// Pesos por unidad de la moneda; null en MXN.
+	ExchangeRate *float64 `json:"exchange_rate,omitempty"`
+	// Cuándo debe llegar (AAAA-MM-DD).
+	ExpectedDate *string `json:"expected_date,omitempty"`
+	// Su nota.
+	Note *string `json:"note,omitempty"`
+	// Lo que se pide.
+	Lines []PurchaseOrderLine `json:"lines"`
+	// Un descuento a toda la orden, en %.
+	DiscountPercent *float64 `json:"discount_percent,omitempty"`
+	// Un descuento a toda la orden, en su moneda.
+	DiscountAmount *float64 `json:"discount_amount,omitempty"`
+	// El ISR que se le retiene, en %.
+	ISRWithholdingRate *float64 `json:"isr_withholding_rate,omitempty"`
+	// El IVA que se le retiene, en %.
+	IVAWithholdingRate *float64 `json:"iva_withholding_rate,omitempty"`
+	// Antes de descuentos e impuestos.
+	Subtotal float64 `json:"subtotal"`
+	// Su IVA.
+	Tax float64 `json:"tax"`
+	// Lo que se paga: menos descuentos, más IEPS e IVA, menos retenciones.
+	Total float64 `json:"total"`
+	// Lo pagado: su anticipo y los pagos no anulados.
+	AmountPaid float64 `json:"amount_paid"`
+	// Sin pagar, en parte o pagada.
+	//
+	// Valores: unpaid, partial, paid.
+	PaymentStatus string `json:"payment_status"`
+	// Lo que respondió el proveedor en su página: confirmed, o changes (propuso cambios; POST /v1/purchase_orders/{id}/accept_changes los acepta).
+	//
+	// Valores: confirmed, changes.
+	SupplierResponse *string `json:"supplier_response,omitempty"`
+	// La nota del proveedor con su respuesta.
+	SupplierNote *string `json:"supplier_note,omitempty"`
+	// Cuándo se creó, ISO 8601 con la hora de la Ciudad de México (-06:00).
+	CreatedAt *string `json:"created_at,omitempty"`
+	// Cuándo se envió.
+	SentAt *string `json:"sent_at,omitempty"`
+	// La última vez que llegó mercancía.
+	ReceivedAt *string `json:"received_at,omitempty"`
+	// Cuándo se cerró o canceló.
+	ClosedAt *string `json:"closed_at,omitempty"`
+	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
+	Metadata map[string]string `json:"metadata"`
+}
+
+// PurchaseOrderBulkResult: Lo que pasó con cada orden de una acción sobre varias.
+type PurchaseOrderBulkResult struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Lo que se hizo.
+	//
+	// Valores: send, cancel, tag, untag.
+	Action string `json:"action"`
+	// A cuántas.
+	Done int64 `json:"done"`
+	// cancel: a cuántos proveedores se avisó por correo.
+	SuppliersNotified int64 `json:"suppliers_notified"`
+	// Las que se quedaron como estaban, cada una con su motivo.
+	Skipped []PurchaseOrderBulkResultSkippedItem `json:"skipped"`
+}
+
+// PurchaseOrderBulkResultSkippedItem: PurchaseOrderBulkResultSkippedItem.
+type PurchaseOrderBulkResultSkippedItem struct {
+	// La orden (pur_…).
+	ID string `json:"id"`
+	// Su número.
+	Number string `json:"number"`
+	// Por qué se quedó como estaba.
+	Reason string `json:"reason"`
+}
+
+// PurchaseOrderDifference: Una diferencia abierta entre la factura de un proveedor y su orden de compra: se retiene de su pago hasta que se acepta o llega una nota de crédito.
+type PurchaseOrderDifference struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// La orden (pur_…).
+	PurchaseOrder string `json:"purchase_order"`
+	// La factura del portal (spi_…).
+	SupplierInvoice StringOr[SupplierInvoice] `json:"supplier_invoice"`
+	// Su folio fiscal.
+	UUID string `json:"uuid"`
+	// La línea de la factura (-1: su total).
+	Line int64 `json:"line"`
+	// La descripción del concepto facturado.
+	Description *string `json:"description,omitempty"`
+	// Qué no coincide: price (más caro), qty (más de lo pedido), not_received, not_ordered, tax, total o anticipo.
+	Kinds []string `json:"kinds"`
+	// La diferencia en palabras, como la ve la app.
+	Text string `json:"text"`
+	// El precio facturado por unidad.
+	InvoicedPrice float64 `json:"invoiced_price"`
+	// El de la orden.
+	AgreedPrice *float64 `json:"agreed_price,omitempty"`
+	// La diferencia, sin IVA.
+	Amount float64 `json:"amount"`
+	// La diferencia con IVA: lo que se retiene del pago.
+	AmountWithTax float64 `json:"amount_with_tax"`
+	// La moneda de la factura.
+	Currency string `json:"currency"`
+	// Cuándo se le pidió al proveedor que la corrija.
+	ClaimedAt *string `json:"claimed_at,omitempty"`
+}
+
+// PurchaseOrderDifferenceList: Una página de la lista.
+type PurchaseOrderDifferenceList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []PurchaseOrderDifference `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// PurchaseOrderHistoryEntry: Un paso del historial de una orden de compra, o un comentario.
+type PurchaseOrderHistoryEntry struct {
+	// La entrada (poe_…).
+	ID string `json:"id"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// La orden (pur_…).
+	PurchaseOrder string `json:"purchase_order"`
+	// Qué pasó: created, edited, approval_requested, approved, rejected, sent, viewed, supplier_confirmed, supplier_proposed_changes, invoice, received, registered, closed, canceled, reopened, payment, payment_voided, comment…
+	Type string `json:"type"`
+	// Lo que se muestra: qué cambió, el comentario, la factura.
+	Detail *string `json:"detail,omitempty"`
+	// El motivo de cambio, si se dio.
+	Reason *string `json:"reason,omitempty"`
+	// Quién: user (alguien en la app), api (una llave) o null (el proveedor o Fiscalisto).
+	//
+	// Valores: user, api.
+	By *string `json:"by,omitempty"`
+	// Cuándo se creó, ISO 8601 con la hora de la Ciudad de México (-06:00).
+	CreatedAt *string `json:"created_at,omitempty"`
+}
+
+// PurchaseOrderHistoryEntryList: Una página de la lista.
+type PurchaseOrderHistoryEntryList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []PurchaseOrderHistoryEntry `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// PurchaseOrderInvoice: Un CFDI recibido de una orden de compra: su anticipo, sus facturas, sus aplicaciones de anticipo y notas.
+type PurchaseOrderInvoice struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// La orden (pur_…).
+	PurchaseOrder string `json:"purchase_order"`
+	// Su folio fiscal.
+	UUID string `json:"uuid"`
+	// advance: CFDI de anticipo; invoice: factura; advance_application: egreso que aplica un anticipo (relación 07); credit_note: nota de crédito.
+	//
+	// Valores: advance, invoice, advance_application, credit_note.
+	Type string `json:"type"`
+	// Con IVA, en la moneda de la orden (o su parte, si cubre varias órdenes).
+	Total float64 `json:"total"`
+	// Su fecha (AAAA-MM-DD).
+	Date string `json:"date"`
+	// Su serie y folio.
+	SeriesFolio *string `json:"series_folio,omitempty"`
+	// PUE o PPD.
+	PaymentMethod *string `json:"payment_method,omitempty"`
+	// Su forma de pago del SAT.
+	PaymentForm *string `json:"payment_form,omitempty"`
+	// Cómo llegó a la orden: con su recepción, por el Portal de proveedores, la encontró Fiscalisto (anticipos, aplicaciones, servicios con el folio de la orden) o se vinculó a mano. Solo las automatic y manual se desvinculan.
+	//
+	// Valores: receipt, portal, automatic, manual.
+	Source string `json:"source"`
+	// Los anticipos a los que se relaciona con 07.
+	RelatedAdvances []string `json:"related_advances"`
+	// Lo que le falta según el SAT (Anexo 20, Apéndice 6): método PUE de un anticipo, la forma 30 de una aplicación…
+	Notes []string `json:"notes"`
+}
+
+// PurchaseOrderInvoiceList: Una página de la lista.
+type PurchaseOrderInvoiceList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []PurchaseOrderInvoice `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// PurchaseOrderLine: PurchaseOrderLine.
+type PurchaseOrderLine struct {
+	// La línea (pol_…), para recibirla.
+	ID string `json:"id"`
+	// El producto (prd_…).
+	Product StringOr[Product] `json:"product"`
+	// El nombre del producto.
+	Description *string `json:"description,omitempty"`
+	// Su SKU.
+	SKU *string `json:"sku,omitempty"`
+	// Lo pedido, en la unidad del producto.
+	Quantity float64 `json:"quantity"`
+	// Precio por unidad antes de impuestos, en la moneda de la orden.
+	UnitPrice float64 `json:"unit_price"`
+	// Su tasa de IVA.
+	//
+	// Valores: 0, 0.16, 0.08, exempt.
+	IVARate string `json:"iva_rate"`
+	// Su descuento, en %.
+	DiscountPercent *float64 `json:"discount_percent,omitempty"`
+	// Su IEPS como % del importe.
+	IEPSRate *float64 `json:"ieps_rate,omitempty"`
+	// Su IEPS en pesos por unidad.
+	IEPSQuota *float64 `json:"ieps_quota,omitempty"`
+	// El código del proveedor.
+	SupplierCode *string `json:"supplier_code,omitempty"`
+	// Lo que el proveedor dijo que puede mandar, en su página; null si no ha dicho.
+	QuantityConfirmed *float64 `json:"quantity_confirmed,omitempty"`
+	// Lo que ha llegado.
+	QuantityReceived float64 `json:"quantity_received"`
+	// Lo que ha facturado el proveedor.
+	QuantityInvoiced float64 `json:"quantity_invoiced"`
+	// Lo que falta por llegar.
+	QuantityPending float64 `json:"quantity_pending"`
+}
+
+// PurchaseOrderLinkableInvoice: Una factura recibida del proveedor de la orden (de 90 días antes de la orden en adelante) que se puede vincular a ella.
+type PurchaseOrderLinkableInvoice struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Su folio fiscal.
+	UUID string `json:"uuid"`
+	// Qué es, como en PurchaseOrderInvoice.
+	//
+	// Valores: advance, invoice, advance_application, credit_note.
+	Type *string `json:"type,omitempty"`
+	// Con IVA.
+	Total float64 `json:"total"`
+	// Su fecha (AAAA-MM-DD).
+	Date string `json:"date"`
+	// Su serie y folio.
+	SeriesFolio *string `json:"series_folio,omitempty"`
+	// La orden (pur_…) de la que ya es, si es de otra: no se puede vincular a esta.
+	OtherPurchaseOrder *string `json:"other_purchase_order,omitempty"`
+}
+
+// PurchaseOrderLinkableInvoiceList: Una página de la lista.
+type PurchaseOrderLinkableInvoiceList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []PurchaseOrderLinkableInvoice `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// PurchaseOrderList: Una página de la lista.
+type PurchaseOrderList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []PurchaseOrder `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// PurchaseOrderPayment: Un pago al proveedor registrado en una orden de compra.
+type PurchaseOrderPayment struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// La orden (pur_…).
+	PurchaseOrder string `json:"purchase_order"`
+	// Cuánto, en la moneda de la orden.
+	Amount float64 `json:"amount"`
+	// Cuándo se pagó (AAAA-MM-DD).
+	PaidOn string `json:"paid_on"`
+	// Cómo: forma de pago del SAT (03…) o una de la empresa (m_…).
+	Method string `json:"method"`
+	// La referencia.
+	Reference *string `json:"reference,omitempty"`
+	// Una nota.
+	Note *string `json:"note,omitempty"`
+	// valid, o voided si se anuló.
+	//
+	// Valores: valid, voided.
+	Status string `json:"status"`
+	// Por qué se anuló.
+	VoidReason *string `json:"void_reason,omitempty"`
+	// Cuándo se creó, ISO 8601 con la hora de la Ciudad de México (-06:00).
+	CreatedAt *string `json:"created_at,omitempty"`
+	// Cuándo se anuló.
+	VoidedAt *string `json:"voided_at,omitempty"`
+}
+
+// PurchaseOrderPaymentList: Una página de la lista.
+type PurchaseOrderPaymentList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []PurchaseOrderPayment `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// PurchaseOrderPaymentPlan: El plan de pagos de una orden de compra: en cuántas partes la factura el proveedor, cuándo se paga cada una y cuánto lleva facturado.
+type PurchaseOrderPaymentPlan struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// La orden (pur_…).
+	PurchaseOrder string `json:"purchase_order"`
+	// La moneda de la orden.
+	Currency string `json:"currency"`
+	// El total de la orden.
+	Total float64 `json:"total"`
+	// Sus pagos, en orden; [] sin plan (se factura y paga conforme llega).
+	Steps []PurchaseOrderPaymentPlanStep `json:"steps"`
+	// Lo facturado de la orden (sin anticipos aplicados ni notas).
+	Invoiced float64 `json:"invoiced"`
+	// Lo que falta por facturar.
+	Pending float64 `json:"pending"`
+	// Lo facturado de más (p. ej. la factura del total que espera su aplicación).
+	Over float64 `json:"over"`
+	// Anticipos que la factura del total relaciona con 07 y aún no aplica un egreso.
+	AdvancesAwaitingApplication []PurchaseOrderPaymentPlanAdvancesAwaitingApplicationItem `json:"advances_awaiting_application"`
+	// Los CFDI de la orden.
+	Invoices []PurchaseOrderInvoice `json:"invoices"`
+}
+
+// PurchaseOrderPaymentPlanAdvancesAwaitingApplicationItem: PurchaseOrderPaymentPlanAdvancesAwaitingApplicationItem.
+type PurchaseOrderPaymentPlanAdvancesAwaitingApplicationItem struct {
+	// Folio fiscal que asigna el SAT (UUID del Timbre Fiscal Digital), en mayúsculas.
+	UUID string `json:"uuid"`
+	// Total en la moneda del comprobante (Total).
+	Total float64 `json:"total"`
+}
+
+// PurchaseOrderPaymentPlanStep: PurchaseOrderPaymentPlanStep.
+type PurchaseOrderPaymentPlanStep struct {
+	// Su nombre: «Anticipo», «Finiquito».
+	Label string `json:"label"`
+	// percent: un % del total; amount: un monto fijo con IVA; rest: lo que falta.
+	//
+	// Valores: percent, amount, rest.
+	Share string `json:"share"`
+	// El % o el monto; null con rest.
+	Value *float64 `json:"value,omitempty"`
+	// Desde cuándo cuenta: confirmation (el proveedor confirma), delivery (entrega todo) o date.
+	//
+	// Valores: confirmation, delivery, date.
+	From string `json:"from"`
+	// Días o meses después (negativo: antes de la entrega).
+	Offset int64 `json:"offset"`
+	// days o months.
+	//
+	// Valores: days, months.
+	Unit string `json:"unit"`
+	// Con from date, el día (AAAA-MM-DD).
+	Date *string `json:"date,omitempty"`
+	// advance: un CFDI de anticipo (clave 84111506), antes de la entrega; partial: una factura por esa parte.
+	//
+	// Valores: advance, partial.
+	Invoice string `json:"invoice"`
+	// Cuánto es esa parte.
+	Amount float64 `json:"amount"`
+	// Lo que ya facturó el proveedor de esa parte.
+	Invoiced float64 `json:"invoiced"`
+	// Cuánto se facturó.
+	//
+	// Valores: pending, partial, invoiced.
+	Status string `json:"status"`
+	// Cuándo se paga (AAAA-MM-DD).
+	DueOn *string `json:"due_on,omitempty"`
+	// true si la fecha aún es un estimado (no ha confirmado o entregado).
+	DueEstimated bool `json:"due_estimated"`
+	// Se paga antes de que llegue la mercancía: el Portal de proveedores no la retiene por «no recibido».
+	BeforeDelivery bool `json:"before_delivery"`
+	// Los folios fiscales que la cubren.
+	Invoices []string `json:"invoices"`
+}
+
+// PurchaseOrderProjects: A qué proyectos va una orden de compra.
+type PurchaseOrderProjects struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// La orden (pur_…).
+	PurchaseOrder string `json:"purchase_order"`
+	// El proyecto de la orden (o de lo que no se reparte).
+	Project *string `json:"project,omitempty"`
+	// Partes de líneas a otros proyectos.
+	Lines []PurchaseOrderProjectsLine `json:"lines"`
+	// Cómo queda repartida.
+	Projects []PurchaseOrderProjectsProject `json:"projects"`
+	// Lo que no es de ningún proyecto. null sin inventario:costos.
+	Unassigned *float64 `json:"unassigned,omitempty"`
+}
+
+// PurchaseOrderProjectsLine: PurchaseOrderProjectsLine.
+type PurchaseOrderProjectsLine struct {
+	// La línea (pol_…).
+	Line string `json:"line"`
+	// Su proyecto.
+	Project string `json:"project"`
+	// Cuánto; null: lo que queda de la línea.
+	Quantity *float64 `json:"quantity,omitempty"`
+}
+
+// PurchaseOrderProjectsProject: PurchaseOrderProjectsProject.
+type PurchaseOrderProjectsProject struct {
+	// El proyecto.
+	Project string `json:"project"`
+	// Su nombre.
+	Name string `json:"name"`
+	// Cuánto de la orden es suyo, sin impuestos. null sin inventario:costos.
+	Amount *float64 `json:"amount,omitempty"`
+}
+
+// PurchaseOrderSupplier: El proveedor.
+type PurchaseOrderSupplier struct {
+	// Su RFC (o la clave EXT-… de un proveedor extranjero).
+	TaxID string `json:"tax_id"`
+	// Su nombre.
+	Name *string `json:"name,omitempty"`
+	// A dónde se le mandan las órdenes.
+	Email *string `json:"email,omitempty"`
+}
+
+// PurchaseProject: Un proyecto de compras (Compras › Proyectos): lo que se compra para un trabajo. Es de toda la empresa.
+type PurchaseProject struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Su nombre.
+	Name string `json:"name"`
+	// Para quién es.
+	Client *string `json:"client,omitempty"`
+	// Su color en la app.
+	//
+	// Valores: blue, green, yellow, red, gray.
+	Color string `json:"color"`
+	// active, done o canceled.
+	//
+	// Valores: active, done, canceled.
+	Status string `json:"status"`
+	// Su presupuesto, sin impuestos. null también si quien creó la llave no ve costos (inventario:costos).
+	Budget *float64 `json:"budget,omitempty"`
+	// Cuándo empieza.
+	StartsOn *string `json:"starts_on,omitempty"`
+	// Cuándo termina.
+	EndsOn *string `json:"ends_on,omitempty"`
+	// Su nota.
+	Note *string `json:"note,omitempty"`
+	// Lo pedido para él en órdenes enviadas de este emisor, sin impuestos. null sin inventario:costos.
+	Ordered *float64 `json:"ordered,omitempty"`
+	// Lo que está en órdenes en borrador. null sin inventario:costos.
+	Draft *float64 `json:"draft,omitempty"`
+	// Lo recibido. null sin inventario:costos.
+	Received *float64 `json:"received,omitempty"`
+	// Cuántas órdenes de este emisor tienen algo suyo.
+	PurchaseOrders int64 `json:"purchase_orders"`
+}
+
+// PurchaseProjectList: Una página de la lista.
+type PurchaseProjectList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []PurchaseProject `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
 // PurchaseReceipt: Un ticket de compra del emisor sin factura: lo que se leyó de su foto y si ya se pidió, llegó o no es deducible.
 type PurchaseReceipt struct {
 	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
@@ -18619,6 +22667,132 @@ type PurchaseReceiptStore struct {
 	PortalURL *string `json:"portal_url,omitempty"`
 	// true si factura con Fiscalisto: method fiscalisto timbra la factura al momento.
 	OnFiscalisto bool `json:"on_fiscalisto"`
+}
+
+// PurchaseSchedule: Una compra frecuente (Compras › Compras frecuentes): lo mismo al mismo proveedor en sus días, como recordatorio o como borrador de orden.
+type PurchaseSchedule struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Su nombre.
+	Name string `json:"name"`
+	// El almacén (whs_…).
+	Warehouse string `json:"warehouse"`
+	// El proveedor.
+	Supplier PurchaseScheduleSupplier `json:"supplier"`
+	// weekly, monthly o none.
+	//
+	// Valores: weekly, monthly, none.
+	Repeat string `json:"repeat"`
+	// Sus días.
+	Days []int64 `json:"days"`
+	// remind: recuerda; draft: hace el borrador.
+	//
+	// Valores: remind, draft.
+	Action string `json:"action"`
+	// A quién le avisa (mem_…).
+	Notify []string `json:"notify"`
+	// true si está pausada.
+	Paused bool `json:"paused"`
+	// Cuándo corre la siguiente vez.
+	NextOn *string `json:"next_on,omitempty"`
+	// Cuándo corrió la última vez.
+	LastRunOn *string `json:"last_run_on,omitempty"`
+	// La última orden que hizo (pur_…).
+	LastPurchaseOrder *string `json:"last_purchase_order,omitempty"`
+	// Lo que se pide.
+	Lines []PurchaseScheduleLine `json:"lines"`
+	// Lo que costaría, antes de IVA, al último precio del proveedor. null sin inventario:costos.
+	Estimate *float64 `json:"estimate,omitempty"`
+}
+
+// PurchaseScheduleLine: PurchaseScheduleLine.
+type PurchaseScheduleLine struct {
+	// El producto (prd_…).
+	Product StringOr[Product] `json:"product"`
+	// Su nombre.
+	Description string `json:"description"`
+	// Cuánto se pide.
+	Quantity float64 `json:"quantity"`
+	// Su precio, si se dio. null también sin inventario:costos.
+	UnitPrice *float64 `json:"unit_price,omitempty"`
+}
+
+// PurchaseScheduleList: Una página de la lista.
+type PurchaseScheduleList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []PurchaseSchedule `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// PurchaseScheduleSupplier: El proveedor.
+type PurchaseScheduleSupplier struct {
+	// Su RFC.
+	TaxID string `json:"tax_id"`
+	// Su nombre.
+	Name *string `json:"name,omitempty"`
+}
+
+// QueuedInvoice: Una factura «En cola»: se mandó a timbrar cuando el PAC no respondía y Fiscalisto la reintenta sola. Su id es el de la factura (GET /v1/invoices/{id}, status processing).
+type QueuedInvoice struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// Qué comprobante es: invoice, payment, credit_note, payroll… como lo guarda la app.
+	Type *string `json:"type,omitempty"`
+	// Su serie, o null.
+	Series *string `json:"series,omitempty"`
+	// Su folio, o null.
+	Folio *string `json:"folio,omitempty"`
+	// El cliente: su RFC y su nombre.
+	Customer QueuedInvoiceCustomer `json:"customer"`
+	// El total que se mandó a timbrar.
+	Total *float64 `json:"total,omitempty"`
+	// waiting: espera al PAC y se reintenta sola; discarding: se pidió descartarla y falta que el PAC confirme que no la timbró.
+	//
+	// Valores: waiting, discarding.
+	State string `json:"state"`
+	// Desde cuándo está en cola.
+	QueuedAt *string `json:"queued_at,omitempty"`
+	// Cuándo se vuelve a intentar sola.
+	NextAttemptAt *string `json:"next_attempt_at,omitempty"`
+	// Cuántas veces se ha intentado.
+	Attempts int64 `json:"attempts"`
+	// Desde cuándo el PAC no responde a esta empresa, o null si ya responde.
+	PacFailingSince *string `json:"pac_failing_since,omitempty"`
+}
+
+// QueuedInvoiceCustomer: El cliente: su RFC y su nombre.
+type QueuedInvoiceCustomer struct {
+	// RFC (Rfc), 12 caracteres una persona moral y 13 una física.
+	TaxID string `json:"tax_id"`
+	// Nombre o razón social tal como está en la constancia de situación fiscal, sin el régimen de capital (sin «S.A. de C.V.»).
+	LegalName *string `json:"legal_name,omitempty"`
+}
+
+// QueuedInvoiceList: Una página de la lista.
+type QueuedInvoiceList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []QueuedInvoice `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
 }
 
 // Quote: Una cotización: su cliente la ve en una liga, la acepta, pide cambios o la rechaza, y se factura.
@@ -18783,6 +22957,44 @@ type ReceivableList struct {
 	URL string `json:"url"`
 }
 
+// ReceivePurchaseOrderParams: los campos de «Recibir una orden de compra».
+type ReceivePurchaseOrderParams struct {
+	// Lo que llegó de cada línea.
+	Lines []ReceivePurchaseOrderParamsLine `json:"lines"`
+	// Una nota.
+	Note *string `json:"note,omitempty"`
+}
+
+// ReceivePurchaseOrderParamsLine: ReceivePurchaseOrderParamsLine.
+type ReceivePurchaseOrderParamsLine struct {
+	// La línea de la orden (pol_…).
+	Line string `json:"line"`
+	// Cuánto llegó.
+	Quantity float64 `json:"quantity"`
+	// El lote, si el producto lleva lotes.
+	Lot *string `json:"lot,omitempty"`
+	// La caducidad de ese lote (AAAA-MM-DD).
+	ExpiresOn *string `json:"expires_on,omitempty"`
+	// Los números de serie, si el producto lleva series: uno por pieza.
+	Serials []string `json:"serials,omitempty"`
+}
+
+// ReceiveStockTransferParams: los campos de «Recibir un traspaso».
+type ReceiveStockTransferParams struct {
+	// Lo que de verdad llegó de alguna línea; las que no mande llegan completas.
+	Lines []ReceiveStockTransferParamsLine `json:"lines,omitempty"`
+}
+
+// ReceiveStockTransferParamsLine: ReceiveStockTransferParamsLine.
+type ReceiveStockTransferParamsLine struct {
+	// El producto (prd_…) de la línea.
+	Product string `json:"product"`
+	// El lote o número de serie, si el producto los lleva.
+	Lot *string `json:"lot,omitempty"`
+	// Lo que llegó. Menos de lo que salió: la diferencia se perdió en el camino (merma).
+	QuantityReceived float64 `json:"quantity_received"`
+}
+
 // RecoverWebhookEndpointParams: los campos de «Recuperar eventos fallidos».
 type RecoverWebhookEndpointParams struct {
 	// Desde cuándo (ISO 8601, de los últimos 30 días): por ejemplo, cuando empezó a fallar su servidor (failing_since del webhook).
@@ -18841,6 +23053,38 @@ type RecurringInvoiceCustomer struct {
 	TaxID string `json:"tax_id"`
 	// Nombre o razón social tal como está en la constancia de situación fiscal, sin el régimen de capital (sin «S.A. de C.V.»).
 	LegalName *string `json:"legal_name,omitempty"`
+}
+
+// RecurringInvoiceInpc: «Actualizar con el INPC cada año» de una factura recurrente (una renta, una iguala).
+type RecurringInvoiceInpc struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// La factura recurrente (rin_…).
+	RecurringInvoice StringOr[RecurringInvoice] `json:"recurring_invoice"`
+	// Si su precio se actualiza con el INPC cada año.
+	Enabled bool `json:"enabled"`
+	// El mes del ajuste (1 a 12).
+	Month *int64 `json:"month,omitempty"`
+	// El INPC base, AAAA-MM.
+	BasePeriod *string `json:"base_period,omitempty"`
+	// Cómo se redondea: al centavo, al peso o a la decena.
+	//
+	// Valores: cent, peso, ten.
+	Rounding *string `json:"rounding,omitempty"`
+	// Tope anual en %, o null.
+	CapPercent *float64 `json:"cap_percent,omitempty"`
+	// Mínimo anual en %, o null.
+	FloorPercent *float64 `json:"floor_percent,omitempty"`
+	// propose: espera a que lo decida; auto: se aplica solo.
+	//
+	// Valores: propose, auto.
+	Apply *string `json:"apply,omitempty"`
+	// Si se le escribe al cliente.
+	NotifyCustomer *bool `json:"notify_customer,omitempty"`
+	// Si Fiscalisto lee el INPC solo (si no, se escribe el factor cada año).
+	AutomaticIndex bool `json:"automatic_index"`
 }
 
 // RecurringInvoiceItem: RecurringInvoiceItem.
@@ -18909,10 +23153,52 @@ type RefreshSatDeclarationsParams struct {
 	Issuer *string `json:"issuer,omitempty"`
 }
 
+// RejectApprovalRequestParams: los campos de «Rechazar».
+type RejectApprovalRequestParams struct {
+	// Por qué la rechaza (3 a 1,000 caracteres): le llega a quien la pidió. Una factura vuelve a borrador.
+	Comment string `json:"comment"`
+}
+
+// RejectPortalSupplierBankAccountParams: los campos de «Rechazar la cuenta bancaria nueva de un proveedor».
+type RejectPortalSupplierBankAccountParams struct {
+	// La CLABE que espera aprobación (bank_account.clabe), como la revisó: si el proveedor la cambió después, no se rechaza la nueva.
+	CLABE string `json:"clabe"`
+}
+
+// RejectPortalSupplierRequirementParams: los campos de «Rechazar lo que subió un proveedor».
+type RejectPortalSupplierRequirementParams struct {
+	// El motivo: obligatorio al rechazar (el proveedor lo ve y le llega por correo).
+	Note *string `json:"note,omitempty"`
+}
+
+// RejectPurchaseOrderParams: los campos de «Rechazar una orden de compra».
+type RejectPurchaseOrderParams struct {
+	// Un comentario para quien la hizo (obligatorio al rechazar).
+	Note *string `json:"note,omitempty"`
+}
+
 // RejectQuoteParams: los campos de «Marcar rechazada».
 type RejectQuoteParams struct {
 	// Por qué (queda en customer_comment; el cliente no la ve).
 	Note *string `json:"note,omitempty"`
+}
+
+// RejectRequisitionParams: los campos de «Rechazar una requisición».
+type RejectRequisitionParams struct {
+	// Por qué se rechaza: le llega a quien la pidió.
+	Reason string `json:"reason"`
+}
+
+// RejectStockAdjustmentParams: los campos de «Rechazar un ajuste».
+type RejectStockAdjustmentParams struct {
+	// Por qué, para el historial del ajuste.
+	Note *string `json:"note,omitempty"`
+}
+
+// RejectSupplierInvoiceParams: los campos de «Rechazar una factura de proveedor».
+type RejectSupplierInvoiceParams struct {
+	// Por qué la rechaza (hasta 1,000 caracteres): el proveedor lo ve en su portal.
+	Reason string `json:"reason"`
 }
 
 // RejectVacationRequestParams: los campos de «Rechazar una solicitud de vacaciones».
@@ -18947,6 +23233,16 @@ type RemovePrepaidExpenseParams struct {
 	Issuer *string `json:"issuer,omitempty"`
 }
 
+// RemoveSupplierProductParams: los campos de «Quitar un producto de un proveedor».
+type RemoveSupplierProductParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// El proveedor (su RFC).
+	Supplier string `json:"supplier"`
+	// El producto (prd_…).
+	Product string `json:"product"`
+}
+
 // RenumberAccountsParams: los campos de «Renumerar el catálogo».
 type RenumberAccountsParams struct {
 	// El emisor (iss_…). Por omisión, su único emisor.
@@ -18969,6 +23265,56 @@ type RenumberAccountsParamsMappingItem struct {
 	From string `json:"from"`
 	// Su número nuevo.
 	To string `json:"to"`
+}
+
+// ReopenSupplierInvoiceDifferencesParams: los campos de «Volver a retener las diferencias aceptadas».
+type ReopenSupplierInvoiceDifferencesParams struct {
+	// Solo estas líneas de la factura (line de GET /v1/supplier_invoices/{id}/differences; -1 es la del total). Sin lines, todas.
+	Lines []int64 `json:"lines,omitempty"`
+}
+
+// ReorderSuggestion: Un producto bajo su mínimo («Por surtir»), con cuánto pedir y a quién.
+type ReorderSuggestion struct {
+	// Siempre reorder_suggestion.
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El producto (prd_…).
+	Product StringOr[Product] `json:"product"`
+	// El almacén (whs_…) donde bajó de su mínimo.
+	Warehouse string `json:"warehouse"`
+	// Lo que hay.
+	OnHand float64 `json:"on_hand"`
+	// Su mínimo en ese almacén.
+	MinStock float64 `json:"min_stock"`
+	// Lo que ya viene en órdenes de compra abiertas.
+	OnOrder float64 `json:"on_order"`
+	// Cuánto pedir: hasta su máximo, su cantidad de reorden o su mínimo.
+	SuggestedQuantity float64 `json:"suggested_quantity"`
+	// El proveedor preferido (o el de la última compra), o null.
+	Supplier *ReorderSuggestionSupplier `json:"supplier,omitempty"`
+	// Lo que costó por unidad con ese proveedor, sin IVA, o null.
+	LastCost *float64 `json:"last_cost,omitempty"`
+}
+
+// ReorderSuggestionList: Una página de la lista.
+type ReorderSuggestionList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []ReorderSuggestion `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// ReorderSuggestionSupplier: ReorderSuggestionSupplier.
+type ReorderSuggestionSupplier struct {
+	// Su RFC.
+	TaxID string `json:"tax_id"`
+	// Su nombre, o null.
+	Name *string `json:"name,omitempty"`
 }
 
 // ReportImssMovementsParams: los campos de «Marcar movimientos como presentados».
@@ -19255,6 +23601,80 @@ type RequestPurchaseReceiptInvoiceParams struct {
 	Message *string `json:"message,omitempty"`
 	// email y fiscalisto: el correo al que la tienda manda la factura. Por omisión, el correo de respuesta del emisor.
 	ReplyTo *string `json:"reply_to,omitempty"`
+}
+
+// Requisition: Una requisición: lo que un almacén le pide a Compras.
+type Requisition struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// Su número: REQ-3.
+	Number string `json:"number"`
+	// pending (espera a Compras), ordered (ya tiene orden), rejected o canceled.
+	//
+	// Valores: pending, ordered, rejected, canceled.
+	Status string `json:"status"`
+	// El almacén que lo pide (whs_…).
+	Warehouse string `json:"warehouse"`
+	// Para cuándo (AAAA-MM-DD).
+	NeededBy *string `json:"needed_by,omitempty"`
+	// Su nota.
+	Note *string `json:"note,omitempty"`
+	// Lo que se pide.
+	Lines []RequisitionLine `json:"lines"`
+	// Las órdenes de compra que salieron de ella.
+	PurchaseOrders []string `json:"purchase_orders"`
+	// Por qué se rechazó.
+	RejectionReason *string `json:"rejection_reason,omitempty"`
+	// Cuándo se creó, ISO 8601 con la hora de la Ciudad de México (-06:00).
+	CreatedAt *string `json:"created_at,omitempty"`
+	// Cuándo Compras la atendió o rechazó.
+	DecidedAt *string `json:"decided_at,omitempty"`
+}
+
+// RequisitionLine: RequisitionLine.
+type RequisitionLine struct {
+	// La línea (rql_…).
+	ID string `json:"id"`
+	// El producto (prd_…).
+	Product StringOr[Product] `json:"product"`
+	// El nombre del producto.
+	Description *string `json:"description,omitempty"`
+	// Cuánto se pide.
+	Quantity float64 `json:"quantity"`
+	// Su nota.
+	Note *string `json:"note,omitempty"`
+	// La orden de compra a la que fue (pur_…), o null si aún espera.
+	PurchaseOrder *string `json:"purchase_order,omitempty"`
+}
+
+// RequisitionList: Una página de la lista.
+type RequisitionList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []Requisition `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// RequisitionOrdersResult: Las órdenes de compra que salieron de unas requisiciones.
+type RequisitionOrdersResult struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Las órdenes en borrador que se hicieron (pur_…).
+	PurchaseOrders []string `json:"purchase_orders"`
+	// Las líneas sin proveedor conocido (rql_…): su requisición sigue esperando.
+	SkippedLines []string `json:"skipped_lines"`
+	// Las requisiciones que quedaron atendidas (prq_…).
+	RequisitionsDone []string `json:"requisitions_done"`
 }
 
 // ResendEventParams: los campos de «Reenviar un evento».
@@ -21831,6 +26251,44 @@ type SaveInflationAccountsParamsAccount struct {
 	Treatment *string `json:"treatment,omitempty"`
 }
 
+// SavePaymentPlanTemplateParams: los campos de «Guardar un plan de pagos de la empresa».
+type SavePaymentPlanTemplateParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// Su nombre. Uno con el mismo nombre se reemplaza.
+	Name string `json:"name"`
+	// Sus pagos, como los de un plan de pagos.
+	Steps []SavePaymentPlanTemplateParamsStep `json:"steps"`
+}
+
+// SavePaymentPlanTemplateParamsStep: SavePaymentPlanTemplateParamsStep.
+type SavePaymentPlanTemplateParamsStep struct {
+	// Su nombre: «Anticipo», «Segundo pago», «Finiquito».
+	Label string `json:"label"`
+	// percent: un % del total; amount: un monto fijo con IVA, en la moneda de la orden; rest: lo que falta (solo el último).
+	//
+	// Valores: percent, amount, rest.
+	Share string `json:"share"`
+	// El % o el monto. No va con rest.
+	Value *float64 `json:"value,omitempty"`
+	// Desde cuándo cuenta: confirmation (el proveedor confirma la orden), delivery (entrega todo) o date (una fecha fija).
+	//
+	// Valores: confirmation, delivery, date.
+	From string `json:"from"`
+	// Cuántos días (o meses) después; negativo, antes de la entrega. Por omisión 0. No va con date.
+	Offset *int64 `json:"offset,omitempty"`
+	// days (por omisión) o months.
+	//
+	// Valores: days, months.
+	Unit *string `json:"unit,omitempty"`
+	// Con from date: el día (AAAA-MM-DD).
+	Date *string `json:"date,omitempty"`
+	// Cómo lo factura el proveedor: advance, un CFDI de anticipo (clave 84111506, PUE), antes de la entrega; partial (por omisión), una factura por esa parte.
+	//
+	// Valores: advance, partial.
+	Invoice *string `json:"invoice,omitempty"`
+}
+
 // SavePayrollDepartmentParams: los campos de «Crear o cambiar un departamento».
 type SavePayrollDepartmentParams struct {
 	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
@@ -21843,6 +26301,32 @@ type SavePayrollDepartmentParams struct {
 	Parent *string `json:"parent,omitempty"`
 	// Su responsable (emp_…).
 	Lead *string `json:"lead,omitempty"`
+}
+
+// SaveSupplierProductParams: los campos de «Guardar un producto de un proveedor».
+type SaveSupplierProductParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// El proveedor (su RFC).
+	Supplier string `json:"supplier"`
+	// El producto (prd_…).
+	Product string `json:"product"`
+	// El código del proveedor para el producto.
+	SupplierCode *string `json:"supplier_code,omitempty"`
+	// Su precio por unidad sin impuestos; el anterior queda en previous_price.
+	Price *float64 `json:"price,omitempty"`
+	// Lo mínimo que vende.
+	MinQuantity *float64 `json:"min_quantity,omitempty"`
+	// En cuántos días entrega.
+	LeadDays *int64 `json:"lead_days,omitempty"`
+	// true: es a quien se le compra este producto (Por surtir y requisiciones lo eligen primero).
+	Preferred *bool `json:"preferred,omitempty"`
+	// El descuento que da, en %.
+	DiscountPercent *float64 `json:"discount_percent,omitempty"`
+	// Su IEPS como % del precio.
+	IEPSRate *float64 `json:"ieps_rate,omitempty"`
+	// Su IEPS en pesos por unidad (cuota).
+	IEPSQuota *float64 `json:"ieps_quota,omitempty"`
 }
 
 // ScheduleSettings: Los horarios de la empresa (Ajustes › Horarios): cuánto vale una cotización nueva y a qué hora vence, y a qué hora corren las reglas «Cada mañana», los hallazgos diarios y el resumen semanal, en su zona horaria.
@@ -22013,6 +26497,14 @@ type SendInvoiceParams struct {
 	Cc *string `json:"cc,omitempty"`
 }
 
+// SendPurchaseOrderParams: los campos de «Enviar una orden de compra».
+type SendPurchaseOrderParams struct {
+	// Hasta 5 correos. Por omisión, el del proveedor en la orden y sus contactos que reciben órdenes.
+	To []string `json:"to,omitempty"`
+	// Un mensaje en el correo.
+	Message *string `json:"message,omitempty"`
+}
+
 // SendQuoteParams: los campos de «Mandar una cotización».
 type SendQuoteParams struct {
 	// Mandarla por correo, con su PDF y la liga (por omisión true). Con false solo se marca enviada y contesta url, para que usted la mande.
@@ -22057,12 +26549,44 @@ type SetAttendanceCalendarParams struct {
 	Comment *string `json:"comment,omitempty"`
 }
 
+// SetCloseStepParams: los campos de «Marcar un paso del cierre o una obligación».
+type SetCloseStepParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// El periodo: AAAA-MM, o AAAA para una obligación anual.
+	Period string `json:"period"`
+	// El paso del Cierre del mes o el step de una obligación de GET /v1/accounting/deadlines (impuestos, diot, contabilidad, anual…).
+	Step string `json:"step"`
+	// true lo marca hecho; false lo desmarca.
+	Done bool `json:"done"`
+	// Una nota.
+	Note *string `json:"note,omitempty"`
+}
+
 // SetClosedPeriodParams: los campos de «Cerrar o reabrir meses de la contabilidad».
 type SetClosedPeriodParams struct {
 	// El emisor (iss_…). Por omisión, su único emisor.
 	Issuer *string `json:"issuer,omitempty"`
 	// El último mes cerrado (AAAA-MM); los anteriores quedan cerrados también. null reabre todos.
 	ClosedThrough *string `json:"closed_through,omitempty"`
+}
+
+// SetIncomeUpTo4mParams: los campos de «Contestar si los ingresos de un año pasaron de $4 millones».
+type SetIncomeUpTo4mParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// El año de los ingresos; decide la DIOT y la contabilidad electrónica del siguiente.
+	IncomeYear int64 `json:"income_year"`
+	// true: sus ingresos de ese año no pasaron de $4,000,000 y no presenta DIOT ni contabilidad electrónica del siguiente; false: sí las presenta; null borra la respuesta.
+	UpTo4m *bool `json:"up_to_4m,omitempty"`
+}
+
+// SetInvoiceOnlinePaymentParams: los campos de «Cambiar el cobro en línea de una factura».
+type SetInvoiceOnlinePaymentParams struct {
+	// auto: según las reglas del emisor y del cliente; allow: permitirlo en esta factura; stripe o mercadopago: solo ese; off: solo transferencia (SPEI). Todo menos off pide empresa:cuentas.
+	//
+	// Valores: auto, allow, off, stripe, mercadopago.
+	Mode string `json:"mode"`
 }
 
 // SetOpeningBalancesParams: los campos de «Guardar los saldos iniciales».
@@ -22083,6 +26607,198 @@ type SetOpeningBalancesParamsLine struct {
 	Debit *float64 `json:"debit,omitempty"`
 	// Su saldo acreedor.
 	Credit *float64 `json:"credit,omitempty"`
+}
+
+// SetPurchaseApprovalStepsParams: los campos de «Cambiar los pasos de aprobación de compras».
+type SetPurchaseApprovalStepsParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// Una persona aprueba un solo paso de una orden (por omisión true).
+	SeparateDuties *bool `json:"separate_duties,omitempty"`
+	// Todos los pasos, en orden: reemplazan los guardados ([] los quita).
+	Steps []SetPurchaseApprovalStepsParamsStep `json:"steps"`
+}
+
+// SetPurchaseApprovalStepsParamsStep: SetPurchaseApprovalStepsParamsStep.
+type SetPurchaseApprovalStepsParamsStep struct {
+	// Su nombre: «Dirección», «Finanzas».
+	Name string `json:"name"`
+	// Desde este total (en pesos, con IVA).
+	MinAmount *float64 `json:"min_amount,omitempty"`
+	// Hasta este total. Con min_amount, un rango.
+	MaxAmount *float64 `json:"max_amount,omitempty"`
+	// Listas de valores por condición: basta con uno de cada lista.
+	Conditions *SetPurchaseApprovalStepsParamsStepConditions `json:"conditions,omitempty"`
+	// Condiciones que no deben cumplirse («no es»): p. ej. proveedores que no son.
+	Exclude *SetPurchaseApprovalStepsParamsStepExclude `json:"exclude,omitempty"`
+	// Solo si un precio subió contra lo último que cobró el proveedor.
+	PriceRise *bool `json:"price_rise,omitempty"`
+	// Solo a un proveedor del extranjero.
+	ForeignSupplier *bool `json:"foreign_supplier,omitempty"`
+	// Solo la primera orden a un proveedor.
+	NewSupplier *bool `json:"new_supplier,omitempty"`
+	// Grupos de condiciones: cada uno cuenta como una condición.
+	Groups []SetPurchaseApprovalStepsParamsStepGroup `json:"groups,omitempty"`
+	// all (por omisión): deben cumplirse todas sus condiciones; any: basta una.
+	//
+	// Valores: all, any.
+	Match *string `json:"match,omitempty"`
+	// Quién aprueba: members (las personas de members), roles (quien tenga uno de roles), manager (el jefe de quien la hace en el organigrama) o anyone (quien pueda aprobar órdenes de otros).
+	//
+	// Valores: members, roles, manager, anyone.
+	Approvers string `json:"approvers"`
+	// Con members: las personas (mem_…).
+	Members []string `json:"members,omitempty"`
+	// Con roles: los roles (su id de GET /v1/roles).
+	Roles []string `json:"roles,omitempty"`
+	// Con manager: cuántos jefes hacia arriba (por omisión 1).
+	Levels *int64 `json:"levels,omitempty"`
+	// any (por omisión): basta una persona; all: todas.
+	//
+	// Valores: any, all.
+	Mode *string `json:"mode,omitempty"`
+	// Recordarles tras estos días sin decidir.
+	RemindAfterDays *int64 `json:"remind_after_days,omitempty"`
+	// Escalar tras estos días a escalate_to.
+	EscalateAfterDays *int64 `json:"escalate_after_days,omitempty"`
+	// A quién se escala (mem_…).
+	EscalateTo []string `json:"escalate_to,omitempty"`
+	// Espera junto con el paso anterior.
+	Parallel *bool `json:"parallel,omitempty"`
+	// Se aprueba sola: las órdenes que cumplen sus condiciones no esperan a nadie (necesita una condición).
+	Auto *bool `json:"auto,omitempty"`
+}
+
+// SetPurchaseApprovalStepsParamsStepConditions: Listas de valores por condición: basta con uno de cada lista.
+type SetPurchaseApprovalStepsParamsStepConditions struct {
+	// Categorías de sus productos, por ruta («Ferretería › Tornillos»), con sus subcategorías.
+	Categories []string `json:"categories,omitempty"`
+	// Productos (prd_…).
+	Products []string `json:"products,omitempty"`
+	// Proveedores, por RFC.
+	Suppliers []string `json:"suppliers,omitempty"`
+	// RFC de la empresa que compra.
+	Rfcs []string `json:"rfcs,omitempty"`
+	// Almacenes donde se recibe (whs_…).
+	Warehouses []string `json:"warehouses,omitempty"`
+	// Proyectos (prj_…).
+	Projects []string `json:"projects,omitempty"`
+	// Quién hizo la orden (mem_…).
+	Members []string `json:"members,omitempty"`
+	// Áreas del organigrama (sus id de GET /v1/org_chart).
+	Areas []string `json:"areas,omitempty"`
+	// Monedas (MXN, USD…).
+	Currencies []string `json:"currencies,omitempty"`
+	// Cómo se paga: contado, credito o anticipo.
+	Payment []string `json:"payment,omitempty"`
+}
+
+// SetPurchaseApprovalStepsParamsStepExclude: Condiciones que no deben cumplirse («no es»): p. ej. proveedores que no son.
+type SetPurchaseApprovalStepsParamsStepExclude struct {
+	// Categorías de sus productos, por ruta («Ferretería › Tornillos»), con sus subcategorías.
+	Categories []string `json:"categories,omitempty"`
+	// Productos (prd_…).
+	Products []string `json:"products,omitempty"`
+	// Proveedores, por RFC.
+	Suppliers []string `json:"suppliers,omitempty"`
+	// RFC de la empresa que compra.
+	Rfcs []string `json:"rfcs,omitempty"`
+	// Almacenes donde se recibe (whs_…).
+	Warehouses []string `json:"warehouses,omitempty"`
+	// Proyectos (prj_…).
+	Projects []string `json:"projects,omitempty"`
+	// Quién hizo la orden (mem_…).
+	Members []string `json:"members,omitempty"`
+	// Áreas del organigrama (sus id de GET /v1/org_chart).
+	Areas []string `json:"areas,omitempty"`
+	// Monedas (MXN, USD…).
+	Currencies []string `json:"currencies,omitempty"`
+	// Cómo se paga: contado, credito o anticipo.
+	Payment []string `json:"payment,omitempty"`
+}
+
+// SetPurchaseApprovalStepsParamsStepGroup: SetPurchaseApprovalStepsParamsStepGroup.
+type SetPurchaseApprovalStepsParamsStepGroup struct {
+	// all: todas sus filas; any: basta una.
+	//
+	// Valores: all, any.
+	Match string `json:"match"`
+	// Sus condiciones.
+	Rows []SetPurchaseApprovalStepsParamsStepGroupRow `json:"rows"`
+}
+
+// SetPurchaseApprovalStepsParamsStepGroupRow: SetPurchaseApprovalStepsParamsStepGroupRow.
+type SetPurchaseApprovalStepsParamsStepGroupRow struct {
+	// La condición: una de conditions, amount (un rango del total) o price_rise, foreign_supplier, new_supplier (sí o no).
+	//
+	// Valores: categories, products, suppliers, rfcs, warehouses, projects, members, areas, currencies, payment, amount, price_rise, foreign_supplier, new_supplier.
+	Field string `json:"field"`
+	// Con listas: is (por omisión) o not.
+	//
+	// Valores: is, not.
+	Operator *string `json:"operator,omitempty"`
+	// Con listas: sus valores, como en conditions.
+	Values []string `json:"values,omitempty"`
+	// Con amount: desde (MXN, con IVA).
+	Min *float64 `json:"min,omitempty"`
+	// Con amount: hasta.
+	Max *float64 `json:"max,omitempty"`
+}
+
+// SetPurchaseOrderPaymentPlanParams: los campos de «Poner el plan de pagos de una orden».
+type SetPurchaseOrderPaymentPlanParams struct {
+	// Los pagos, en orden: deben sumar el total (o terminar con share rest). Reemplazan el plan que tenía.
+	Steps []SetPurchaseOrderPaymentPlanParamsStep `json:"steps,omitempty"`
+	// En vez de steps, un plan listo (anticipo-50, anticipo-30, mitades, antes, tres-meses, obra) o uno de la empresa por su id (GET /v1/payment_plan_templates).
+	Template *string `json:"template,omitempty"`
+	// true: también es el plan del proveedor: sus órdenes nuevas empiezan con él (como «Usar en sus próximas órdenes»).
+	ForSupplier *bool `json:"for_supplier,omitempty"`
+}
+
+// SetPurchaseOrderPaymentPlanParamsStep: SetPurchaseOrderPaymentPlanParamsStep.
+type SetPurchaseOrderPaymentPlanParamsStep struct {
+	// Su nombre: «Anticipo», «Segundo pago», «Finiquito».
+	Label string `json:"label"`
+	// percent: un % del total; amount: un monto fijo con IVA, en la moneda de la orden; rest: lo que falta (solo el último).
+	//
+	// Valores: percent, amount, rest.
+	Share string `json:"share"`
+	// El % o el monto. No va con rest.
+	Value *float64 `json:"value,omitempty"`
+	// Desde cuándo cuenta: confirmation (el proveedor confirma la orden), delivery (entrega todo) o date (una fecha fija).
+	//
+	// Valores: confirmation, delivery, date.
+	From string `json:"from"`
+	// Cuántos días (o meses) después; negativo, antes de la entrega. Por omisión 0. No va con date.
+	Offset *int64 `json:"offset,omitempty"`
+	// days (por omisión) o months.
+	//
+	// Valores: days, months.
+	Unit *string `json:"unit,omitempty"`
+	// Con from date: el día (AAAA-MM-DD).
+	Date *string `json:"date,omitempty"`
+	// Cómo lo factura el proveedor: advance, un CFDI de anticipo (clave 84111506, PUE), antes de la entrega; partial (por omisión), una factura por esa parte.
+	//
+	// Valores: advance, partial.
+	Invoice *string `json:"invoice,omitempty"`
+}
+
+// SetPurchaseOrderProjectsParams: los campos de «Repartir una orden entre proyectos».
+type SetPurchaseOrderProjectsParams struct {
+	// El proyecto (prj_…) de toda la orden, o de lo que lines no reparta; null: ninguno.
+	Project *string `json:"project,omitempty"`
+	// Partes de líneas a otros proyectos. Reemplaza el reparto anterior.
+	Lines []SetPurchaseOrderProjectsParamsLine `json:"lines,omitempty"`
+}
+
+// SetPurchaseOrderProjectsParamsLine: SetPurchaseOrderProjectsParamsLine.
+type SetPurchaseOrderProjectsParamsLine struct {
+	// La línea de la orden (pol_…).
+	Line string `json:"line"`
+	// Su proyecto (prj_…).
+	Project string `json:"project"`
+	// Cuánto de la línea; sin quantity, lo que quede de ella.
+	Quantity *float64 `json:"quantity,omitempty"`
 }
 
 // SetReviewParticipantsParams: los campos de «Elegir a quién se evalúa».
@@ -22251,6 +26967,86 @@ type StockAdjustmentList struct {
 	URL string `json:"url"`
 }
 
+// StockCount: Un conteo físico de un almacén: lo que se cuenta de cada producto contra lo que dice el sistema; al aplicarlo, las diferencias son un ajuste «Conteo físico».
+type StockCount struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Siempre stock_count.
+	Object string `json:"object"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// El almacén que se cuenta (whs_…).
+	Warehouse string `json:"warehouse"`
+	// Su nombre.
+	Name string `json:"name"`
+	// open (contando), pending_approval (sus diferencias esperan aprobación en su ajuste), applied o canceled.
+	//
+	// Valores: open, pending_approval, applied, canceled.
+	Status string `json:"status"`
+	// true si es a ciegas: la app no muestra lo esperado a quien cuenta.
+	Blind bool `json:"blind"`
+	// Cuántas líneas tiene (producto y lote).
+	Lines int64 `json:"lines"`
+	// Cuántas ya se contaron.
+	Counted int64 `json:"counted"`
+	// El ajuste (adj_…) con sus diferencias, al aplicarlo; null si no hubo o no se ha aplicado.
+	Adjustment *string `json:"adjustment,omitempty"`
+	// Cuándo se empezó.
+	CreatedAt *string `json:"created_at,omitempty"`
+	// Cuándo se aplicó, o null.
+	AppliedAt *string `json:"applied_at,omitempty"`
+}
+
+// StockCountLine: Un producto (y lote) de un conteo: lo esperado y lo contado.
+type StockCountLine struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Siempre stock_count_line.
+	Object string `json:"object"`
+	// El conteo (cnt_…).
+	Count string `json:"count"`
+	// El producto (prd_…).
+	Product StringOr[Product] `json:"product"`
+	// El lote o número de serie, o null.
+	Lot *string `json:"lot,omitempty"`
+	// Lo que el sistema esperaba al empezar el conteo.
+	Expected float64 `json:"expected"`
+	// Lo que se contó, o null si falta contarlo.
+	Counted *float64 `json:"counted,omitempty"`
+	// counted − expected, o null si falta contarlo.
+	Difference *float64 `json:"difference,omitempty"`
+	// Cuándo se contó, o null.
+	CountedAt *string `json:"counted_at,omitempty"`
+}
+
+// StockCountLineList: Una página de la lista.
+type StockCountLineList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []StockCountLine `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// StockCountList: Una página de la lista.
+type StockCountList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []StockCount `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
 // StockLevel: Lo que hay de un producto en un almacén, y lo que vale.
 type StockLevel struct {
 	// Su id (stl_…): el producto en ese almacén. Sirve como starting_after.
@@ -22343,6 +27139,62 @@ type StockMovementSource struct {
 	Type string `json:"type"`
 	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
 	ID string `json:"id"`
+}
+
+// StockTransfer: Un traspaso de existencias de un almacén a otro del mismo emisor: sale al mandarlo y entra al recibirlo, al costo con que salió.
+type StockTransfer struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Siempre stock_transfer.
+	Object string `json:"object"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// Su folio, como lo muestra la app.
+	Number int64 `json:"number"`
+	// draft (borrador: nada se movió), in_transit (salió del origen), received (llegó) o canceled.
+	//
+	// Valores: draft, in_transit, received, canceled.
+	Status string `json:"status"`
+	// El almacén de donde sale (whs_…).
+	FromWarehouse string `json:"from_warehouse"`
+	// El almacén al que llega (whs_…).
+	ToWarehouse string `json:"to_warehouse"`
+	// Su nota, o null.
+	Note *string `json:"note,omitempty"`
+	// Lo que se traspasa.
+	Lines []StockTransferLine `json:"lines"`
+	// Cuándo se hizo.
+	CreatedAt *string `json:"created_at,omitempty"`
+	// Cuándo salió, o null.
+	SentAt *string `json:"sent_at,omitempty"`
+	// Cuándo llegó, o null.
+	ReceivedAt *string `json:"received_at,omitempty"`
+}
+
+// StockTransferLine: StockTransferLine.
+type StockTransferLine struct {
+	// El producto (prd_…).
+	Product StringOr[Product] `json:"product"`
+	// El lote o número de serie, o null.
+	Lot *string `json:"lot,omitempty"`
+	// Cuánto sale.
+	Quantity float64 `json:"quantity"`
+	// Cuánto llegó, o null si no ha llegado. Menos que quantity: se perdió en el camino.
+	QuantityReceived *float64 `json:"quantity_received,omitempty"`
+}
+
+// StockTransferList: Una página de la lista.
+type StockTransferList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []StockTransfer `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
 }
 
 // StoreConnection: Una tienda de Shopify, WooCommerce, Tiendanube, Mercado Libre o Amazon cuyos pedidos pagados se vuelven tickets de autofactura del emisor.
@@ -22627,6 +27479,72 @@ type SupplierInvoice struct {
 	ApprovedAt *string `json:"approved_at,omitempty"`
 }
 
+// SupplierInvoiceDifferences: Cada línea de una factura del portal contra su orden de compra y lo recibido, y lo que se retiene de su pago.
+type SupplierInvoiceDifferences struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// La factura (spi_…).
+	SupplierInvoice StringOr[SupplierInvoice] `json:"supplier_invoice"`
+	// ok: coincide; open: tiene diferencias abiertas; closed: ya se resolvieron; null si no va contra una orden.
+	//
+	// Valores: ok, open, closed.
+	Status *string `json:"status,omitempty"`
+	// El número de su orden (OC-12).
+	PurchaseOrderNumber *string `json:"purchase_order_number,omitempty"`
+	// Su moneda.
+	Currency string `json:"currency"`
+	// Su total.
+	Total float64 `json:"total"`
+	// Lo retenido del pago por diferencias, con IVA.
+	Held float64 `json:"held"`
+	// Lo de las diferencias abiertas, con IVA.
+	Open float64 `json:"open"`
+	// Lo que se paga.
+	Payable float64 `json:"payable"`
+	// Cada línea contra su orden y lo recibido.
+	Lines []SupplierInvoiceDifferencesLine `json:"lines"`
+}
+
+// SupplierInvoiceDifferencesLine: SupplierInvoiceDifferencesLine.
+type SupplierInvoiceDifferencesLine struct {
+	// La línea de la factura (-1: su total).
+	Line int64 `json:"line"`
+	// La descripción del concepto facturado.
+	Description *string `json:"description,omitempty"`
+	// Su NoIdentificacion.
+	Code *string `json:"code,omitempty"`
+	// La cantidad facturada.
+	Quantity float64 `json:"quantity"`
+	// El precio facturado.
+	UnitPrice float64 `json:"unit_price"`
+	// Lo pedido.
+	OrderedQuantity *float64 `json:"ordered_quantity,omitempty"`
+	// El precio de la orden.
+	OrderedPrice *float64 `json:"ordered_price,omitempty"`
+	// Lo recibido.
+	ReceivedQuantity *float64 `json:"received_quantity,omitempty"`
+	// Lo que ya se había facturado de esa línea.
+	InvoicedBefore float64 `json:"invoiced_before"`
+	// Qué no coincide ([] si coincide).
+	Kinds []string `json:"kinds"`
+	// En palabras.
+	Text string `json:"text"`
+	// La diferencia, sin IVA.
+	Amount float64 `json:"amount"`
+	// La diferencia con IVA.
+	AmountWithTax float64 `json:"amount_with_tax"`
+	// ok, open (se retiene), accepted (se paga como se facturó), credited (la cubre una nota de crédito) o replaced (otra factura la sustituye).
+	//
+	// Valores: ok, open, accepted, credited, replaced.
+	Status string `json:"status"`
+	// Cuándo se aceptó.
+	AcceptedAt *string `json:"accepted_at,omitempty"`
+	// La nota o factura que la cerró.
+	ClosedByUUID *string `json:"closed_by_uuid,omitempty"`
+	// Cuándo se le pidió que la corrija.
+	ClaimedAt *string `json:"claimed_at,omitempty"`
+}
+
 // SupplierInvoiceList: Una página de la lista.
 type SupplierInvoiceList struct {
 	// Qué tipo de objeto es («invoice», «customer»…).
@@ -22645,6 +27563,222 @@ type SupplierInvoiceWarning struct {
 	Code string `json:"code"`
 	// Qué pasó y cómo corregirlo, para una persona.
 	Message string `json:"message"`
+}
+
+// SupplierPortalRequirement: Algo que el Portal de proveedores pide: un documento o un dato, en el alta o con cada factura.
+type SupplierPortalRequirement struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// onboarding: en su alta; invoice: con cada factura.
+	//
+	// Valores: onboarding, invoice.
+	Scope string `json:"scope"`
+	// document o field.
+	//
+	// Valores: document, field.
+	Kind string `json:"kind"`
+	// El documento (csf, opinion_32d, repse…).
+	Preset *string `json:"preset,omitempty"`
+	// Su nombre.
+	Label string `json:"label"`
+	// Sus indicaciones.
+	Help *string `json:"help,omitempty"`
+	// Un campo: su tipo.
+	FieldType *string `json:"field_type,omitempty"`
+	// Con select: sus opciones.
+	Options []string `json:"options"`
+	// Un campo: sus validaciones.
+	Validation map[string]any `json:"validation,omitempty"`
+	// Obligatorio.
+	Required bool `json:"required"`
+	// A quién se le pide.
+	//
+	// Valores: todos, morales, fisicas, repse.
+	AppliesTo string `json:"applies_to"`
+	// Cada cuánto vence.
+	//
+	// Valores: nunca, mensual, trimestral, anual, dias.
+	Renewal string `json:"renewal"`
+	// Con dias: cuántos.
+	RenewalDays *int64 `json:"renewal_days,omitempty"`
+	// Un documento: los archivos que acepta.
+	Formats []string `json:"formats"`
+}
+
+// SupplierPortalRequirementList: Una página de la lista.
+type SupplierPortalRequirementList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []SupplierPortalRequirement `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// SupplierPortalSettings: Cómo está configurado el Portal de proveedores de un RFC (Requisitos y reglas).
+type SupplierPortalSettings struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// Si el portal está encendido.
+	Enabled bool `json:"enabled"`
+	// El mensaje que ven los proveedores.
+	WelcomeMessage *string `json:"welcome_message,omitempty"`
+	// El correo para dudas de pagos.
+	ContactEmail *string `json:"contact_email,omitempty"`
+	// Sus reglas como las guarda la app: requireApproval, poMode, tolerance, payReceivedOnly, earlyPayRate, payTerms, checks, usos, metodos, monedas… (guía «Portal de proveedores»).
+	Rules map[string]any `json:"rules"`
+	// El enlace de alta abierta, si está encendida.
+	OpenSignupURL *string `json:"open_signup_url,omitempty"`
+}
+
+// SupplierPriceImport: Lo que hizo una lista de precios importada.
+type SupplierPriceImport struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El proveedor (su RFC).
+	Supplier string `json:"supplier"`
+	// Cuántos precios cambiaron o se agregaron.
+	Saved int64 `json:"saved"`
+	// Cuántos productos nuevos se crearon (create_products).
+	Created int64 `json:"created"`
+	// Cuántos ya tenían ese precio.
+	Unchanged int64 `json:"unchanged"`
+	// Los renglones que se quedaron fuera.
+	Unmatched []SupplierPriceImportUnmatchedItem `json:"unmatched"`
+}
+
+// SupplierPriceImportUnmatchedItem: SupplierPriceImportUnmatchedItem.
+type SupplierPriceImportUnmatchedItem struct {
+	// El renglón (desde 0) de rows.
+	Row int64 `json:"row"`
+	// Por qué no se encontró su producto.
+	Reason string `json:"reason"`
+}
+
+// SupplierPriceRequest: Precios nuevos que un proveedor propone en el Portal de proveedores.
+type SupplierPriceRequest struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// El proveedor (su RFC).
+	Supplier string `json:"supplier"`
+	// pending espera, approved, partial (aprobada en parte), rejected o withdrawn (el proveedor la retiró).
+	//
+	// Valores: pending, approved, partial, rejected, withdrawn.
+	Status string `json:"status"`
+	// Desde cuándo valen los precios aprobados (AAAA-MM-DD).
+	StartsOn string `json:"starts_on"`
+	// Por qué, en palabras del proveedor.
+	Note *string `json:"note,omitempty"`
+	// Lo que se le respondió.
+	DecisionNote *string `json:"decision_note,omitempty"`
+	// Cada producto con su precio de antes y el propuesto.
+	Lines []SupplierPriceRequestLine `json:"lines"`
+	// Cuándo se creó, ISO 8601 con la hora de la Ciudad de México (-06:00).
+	CreatedAt *string `json:"created_at,omitempty"`
+	// Cuándo se decidió.
+	DecidedAt *string `json:"decided_at,omitempty"`
+}
+
+// SupplierPriceRequestLine: SupplierPriceRequestLine.
+type SupplierPriceRequestLine struct {
+	// El producto (prd_…).
+	Product StringOr[Product] `json:"product"`
+	// Su nombre cuando se propuso.
+	Description string `json:"description"`
+	// El código del proveedor.
+	SupplierCode *string `json:"supplier_code,omitempty"`
+	// El precio que tenía.
+	PreviousPrice *float64 `json:"previous_price,omitempty"`
+	// El que propone.
+	Price float64 `json:"price"`
+	// Cuánto cambia, en %.
+	ChangePercent *float64 `json:"change_percent,omitempty"`
+	// Cómo quedó este producto.
+	//
+	// Valores: pending, approved, rejected, withdrawn.
+	Status string `json:"status"`
+}
+
+// SupplierPriceRequestList: Una página de la lista.
+type SupplierPriceRequestList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []SupplierPriceRequest `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// SupplierProduct: Un producto en el catálogo de un proveedor, con su precio y condiciones.
+type SupplierProduct struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// El proveedor (su RFC).
+	Supplier string `json:"supplier"`
+	// El producto (prd_…).
+	Product StringOr[Product] `json:"product"`
+	// El nombre del producto.
+	Description *string `json:"description,omitempty"`
+	// Su SKU.
+	SKU *string `json:"sku,omitempty"`
+	// El código del proveedor para el producto.
+	SupplierCode *string `json:"supplier_code,omitempty"`
+	// Su último precio por unidad sin impuestos.
+	Price *float64 `json:"price,omitempty"`
+	// El precio de antes, para ver cuánto subió.
+	PreviousPrice *float64 `json:"previous_price,omitempty"`
+	// La moneda del precio (null: MXN).
+	Currency *string `json:"currency,omitempty"`
+	// Desde cuándo tiene ese precio (AAAA-MM-DD).
+	PriceDate *string `json:"price_date,omitempty"`
+	// Lo mínimo que vende.
+	MinQuantity *float64 `json:"min_quantity,omitempty"`
+	// En cuántos días entrega.
+	LeadDays *int64 `json:"lead_days,omitempty"`
+	// Si es a quien se le compra este producto.
+	Preferred bool `json:"preferred"`
+	// El descuento que da, en %.
+	DiscountPercent *float64 `json:"discount_percent,omitempty"`
+	// Su IEPS como % del precio.
+	IEPSRate *float64 `json:"ieps_rate,omitempty"`
+	// Su IEPS en pesos por unidad.
+	IEPSQuota *float64 `json:"ieps_quota,omitempty"`
+}
+
+// SupplierProductList: Una página de la lista.
+type SupplierProductList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []SupplierProduct `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
 }
 
 // Tag: Una etiqueta del emisor: una palabra suya para juntar facturas y órdenes de compra.
@@ -22683,6 +27817,88 @@ type TagList struct {
 	HasMore bool `json:"has_more"`
 	// La ruta de esta lista.
 	URL string `json:"url"`
+}
+
+// TaxDeadlines: El Calendario fiscal del emisor: sus obligaciones con fecha límite y si ya se presentaron.
+type TaxDeadlines struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// Hoy, para el SAT (AAAA-MM-DD).
+	Today string `json:"today"`
+	// Las obligaciones de hace 60 días a 120 días adelante.
+	Deadlines []TaxDeadlinesDeadline `json:"deadlines"`
+	// Persona física: la pregunta de la regla 2.8.1.17 por año.
+	IncomeQuestions []TaxDeadlinesIncomeQuestion `json:"income_questions"`
+}
+
+// TaxDeadlinesDeadline: TaxDeadlinesDeadline.
+type TaxDeadlinesDeadline struct {
+	// mensual, diot, balanza, anual, nomina_anual…
+	Obligation string `json:"obligation"`
+	// El paso que la marca en POST /v1/accounting/close_steps.
+	Step string `json:"step"`
+	// AAAA-MM, o AAAA si es anual.
+	Period string `json:"period"`
+	// Qué es, en palabras.
+	Title string `json:"title"`
+	// Su fecha límite.
+	DueOn string `json:"due_on"`
+	// Con la prórroga por el sexto dígito del RFC, o null.
+	DueExtendedOn *string `json:"due_extended_on,omitempty"`
+	// Días hábiles hasta due_on; negativo si venció.
+	BusinessDaysLeft int64 `json:"business_days_left"`
+	// Su fundamento.
+	Basis string `json:"basis"`
+	// Lo que falta saber para decir si se debe, o null.
+	ToConfirm *string `json:"to_confirm,omitempty"`
+	// Persona física: el año cuyos ingresos deciden si se presenta (regla 2.8.1.17), o null.
+	DependsOnIncomeOf *int64 `json:"depends_on_income_of,omitempty"`
+	// Cuándo se presentó (por el SAT o la marca de una persona), o null.
+	FiledOn *string `json:"filed_on,omitempty"`
+	// sat si lo muestra el SAT; manual si solo una persona lo marcó; null.
+	//
+	// Valores: sat, manual.
+	FiledBy *string `json:"filed_by,omitempty"`
+	// true si una persona la marcó presentada.
+	Marked bool `json:"marked"`
+	// Lo que muestra el SAT de esa obligación, o null.
+	SATRecord *TaxDeadlinesDeadlineSATRecord `json:"sat_record,omitempty"`
+}
+
+// TaxDeadlinesDeadlineSATRecord: Lo que muestra el SAT de esa obligación, o null.
+type TaxDeadlinesDeadlineSATRecord struct {
+	// declaration (una declaración) o electronic_accounting (un envío de balanza).
+	//
+	// Valores: declaration, electronic_accounting.
+	Kind string `json:"kind"`
+	// filed (la declaración aparece presentada), accepted, received o rejected (el estado del envío).
+	//
+	// Valores: filed, accepted, received, rejected.
+	Status string `json:"status"`
+	// Su fecha (AAAA-MM-DD), o null.
+	Date *string `json:"date,omitempty"`
+	// Número de operación o folio.
+	Folio string `json:"folio"`
+	// Lo que dejó por pagar según su acuse, o null.
+	AmountDue *float64 `json:"amount_due,omitempty"`
+	// Los motivos de un rechazo, o null.
+	Messages *string `json:"messages,omitempty"`
+}
+
+// TaxDeadlinesIncomeQuestion: TaxDeadlinesIncomeQuestion.
+type TaxDeadlinesIncomeQuestion struct {
+	// El año de los ingresos.
+	IncomeYear int64 `json:"income_year"`
+	// El ejercicio cuya DIOT y contabilidad electrónica decide.
+	DecidesYear int64 `json:"decides_year"`
+	// La respuesta, o null si falta (POST /v1/accounting/income_up_to_4m).
+	UpTo4m *bool `json:"up_to_4m,omitempty"`
+	// Lo que suman sus CFDI emitidos ese año (una pista), o null.
+	Invoiced *float64 `json:"invoiced,omitempty"`
 }
 
 // TaxDetermination: La determinación de impuestos de un mes en la contabilidad: el IVA cobrado y pagado del mes (de sus pólizas) que pasa a IVA por pagar o a favor, el IEPS cobrado menos el acreditable (LIEPS arts. 4 y 5) que pasa a IEPS por pagar o a favor, el pago provisional de ISR sugerido y la póliza que los registra, si ya se registró.
@@ -22939,7 +28155,7 @@ type TestRuleParams struct {
 type TestWebhookEndpointParams struct {
 	// El evento a mandar. Por omisión invoice.stamped.
 	//
-	// Valores: invoice.stamped, invoice.failed, invoice.canceled, invoice.cancellation_pending, invoice.cancellation_rejected, invoice.cancellation_failed, invoice.paid, invoice.partially_paid, invoice.email_bounced, invoice.email_complained, invoice.draft_created, invoice.draft_updated, invoice.draft_deleted, retention.stamped, retention.failed, retention.canceled, invoice_batch.completed, payroll_batch.completed, customer.created, customer.updated, customer.deleted, product.created, product.updated, product.deleted, customer_data_request.completed, sat_download.completed, sat_download.failed, sat_declaration.created, sat_declaration.updated, sat_refresh.completed, sat_refresh.failed, pos.shift_closed, ticket.invoiced, ticket.included_in_global, recurring_invoice.failed, quote.viewed, quote.accepted, quote.changes_requested, quote.rejected, quote.withdrawn, sales_order.confirmed, sales_order.customer_confirmed, sales_order.delivered, sales_order.paid, sales_order.canceled, supplier_invoice.received, supplier_invoice.approved, supplier_invoice.rejected, supplier_invoice.scheduled, supplier_invoice.paid, portal_supplier.approved, payout.approved, payout.paid, payout.partially_paid, payout.failed, payout.canceled, payout_transfer.succeeded, payout_transfer.failed, payout_transfer.returned, issuer.ready, balance.low, usage.high, test_clock.ready, rule.matched.
+	// Valores: invoice.stamped, invoice.failed, invoice.canceled, invoice.cancellation_pending, invoice.cancellation_rejected, invoice.cancellation_failed, invoice.paid, invoice.partially_paid, invoice.email_bounced, invoice.email_complained, invoice.draft_created, invoice.draft_updated, invoice.draft_deleted, retention.stamped, retention.failed, retention.canceled, invoice_batch.completed, payroll_batch.completed, idse_lote.processed, idse_emision.ready, idse_connection.failed, customer.created, customer.updated, customer.deleted, product.created, product.updated, product.deleted, customer_data_request.completed, sat_download.completed, sat_download.failed, sat_declaration.created, sat_declaration.updated, sat_refresh.completed, sat_refresh.failed, pos.shift_closed, ticket.invoiced, ticket.included_in_global, recurring_invoice.failed, quote.viewed, quote.accepted, quote.changes_requested, quote.rejected, quote.withdrawn, sales_order.confirmed, sales_order.customer_confirmed, sales_order.delivered, sales_order.paid, sales_order.canceled, purchase_order.created, purchase_order.approved, purchase_order.rejected, purchase_order.sent, purchase_order.partially_received, purchase_order.received, purchase_order.paid, purchase_order.closed, purchase_order.canceled, supplier_invoice.received, supplier_invoice.approved, supplier_invoice.rejected, supplier_invoice.scheduled, supplier_invoice.paid, portal_supplier.approved, payout.approved, payout.paid, payout.partially_paid, payout.failed, payout.canceled, payout_transfer.succeeded, payout_transfer.failed, payout_transfer.returned, issuer.ready, balance.low, usage.high, test_clock.ready, rule.matched.
 	Type *string `json:"type,omitempty"`
 }
 
@@ -23419,6 +28635,60 @@ type UpdateApiKeyParams struct {
 	AllowedIps []string `json:"allowed_ips,omitempty"`
 }
 
+// UpdateApprovalPolicyParams: los campos de «Cambiar las aprobaciones de facturas».
+type UpdateApprovalPolicyParams struct {
+	// El emisor (iss_…) de la empresa. Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// true: las facturas de quien no puede aprobar esperan a quien sí (Por aprobar) antes de timbrarse.
+	Invoices *bool `json:"invoices,omitempty"`
+	// Solo las de más de este total (en pesos); null o 0: todas.
+	Threshold *float64 `json:"threshold,omitempty"`
+	// true: también las cancelaciones esperan aprobación.
+	Cancellations *bool `json:"cancellations,omitempty"`
+}
+
+// UpdateAttendancePersonParams: los campos de «Cambiar la asistencia de un empleado».
+type UpdateAttendancePersonParams struct {
+	// Dónde marca (ast_…), o null: en cualquier lugar.
+	Site *string `json:"site,omitempty"`
+	// Su horario propio; null: la jornada de la empresa.
+	Schedule []*UpdateAttendancePersonParamsScheduleItem `json:"schedule,omitempty"`
+	// Su rol de turnos (reemplaza su semana), o null para quitarlo.
+	Rotation *UpdateAttendancePersonParamsRotation `json:"rotation,omitempty"`
+	// true: puede marcar fuera de su lugar (home office), con su ubicación.
+	RemoteAllowed *bool `json:"remote_allowed,omitempty"`
+}
+
+// UpdateAttendancePersonParamsRotation: UpdateAttendancePersonParamsRotation.
+type UpdateAttendancePersonParamsRotation struct {
+	// El rol de turnos (atr_…).
+	ID string `json:"id"`
+	// El día (AAAA-MM-DD) en que cae el primer día del rol.
+	Start string `json:"start"`
+}
+
+// UpdateAttendancePersonParamsScheduleItem: UpdateAttendancePersonParamsScheduleItem.
+type UpdateAttendancePersonParamsScheduleItem struct {
+	// Entrada, HH:MM.
+	Start string `json:"start"`
+	// Salida, HH:MM. Antes de la entrada: termina al día siguiente.
+	End string `json:"end"`
+	// Minutos de comida que se descuentan si no se marcan.
+	BreakMinutes int64 `json:"break_minutes"`
+	// Los tramos de un turno partido (dos o tres); el tiempo entre ellos no es jornada.
+	Segments []UpdateAttendancePersonParamsScheduleItemSegment `json:"segments,omitempty"`
+	// El descanso cuenta como jornada: no puede salir del lugar (LFT art. 64).
+	BreakPaid *bool `json:"break_paid,omitempty"`
+}
+
+// UpdateAttendancePersonParamsScheduleItemSegment: UpdateAttendancePersonParamsScheduleItemSegment.
+type UpdateAttendancePersonParamsScheduleItemSegment struct {
+	// Entrada del tramo, HH:MM.
+	Start string `json:"start"`
+	// Salida del tramo, HH:MM. Antes de la entrada: termina al día siguiente.
+	End string `json:"end"`
+}
+
 // UpdateAttendanceRotationParams: los campos de «Cambiar un rol de turnos».
 type UpdateAttendanceRotationParams struct {
 	// Su nombre, como «4×4».
@@ -23427,6 +28697,54 @@ type UpdateAttendanceRotationParams struct {
 	Days []*string `json:"days,omitempty"`
 	// true lo archiva: quien lo tiene lo sigue usando; ya no se le puede poner a nadie más.
 	Archived *bool `json:"archived,omitempty"`
+}
+
+// UpdateAttendanceSettingsParams: los campos de «Cambiar las reglas de asistencia».
+type UpdateAttendanceSettingsParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Minutos de tolerancia antes de contar un retardo (0 a 60).
+	ToleranceMinutes *int64 `json:"tolerance_minutes,omitempty"`
+	// La jornada de la empresa, de quien no tiene horario propio ni rol de turnos.
+	DefaultSchedule []*UpdateAttendanceSettingsParamsDefaultScheduleItem `json:"default_schedule,omitempty"`
+	// Días festivos propios además de los de ley (AAAA-MM-DD → nombre), hasta 60. Reemplaza la lista.
+	ExtraHolidays map[string]string `json:"extra_holidays,omitempty"`
+	// true: cada persona confirma su semana en su enlace.
+	WeekConfirm *bool `json:"week_confirm,omitempty"`
+	// Cómo llegan las horas extra a la nómina: approval (hasta lo que se autoriza cada día), all (todas) o none (solo quedan en el registro).
+	//
+	// Valores: approval, all, none.
+	OvertimePolicy *string `json:"overtime_policy,omitempty"`
+	// Jornada semanal de la empresa en horas, si es menor que la de la ley; null sigue la ley.
+	WeeklyHours *int64 `json:"weekly_hours,omitempty"`
+	// agreed: la del horario de cada quien; law: a lo más la de la ley según el turno (8 h diurna, 7 h nocturna, 7 h 30 min mixta).
+	//
+	// Valores: agreed, law.
+	DailyJornada *string `json:"daily_jornada,omitempty"`
+	// Horas que se acepta una marca guardada sin conexión en el teléfono (0: ninguna).
+	OfflineHours *int64 `json:"offline_hours,omitempty"`
+}
+
+// UpdateAttendanceSettingsParamsDefaultScheduleItem: UpdateAttendanceSettingsParamsDefaultScheduleItem.
+type UpdateAttendanceSettingsParamsDefaultScheduleItem struct {
+	// Entrada, HH:MM.
+	Start string `json:"start"`
+	// Salida, HH:MM. Antes de la entrada: termina al día siguiente.
+	End string `json:"end"`
+	// Minutos de comida que se descuentan si no se marcan.
+	BreakMinutes int64 `json:"break_minutes"`
+	// Los tramos de un turno partido (dos o tres); el tiempo entre ellos no es jornada.
+	Segments []UpdateAttendanceSettingsParamsDefaultScheduleItemSegment `json:"segments,omitempty"`
+	// El descanso cuenta como jornada: no puede salir del lugar (LFT art. 64).
+	BreakPaid *bool `json:"break_paid,omitempty"`
+}
+
+// UpdateAttendanceSettingsParamsDefaultScheduleItemSegment: UpdateAttendanceSettingsParamsDefaultScheduleItemSegment.
+type UpdateAttendanceSettingsParamsDefaultScheduleItemSegment struct {
+	// Entrada del tramo, HH:MM.
+	Start string `json:"start"`
+	// Salida del tramo, HH:MM. Antes de la entrada: termina al día siguiente.
+	End string `json:"end"`
 }
 
 // UpdateAttendanceShiftParams: los campos de «Cambiar un turno».
@@ -23453,6 +28771,30 @@ type UpdateAttendanceShiftParamsSegment struct {
 	Start string `json:"start"`
 	// Salida del tramo, HH:MM. Antes de la entrada: termina al día siguiente.
 	End string `json:"end"`
+}
+
+// UpdateAttendanceSiteParams: los campos de «Actualizar un lugar de asistencia».
+type UpdateAttendanceSiteParams struct {
+	// Su nombre.
+	Name *string `json:"name,omitempty"`
+	// Su sucursal (brn_…), o null.
+	Branch *string `json:"branch,omitempty"`
+	// Su zona horaria (America/Mexico_City, America/Cancun, America/Tijuana…). Por omisión la de su sucursal o la de la empresa.
+	//
+	// Valores: America/Mexico_City, America/Cancun, America/Hermosillo, America/Mazatlan, America/Tijuana, America/Chihuahua, America/Ciudad_Juarez, America/Matamoros.
+	Zone *string `json:"zone,omitempty"`
+	// Su latitud; con longitude, las marcas por teléfono deben ser cerca.
+	Latitude *float64 `json:"latitude,omitempty"`
+	// Su longitud.
+	Longitude *float64 `json:"longitude,omitempty"`
+	// Hasta cuántos metros de ahí se puede marcar (30 a 5,000). Por omisión 150.
+	RadiusM *int64 `json:"radius_m,omitempty"`
+	// true (por omisión): pide la ubicación al marcar por teléfono.
+	AskLocation *bool `json:"ask_location,omitempty"`
+	// true (por omisión): el checador del lugar pide el PIN de cada persona.
+	KioskPin *bool `json:"kiosk_pin,omitempty"`
+	// true lo archiva (su checador deja de funcionar); false lo regresa.
+	Archived *bool `json:"archived,omitempty"`
 }
 
 // UpdateAutomaticEntryParams: los campos de «Editar la póliza de un CFDI».
@@ -23699,6 +29041,92 @@ type UpdateClimateSurveyReportParams struct {
 	License *string `json:"license,omitempty"`
 }
 
+// UpdateCollectionSettingsParams: los campos de «Cambiar la cobranza automática».
+type UpdateCollectionSettingsParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// Encendida, manda los recordatorios cada mañana a los clientes con saldo (en pruebas, solo a las personas de su cuenta).
+	Enabled *bool `json:"enabled,omitempty"`
+	// Días de crédito de la empresa: una PPD vence estos días después de su fecha (un cliente o su grupo pueden tener los suyos, credit_days).
+	CreditDays *int64 `json:"credit_days,omitempty"`
+	// Los avisos, en días desde el vencimiento: negativo antes (-3), 0 el día, positivo después (7). De -60 a 365, hasta 10.
+	Steps []int64 `json:"steps,omitempty"`
+	// Después del último aviso, repetirlo cada estos días; null: no repetir.
+	RepeatDays *int64 `json:"repeat_days,omitempty"`
+	// Cuántas veces como máximo se repite el último aviso.
+	RepeatTimes *int64 `json:"repeat_times,omitempty"`
+	// No se le escribe a quien debe menos de esto (pesos).
+	MinBalance *float64 `json:"min_balance,omitempty"`
+	// Solo de lunes a viernes: lo del fin de semana sale el lunes.
+	BusinessDaysOnly *bool `json:"business_days_only,omitempty"`
+	// Recordar también las PUE marcadas por cobrar (vencen al fin de su mes).
+	IncludePue *bool `json:"include_pue,omitempty"`
+	// Las PUE nuevas empiezan por cobrar («Me paga este mes») en lugar de pagadas.
+	PueUnpaidByDefault *bool `json:"pue_unpaid_by_default,omitempty"`
+	// Adjuntar su estado de cuenta en PDF.
+	AttachStatement *bool `json:"attach_statement,omitempty"`
+	// Poner el enlace a su portal, donde ve y paga lo que debe.
+	PortalLink *bool `json:"portal_link,omitempty"`
+	// Agradecerle cuando paga lo que se le recordó.
+	ThankYou *bool `json:"thank_you,omitempty"`
+	// Solo WhatsApp: no sale ningún correo; los recordatorios esperan a mandarse a mano por WhatsApp (POST /v1/collection_reminders/whatsapp).
+	WhatsappOnly *bool `json:"whatsapp_only,omitempty"`
+	// Al menos estos días entre dos correos al mismo cliente.
+	MinDaysBetween *int64 `json:"min_days_between,omitempty"`
+	// Solo facturas desde este día (AAAA-MM-DD); null: todas.
+	Since *string `json:"since,omitempty"`
+	// Copia de cada recordatorio a estos correos (hasta 5).
+	Cc []string `json:"cc,omitempty"`
+	// A dónde llegan las respuestas; null: al correo de la empresa (el de su emisor o sucursal).
+	ReplyTo *string `json:"reply_to,omitempty"`
+	// Su propio asunto y texto de cada mensaje; null vuelve al de Fiscalisto. Como en la app, puede usar {cliente}, {empresa}, {saldo}, {vencimiento}, {dias} y {enlace}, y el texto lleva {facturas}, la lista de lo que debe.
+	Templates *UpdateCollectionSettingsParamsTemplates `json:"templates,omitempty"`
+}
+
+// UpdateCollectionSettingsParamsTemplates: Su propio asunto y texto de cada mensaje; null vuelve al de Fiscalisto. Como en la app, puede usar {cliente}, {empresa}, {saldo}, {vencimiento}, {dias} y {enlace}, y el texto lleva {facturas}, la lista de lo que debe.
+type UpdateCollectionSettingsParamsTemplates struct {
+	// Su propio asunto y texto, o null: el de Fiscalisto.
+	BeforeDue *UpdateCollectionSettingsParamsTemplatesBeforeDue `json:"before_due,omitempty"`
+	// Su propio asunto y texto, o null: el de Fiscalisto.
+	DueToday *UpdateCollectionSettingsParamsTemplatesDueToday `json:"due_today,omitempty"`
+	// Su propio asunto y texto, o null: el de Fiscalisto.
+	Overdue *UpdateCollectionSettingsParamsTemplatesOverdue `json:"overdue,omitempty"`
+	// Su propio asunto y texto, o null: el de Fiscalisto.
+	ThankYou *UpdateCollectionSettingsParamsTemplatesThankYou `json:"thank_you,omitempty"`
+}
+
+// UpdateCollectionSettingsParamsTemplatesBeforeDue: UpdateCollectionSettingsParamsTemplatesBeforeDue.
+type UpdateCollectionSettingsParamsTemplatesBeforeDue struct {
+	// El asunto del correo.
+	Subject string `json:"subject"`
+	// El texto del correo.
+	Body string `json:"body"`
+}
+
+// UpdateCollectionSettingsParamsTemplatesDueToday: UpdateCollectionSettingsParamsTemplatesDueToday.
+type UpdateCollectionSettingsParamsTemplatesDueToday struct {
+	// El asunto del correo.
+	Subject string `json:"subject"`
+	// El texto del correo.
+	Body string `json:"body"`
+}
+
+// UpdateCollectionSettingsParamsTemplatesOverdue: UpdateCollectionSettingsParamsTemplatesOverdue.
+type UpdateCollectionSettingsParamsTemplatesOverdue struct {
+	// El asunto del correo.
+	Subject string `json:"subject"`
+	// El texto del correo.
+	Body string `json:"body"`
+}
+
+// UpdateCollectionSettingsParamsTemplatesThankYou: UpdateCollectionSettingsParamsTemplatesThankYou.
+type UpdateCollectionSettingsParamsTemplatesThankYou struct {
+	// El asunto del correo.
+	Subject string `json:"subject"`
+	// El texto del correo.
+	Body string `json:"body"`
+}
+
 // UpdateConsolidationEliminationParams: los campos de «Cambiar una eliminación de consolidación».
 type UpdateConsolidationEliminationParams struct {
 	// El mes (AAAA-MM) a cuyo cierre se elimina.
@@ -23731,6 +29159,20 @@ type UpdateCostCenterParams struct {
 	Archived *bool `json:"archived,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
 	Metadata map[string]string `json:"metadata,omitempty"`
+}
+
+// UpdateCustomerCollectionParams: los campos de «Pausar o quitar los recordatorios de un cliente».
+type UpdateCustomerCollectionParams struct {
+	// auto: la cobranza automática le recuerda lo que debe; off: nunca se le recuerda (como «No recordarle» en su ficha).
+	//
+	// Valores: auto, off.
+	Reminders *string `json:"reminders,omitempty"`
+	// Sin recordatorios hasta este día, inclusive (AAAA-MM-DD, hoy o después); null quita la pausa.
+	PausedUntil *string `json:"paused_until,omitempty"`
+	// Su «Cobros en línea»: auto sigue las reglas del emisor; off solo transferencia (SPEI); always permite todos los procesadores activos; stripe o mercadopago solo ese. Cambiarlo pide empresa:cuentas en todos los RFC de la empresa.
+	//
+	// Valores: auto, off, always, stripe, mercadopago.
+	OnlinePayments *string `json:"online_payments,omitempty"`
 }
 
 // UpdateCustomerGroupParams: los campos de «Actualizar un grupo de clientes».
@@ -23935,6 +29377,12 @@ type UpdateEmployeeParams struct {
 	//
 	// Valores: 1, 2, 3, 4, 5, 6, 7, 8, 9, A.
 	ExitReason *string `json:"exit_reason,omitempty"`
+	// Registro patronal del IMSS al que pertenece el empleado (11 caracteres). Si se omite o es null, usa el registro patronal principal del emisor.
+	EmployerRegistration *string `json:"employer_registration,omitempty"`
+	// Fecha del traspaso de registro patronal (AAAA-MM-DD) cuando cambia employer_registration: el reingreso lleva esta fecha y la baja el día anterior.
+	TransferDate *string `json:"transfer_date,omitempty"`
+	// true (por omisión) registra automáticamente la baja en el registro anterior y el reingreso en el nuevo al cambiar employer_registration; false actualiza solo la ficha sin generar movimientos IMSS.
+	RecordTransferMovements *bool `json:"record_transfer_movements,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
 	Metadata map[string]string `json:"metadata,omitempty"`
 }
@@ -24135,6 +29583,44 @@ type UpdateImssMovementParams struct {
 	//
 	// Valores: 1, 2, 3, 4, 5, 6, 7, 8, 9, A.
 	ExitReason *string `json:"exit_reason,omitempty"`
+	// Registro patronal ante el IMSS (11 caracteres). Si se omite, usa el asignado al empleado o el principal del emisor.
+	EmployerRegistration *string `json:"employer_registration,omitempty"`
+}
+
+// UpdateInventorySettingsParams: los campos de «Cambiar la configuración del inventario».
+type UpdateInventorySettingsParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// Las funciones encendidas (las que no mande se apagan): warehouses (varios almacenes y traspasos), lots, serials, variants, kits, production, units, counts, reservations, bins, landed_costs, approvals (aprobar ajustes) y custom_fields. Las de Inventario avanzado piden ese plan.
+	Features []string `json:"features,omitempty"`
+	// Al facturar más de lo que hay: warn (avisar y timbrar), allow (permitir sin avisar) o block (no permitir).
+	//
+	// Valores: allow, warn, block.
+	NegativeStock *string `json:"negative_stock,omitempty"`
+	// Con approvals encendido, los ajustes que valen más de esto (en pesos) esperan aprobación; null: todos.
+	ApprovalOver *float64 `json:"approval_over,omitempty"`
+	// A quién avisar cuando un producto baja de su mínimo, hasta 10 correos.
+	LowStockEmails []string `json:"low_stock_emails,omitempty"`
+	// Cómo se valúan las salidas de este emisor: average (costo promedio) o fifo (PEPS). Con movimientos, la ley (LISR art. 41) lo mantiene cinco ejercicios.
+	//
+	// Valores: average, fifo.
+	ValuationMethod *string `json:"valuation_method,omitempty"`
+}
+
+// UpdateInvoiceNumberingParams: los campos de «Cambiar una serie y su folio».
+type UpdateInvoiceNumberingParams struct {
+	// La serie (letras y números, como la pide el SAT); "" es sin serie.
+	Series string `json:"series"`
+	// El siguiente folio de la serie: mayor que el último emitido en ella. Si la serie es nueva, empieza ahí.
+	NextFolio *int64 `json:"next_folio,omitempty"`
+	// El tipo de CFDI para el que es la serie (income, credit_note, payment, payroll); null: cualquiera. Omitido, no cambia.
+	//
+	// Valores: income, credit_note, payment, payroll.
+	Type *string `json:"type,omitempty"`
+	// Hacerla la serie predeterminada de ese tipo de CFDI para el emisor.
+	//
+	// Valores: income, credit_note, payment, payroll.
+	DefaultFor *string `json:"default_for,omitempty"`
 }
 
 // UpdateInvoiceParams: De un borrador, la factura entera, como en POST /v1/invoices (draft no se manda). De una factura timbrada, solo cost_center y notes.
@@ -25467,6 +30953,8 @@ type UpdateIssuerParams struct {
 	Zip *string `json:"zip,omitempty"`
 	// Registro patronal ante el IMSS (RegistroPatronal), 11 caracteres. Necesario para timbrar nómina.
 	EmployerRegistration *string `json:"employer_registration,omitempty"`
+	// Catálogo de registros patronales del emisor ante el IMSS (uno o varios por RFC).
+	EmployerRegistrations []UpdateIssuerParamsEmployerRegistration `json:"employer_registrations,omitempty"`
 	// CURP, 18 caracteres.
 	CURP *string `json:"curp,omitempty"`
 	// Donataria autorizada (régimen 603): el oficio del SAT que la autoriza a recibir donativos deducibles (o su renovación). Va en cada recibo de donativo (`donation` de POST /v1/invoices); null lo quita. El emisor debe tener tax_system 603. En pruebas sirve cualquier número y una fecha pasada.
@@ -25481,6 +30969,20 @@ type UpdateIssuerParamsDonationAuthorization struct {
 	Number string `json:"number"`
 	// Fecha del oficio, AAAA-MM-DD; no puede ser futura.
 	Date string `json:"date"`
+}
+
+// UpdateIssuerParamsEmployerRegistration: UpdateIssuerParamsEmployerRegistration.
+type UpdateIssuerParamsEmployerRegistration struct {
+	// Registro patronal ante el IMSS (11 caracteres).
+	Registration string `json:"registration"`
+	// Etiqueta opcional para identificar la sucursal o centro de trabajo.
+	Label *string `json:"label,omitempty"`
+	// Guía de 5 dígitos de su subdelegación del IMSS.
+	ImssGuide *string `json:"imss_guide,omitempty"`
+	// Prima de riesgo de trabajo de este registro (como fracción).
+	RiskPremium *float64 `json:"risk_premium,omitempty"`
+	// true si es el registro patronal principal del emisor.
+	IsDefault *bool `json:"is_default,omitempty"`
 }
 
 // UpdateJobFormParams: los campos de «Cambiar un formulario de solicitud».
@@ -25555,6 +31057,18 @@ type UpdateJobFormParamsQuestionRules struct {
 	Example *string `json:"example,omitempty"`
 }
 
+// UpdateLedgerAccountParams: los campos de «Cambiar una cuenta del catálogo».
+type UpdateLedgerAccountParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// Su nuevo número en el catálogo. Por omisión, el mismo.
+	Number *string `json:"number,omitempty"`
+	// Su nombre.
+	Name *string `json:"name,omitempty"`
+	// Una subcuenta del código agrupador del SAT (Anexo 24), por ejemplo 601.48.
+	GroupingCode *string `json:"grouping_code,omitempty"`
+}
+
 // UpdateLedgerBankAccountParams: los campos de «Cambiar la moneda de una cuenta de banco».
 type UpdateLedgerBankAccountParams struct {
 	// El emisor (iss_…). Por omisión, su único emisor.
@@ -25627,6 +31141,122 @@ type UpdateMemberParams struct {
 	TaxIDs []string `json:"tax_ids,omitempty"`
 	// Solo emite desde estas sucursales (brn_…, o "matriz" para el domicilio fiscal). null: desde todas.
 	Branches []string `json:"branches,omitempty"`
+}
+
+// UpdateOnlinePaymentSettingsParams: los campos de «Cambiar las reglas de cobros en línea».
+type UpdateOnlinePaymentSettingsParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// Poner «Pague en línea» (QR, enlace corto y saldo) en el PDF de las facturas de ingreso con saldo.
+	PDFPayLink *bool `json:"pdf_pay_link,omitempty"`
+	// Solo lo que mande cambia; lo demás se queda como está.
+	Rules *UpdateOnlinePaymentSettingsParamsRules `json:"rules,omitempty"`
+}
+
+// UpdateOnlinePaymentSettingsParamsRules: Solo lo que mande cambia; lo demás se queda como está.
+type UpdateOnlinePaymentSettingsParamsRules struct {
+	// Tarjeta con Stripe.
+	Stripe *UpdateOnlinePaymentSettingsParamsRulesStripe `json:"stripe,omitempty"`
+	// Mercado Pago.
+	Mercadopago *UpdateOnlinePaymentSettingsParamsRulesMercadopago `json:"mercadopago,omitempty"`
+	// Método de pago (MetodoPago): PUE (una sola exhibición, por omisión) o PPD (en parcialidades o diferido, se cobra con complementos de pago).
+	//
+	// Valores: all, PPD, PUE.
+	PaymentMethod *string `json:"payment_method,omitempty"`
+	// all: todas las series; include: solo las de series; exclude: todas menos esas.
+	//
+	// Valores: all, include, exclude.
+	SeriesMode *string `json:"series_mode,omitempty"`
+	// Las series de series_mode, hasta 50.
+	Series []string `json:"series,omitempty"`
+	// always: desde que se emite; overdue: solo ya vencida.
+	//
+	// Valores: always, overdue.
+	Timing *string `json:"timing,omitempty"`
+	// Con timing overdue: cuántos días vencida como mínimo.
+	OverdueMinDays *int64 `json:"overdue_min_days,omitempty"`
+	// El que se muestra primero.
+	//
+	// Valores: stripe, mercadopago.
+	PrimaryProvider *string `json:"primary_provider,omitempty"`
+	// Si aplican los dos: both muestra ambos; primary_only solo el principal (el otro queda de respaldo).
+	//
+	// Valores: both, primary_only.
+	ProviderDisplay *string `json:"provider_display,omitempty"`
+	// Pagar varias facturas juntas en un solo cobro desde el portal.
+	PortalMultiInvoice *bool `json:"portal_multi_invoice,omitempty"`
+}
+
+// UpdateOnlinePaymentSettingsParamsRulesMercadopago: Mercado Pago.
+type UpdateOnlinePaymentSettingsParamsRulesMercadopago struct {
+	// Dónde aparece.
+	Channels *UpdateOnlinePaymentSettingsParamsRulesMercadopagoChannels `json:"channels,omitempty"`
+	// Monto mínimo en pesos; null: sin mínimo.
+	MinAmount *float64 `json:"min_amount,omitempty"`
+	// Monto máximo en pesos; null: sin máximo.
+	MaxAmount *float64 `json:"max_amount,omitempty"`
+	// Permitir pagar en OXXO.
+	AllowCash *bool `json:"allow_cash,omitempty"`
+	// Si se puede pagar con transferencia.
+	AllowTransfer *bool `json:"allow_transfer,omitempty"`
+	// Hasta cuántos meses; null: los que ofrezca Mercado Pago.
+	MaxInstallments *int64 `json:"max_installments,omitempty"`
+}
+
+// UpdateOnlinePaymentSettingsParamsRulesMercadopagoChannels: Dónde aparece.
+type UpdateOnlinePaymentSettingsParamsRulesMercadopagoChannels struct {
+	// El enlace de la factura (y su PDF).
+	Invoice *bool `json:"invoice,omitempty"`
+	// El portal del cliente.
+	Portal *bool `json:"portal,omitempty"`
+	// Punto de venta.
+	Pos *bool `json:"pos,omitempty"`
+}
+
+// UpdateOnlinePaymentSettingsParamsRulesStripe: Tarjeta con Stripe.
+type UpdateOnlinePaymentSettingsParamsRulesStripe struct {
+	// Dónde aparece.
+	Channels *UpdateOnlinePaymentSettingsParamsRulesStripeChannels `json:"channels,omitempty"`
+	// Qué monedas.
+	//
+	// Valores: all, MXN, USD.
+	Currencies *string `json:"currencies,omitempty"`
+	// Monto mínimo en pesos; null: sin mínimo.
+	MinAmount *float64 `json:"min_amount,omitempty"`
+	// Monto máximo en pesos; null: sin máximo.
+	MaxAmount *float64 `json:"max_amount,omitempty"`
+}
+
+// UpdateOnlinePaymentSettingsParamsRulesStripeChannels: Dónde aparece.
+type UpdateOnlinePaymentSettingsParamsRulesStripeChannels struct {
+	// El enlace de la factura (y su PDF).
+	Invoice *bool `json:"invoice,omitempty"`
+	// El portal del cliente.
+	Portal *bool `json:"portal,omitempty"`
+	// Punto de venta.
+	Pos *bool `json:"pos,omitempty"`
+}
+
+// UpdateOrgChartAreaParams: los campos de «Actualizar un área».
+type UpdateOrgChartAreaParams struct {
+	// Su nombre.
+	Name *string `json:"name,omitempty"`
+	// El área de arriba (su id), o null: va hasta arriba.
+	Parent *string `json:"parent,omitempty"`
+	// Quien la encabeza (mem_…), o null.
+	Lead *string `json:"lead,omitempty"`
+}
+
+// UpdateOrgChartPersonParams: los campos de «Cambiar el lugar de una persona en el organigrama».
+type UpdateOrgChartPersonParams struct {
+	// El emisor (iss_…) de la empresa. Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// Su jefe (mem_…), o null para ninguno.
+	Manager *string `json:"manager,omitempty"`
+	// Su área (el id de GET /v1/org_chart), o null para ninguna.
+	Area *string `json:"area,omitempty"`
+	// Su puesto («Gerente de compras»), o null.
+	Title *string `json:"title,omitempty"`
 }
 
 // UpdatePayrollTaxSettingsParams: los campos de «Qué no grava el impuesto sobre nómina».
@@ -25817,6 +31447,92 @@ type UpdateProductParamsLocalTax struct {
 	Rate float64 `json:"rate"`
 }
 
+// UpdatePurchaseOrderParams: los campos de «Cambiar una orden de compra».
+type UpdatePurchaseOrderParams struct {
+	// El proveedor. Sin mandarlo, se queda el que tiene.
+	Supplier *UpdatePurchaseOrderParamsSupplier `json:"supplier,omitempty"`
+	// El almacén donde se recibe (whs_…). Por omisión, el de la Matriz.
+	Warehouse *string `json:"warehouse,omitempty"`
+	// Cuándo debe llegar (AAAA-MM-DD).
+	ExpectedDate *string `json:"expected_date,omitempty"`
+	// Una nota.
+	Note *string `json:"note,omitempty"`
+	// ISO 4217 (MXN, USD…). Por omisión, la del proveedor o MXN.
+	Currency *string `json:"currency,omitempty"`
+	// Pesos por unidad de la moneda. Por omisión, el del día.
+	ExchangeRate *float64 `json:"exchange_rate,omitempty"`
+	// Un descuento a toda la orden, en % (o discount_amount).
+	DiscountPercent *float64 `json:"discount_percent,omitempty"`
+	// Un descuento a toda la orden, en su moneda: se reparte entre sus líneas.
+	DiscountAmount *float64 `json:"discount_amount,omitempty"`
+	// ISR que se le retiene, % del importe antes de impuestos (10 en honorarios o arrendamiento de persona física). Por omisión, el del proveedor.
+	ISRWithholdingRate *float64 `json:"isr_withholding_rate,omitempty"`
+	// IVA que se le retiene, % del importe (10.6667 en honorarios o arrendamiento, 4 en fletes). Por omisión, el del proveedor.
+	IVAWithholdingRate *float64 `json:"iva_withholding_rate,omitempty"`
+	// Todas sus líneas (reemplazan las que tenía). Sin mandarlas, se quedan como están.
+	Lines []UpdatePurchaseOrderParamsLine `json:"lines,omitempty"`
+	// Por qué cambia una orden ya enviada: uno de los «Motivos de cambio» de Configurar compras.
+	ChangeReason *string `json:"change_reason,omitempty"`
+	// Reemplaza toda su metadata (null o {} la borra). Cambiar solo metadata no cambia la orden ni le pide motivo.
+	Metadata map[string]string `json:"metadata,omitempty"`
+}
+
+// UpdatePurchaseOrderParamsLine: UpdatePurchaseOrderParamsLine.
+type UpdatePurchaseOrderParamsLine struct {
+	// El producto (prd_…) de su catálogo.
+	Product string `json:"product"`
+	// Cuánto, en la unidad del producto.
+	Quantity float64 `json:"quantity"`
+	// Precio por unidad antes de impuestos, en la moneda de la orden.
+	UnitPrice float64 `json:"unit_price"`
+	// Tasa de IVA: 0.16, 0.08, 0 o exempt. Por omisión, la del producto.
+	//
+	// Valores: 0, 0.16, 0.08, exempt.
+	IVARate *string `json:"iva_rate,omitempty"`
+	// Descuento de la línea, en %.
+	DiscountPercent *float64 `json:"discount_percent,omitempty"`
+	// IEPS como % del importe. Por omisión, el del producto.
+	IEPSRate *float64 `json:"ieps_rate,omitempty"`
+	// IEPS en pesos por unidad (cuota), en vez de ieps_rate.
+	IEPSQuota *float64 `json:"ieps_quota,omitempty"`
+	// El código del proveedor para el producto (su NoIdentificacion).
+	SupplierCode *string `json:"supplier_code,omitempty"`
+}
+
+// UpdatePurchaseOrderParamsSupplier: El proveedor. Sin mandarlo, se queda el que tiene.
+type UpdatePurchaseOrderParamsSupplier struct {
+	// Su RFC (o, si está en el extranjero, la clave EXT-<país>-<tax ID> de su página de proveedor).
+	TaxID string `json:"tax_id"`
+	// Su nombre. Por omisión, el que ya tiene o el del SAT.
+	Name *string `json:"name,omitempty"`
+	// A dónde se le mandan las órdenes. Por omisión, el que ya tiene.
+	Email *string `json:"email,omitempty"`
+}
+
+// UpdatePurchaseProjectParams: los campos de «Cambiar un proyecto de compras».
+type UpdatePurchaseProjectParams struct {
+	// Su nombre.
+	Name *string `json:"name,omitempty"`
+	// Para quién es.
+	Client *string `json:"client,omitempty"`
+	// Su presupuesto, en pesos sin impuestos.
+	Budget *float64 `json:"budget,omitempty"`
+	// Cuándo empieza (AAAA-MM-DD).
+	StartsOn *string `json:"starts_on,omitempty"`
+	// Cuándo termina.
+	EndsOn *string `json:"ends_on,omitempty"`
+	// Una nota.
+	Note *string `json:"note,omitempty"`
+	// Su color en la app.
+	//
+	// Valores: blue, green, yellow, red, gray.
+	Color *string `json:"color,omitempty"`
+	// active (en curso), done (terminado) o canceled. Sus órdenes siguen en él.
+	//
+	// Valores: active, done, canceled.
+	Status *string `json:"status,omitempty"`
+}
+
 // UpdatePurchaseReceiptParams: los campos de «Corregir un ticket de compra».
 type UpdatePurchaseReceiptParams struct {
 	// El nombre de la tienda.
@@ -25853,6 +31569,50 @@ type UpdatePurchaseReceiptParamsField struct {
 	Label string `json:"label"`
 	// Lo que dice el ticket en ese dato.
 	Value string `json:"value"`
+}
+
+// UpdatePurchaseScheduleParams: los campos de «Cambiar una compra frecuente».
+type UpdatePurchaseScheduleParams struct {
+	// Su nombre: «Verduras de los lunes».
+	Name *string `json:"name,omitempty"`
+	// El almacén donde se recibe (whs_…).
+	Warehouse *string `json:"warehouse,omitempty"`
+	// El proveedor.
+	Supplier *UpdatePurchaseScheduleParamsSupplier `json:"supplier,omitempty"`
+	// Lo que se pide.
+	Lines []UpdatePurchaseScheduleParamsLine `json:"lines,omitempty"`
+	// weekly (cada semana), monthly (cada mes) o none (solo a mano).
+	//
+	// Valores: weekly, monthly, none.
+	Repeat *string `json:"repeat,omitempty"`
+	// weekly: días de la semana (0 domingo … 6 sábado); monthly: días del mes (31 = el último).
+	Days []int64 `json:"days,omitempty"`
+	// remind: recuerda hacer la orden; draft: hace la orden en borrador.
+	//
+	// Valores: remind, draft.
+	Action *string `json:"action,omitempty"`
+	// A quién avisarle (mem_…, solo en una empresa). Por omisión, a nadie más.
+	Notify []string `json:"notify,omitempty"`
+	// true: pausada (no corre).
+	Paused *bool `json:"paused,omitempty"`
+}
+
+// UpdatePurchaseScheduleParamsLine: UpdatePurchaseScheduleParamsLine.
+type UpdatePurchaseScheduleParamsLine struct {
+	// El producto (prd_…).
+	Product string `json:"product"`
+	// Cuánto se pide cada vez.
+	Quantity float64 `json:"quantity"`
+	// Su precio, si el proveedor aún no tiene uno.
+	UnitPrice *float64 `json:"unit_price,omitempty"`
+}
+
+// UpdatePurchaseScheduleParamsSupplier: El proveedor.
+type UpdatePurchaseScheduleParamsSupplier struct {
+	// Su RFC.
+	TaxID string `json:"tax_id"`
+	// Su nombre.
+	Name *string `json:"name,omitempty"`
 }
 
 // UpdateQuoteParams: los campos de «Cambiar una cotización».
@@ -26013,6 +31773,28 @@ type UpdateQuoteParamsItemUsedVehicleCustom struct {
 	Date string `json:"date"`
 	// Aduana (aduana).
 	Office *string `json:"office,omitempty"`
+}
+
+// UpdateRecurringInvoiceInpcParams: los campos de «Actualizar con el INPC cada año».
+type UpdateRecurringInvoiceInpcParams struct {
+	// El mes del ajuste (1 a 12). Obligatorio la primera vez.
+	Month *int64 `json:"month,omitempty"`
+	// El INPC base (el del contrato o del último ajuste), AAAA-MM, desde 2018-07. Obligatorio la primera vez.
+	BasePeriod *string `json:"base_period,omitempty"`
+	// Cómo se redondea el precio nuevo: al centavo, al peso o a la decena. Por omisión cent.
+	//
+	// Valores: cent, peso, ten.
+	Rounding *string `json:"rounding,omitempty"`
+	// Tope anual en %; null: sin tope.
+	CapPercent *float64 `json:"cap_percent,omitempty"`
+	// Mínimo anual en %; null: sin mínimo.
+	FloorPercent *float64 `json:"floor_percent,omitempty"`
+	// propose: deja el ajuste para aceptarlo, cambiarlo o mantener el precio (GET /v1/inpc_adjustments); auto: lo aplica solo. Por omisión propose.
+	//
+	// Valores: propose, auto.
+	Apply *string `json:"apply,omitempty"`
+	// Escribirle al cliente con el precio nuevo y cómo se calculó. Por omisión false.
+	NotifyCustomer *bool `json:"notify_customer,omitempty"`
 }
 
 // UpdateRecurringInvoiceParams: los campos de «Cambiar o pausar una factura recurrente».
@@ -26265,6 +32047,28 @@ type UpdateRepseProfileParams struct {
 	DeedDate *string `json:"deed_date,omitempty"`
 	// Folio mercantil (persona moral).
 	CommercialFolio *string `json:"commercial_folio,omitempty"`
+}
+
+// UpdateRequisitionParams: los campos de «Cambiar una requisición».
+type UpdateRequisitionParams struct {
+	// El almacén que lo pide (whs_…). Por omisión, el de la Matriz.
+	Warehouse *string `json:"warehouse,omitempty"`
+	// Para cuándo (AAAA-MM-DD).
+	NeededBy *string `json:"needed_by,omitempty"`
+	// Una nota.
+	Note *string `json:"note,omitempty"`
+	// Todas sus líneas (reemplazan las que tenía). Sin mandarlas, se quedan.
+	Lines []UpdateRequisitionParamsLine `json:"lines,omitempty"`
+}
+
+// UpdateRequisitionParamsLine: UpdateRequisitionParamsLine.
+type UpdateRequisitionParamsLine struct {
+	// El producto (prd_…).
+	Product string `json:"product"`
+	// Cuánto, en la unidad del producto.
+	Quantity float64 `json:"quantity"`
+	// Una nota de la línea.
+	Note *string `json:"note,omitempty"`
 }
 
 // UpdateReviewCycleParams: los campos de «Cambiar un ciclo de evaluación».
@@ -27395,6 +33199,58 @@ type UpdateSupplierGroupParams struct {
 	Metadata map[string]string `json:"metadata,omitempty"`
 }
 
+// UpdateSupplierPortalRequirementParams: los campos de «Cambiar un requisito del portal».
+type UpdateSupplierPortalRequirementParams struct {
+	// Un documento: csf y opinion_32d se leen solos; también opinion_imss, opinion_infonavit, repse, icsoe, sisub, caratula, acta, poder, ine, domicilio, contrato, evidencia u otro.
+	//
+	// Valores: csf, opinion_32d, opinion_imss, opinion_infonavit, repse, icsoe, sisub, caratula, acta, poder, ine, domicilio, contrato, evidencia, otro.
+	Preset *string `json:"preset,omitempty"`
+	// Su nombre. Por omisión, el del documento.
+	Label *string `json:"label,omitempty"`
+	// Indicaciones para el proveedor.
+	Help *string `json:"help,omitempty"`
+	// Un campo: text, number, date, select, yesno, email o phone.
+	//
+	// Valores: text, number, date, select, yesno, email, phone.
+	FieldType *string `json:"field_type,omitempty"`
+	// Con select: sus opciones.
+	Options []string `json:"options,omitempty"`
+	// Un campo: sus validaciones como las devuelve GET (minLength, maxLength, format, min, max, integer, dates, days, from, to, expect, example). Reemplaza las que tenía.
+	Validation map[string]any `json:"validation,omitempty"`
+	// Obligatorio (por omisión true).
+	Required *bool `json:"required,omitempty"`
+	// A quién: todos, morales, fisicas o repse.
+	//
+	// Valores: todos, morales, fisicas, repse.
+	AppliesTo *string `json:"applies_to,omitempty"`
+	// Cada cuánto vence: nunca, mensual, trimestral, anual o dias.
+	//
+	// Valores: nunca, mensual, trimestral, anual, dias.
+	Renewal *string `json:"renewal,omitempty"`
+	// Con renewal dias: cuántos.
+	RenewalDays *int64 `json:"renewal_days,omitempty"`
+	// Un documento: los archivos que acepta. null: los de ese documento.
+	Formats []string `json:"formats,omitempty"`
+}
+
+// UpdateSupplierPortalSettingsParams: los campos de «Cambiar la configuración del portal».
+type UpdateSupplierPortalSettingsParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// true lo enciende (los proveedores entran, suben facturas y documentos); false lo pausa (nada se borra).
+	Enabled *bool `json:"enabled,omitempty"`
+	// El mensaje que ven los proveedores al entrar.
+	WelcomeMessage *string `json:"welcome_message,omitempty"`
+	// El correo para dudas de pagos.
+	ContactEmail *string `json:"contact_email,omitempty"`
+	// Las reglas que cambian, con los nombres de GET (poMode, tolerance, payTerms, checks…): lo que no mande se queda; se revisan como en la app.
+	Rules map[string]any `json:"rules,omitempty"`
+	// Agrega un conjunto listo de requisitos: basico (constancia y opinión 32-D…), repse o mercancia.
+	//
+	// Valores: basico, repse, mercancia.
+	Template *string `json:"template,omitempty"`
+}
+
 // UpdateTagParams: los campos de «Actualizar una etiqueta».
 type UpdateTagParams struct {
 	// Cómo la llama su equipo, por ejemplo «Obra Norte». No se repite (sin importar mayúsculas ni acentos).
@@ -27485,6 +33341,64 @@ type UpdateTrainingSettingsParamsCommissionItem struct {
 	Role *string `json:"role,omitempty"`
 }
 
+// UpdateVatRefundRequestParams: los campos de «Actualizar una solicitud de devolución de IVA».
+type UpdateVatRefundRequestParams struct {
+	// El mes del saldo a favor (AAAA-MM).
+	Month *string `json:"month,omitempty"`
+	// preparing (por presentar en el SAT), filed (presentada), information_requested (con requerimiento), authorized (autorizada), partially_authorized (autorizada en parte), deposited (depositada), denied (negada) o withdrawn (desistida).
+	//
+	// Valores: preparing, filed, information_requested, authorized, partially_authorized, deposited, denied, withdrawn.
+	Status *string `json:"status,omitempty"`
+	// El monto que pide de vuelta.
+	Amount *float64 `json:"amount,omitempty"`
+	// true si pide un remanente de un saldo ya pedido en parte.
+	Remainder *bool `json:"remainder,omitempty"`
+	// El número de control que dio el SAT al presentarla.
+	ControlNumber *string `json:"control_number,omitempty"`
+	// Cuándo la presentó; requerido salvo en preparing y withdrawn.
+	FiledOn *string `json:"filed_on,omitempty"`
+	// Sus requerimientos de información, hasta dos.
+	InformationRequests []UpdateVatRefundRequestParamsInformationRequest `json:"information_requests,omitempty"`
+	// Cuándo le notificaron la resolución; requerido en authorized, partially_authorized y denied.
+	ResolvedOn *string `json:"resolved_on,omitempty"`
+	// Lo autorizado; en partially_authorized, menos que amount.
+	AmountAuthorized *float64 `json:"amount_authorized,omitempty"`
+	// Cuándo se lo depositaron.
+	DepositedOn *string `json:"deposited_on,omitempty"`
+	// Lo depositado; requerido con deposited_on en deposited.
+	AmountDeposited *float64 `json:"amount_deposited,omitempty"`
+	// La CLABE donde pidió el depósito (18 dígitos).
+	CLABE *string `json:"clabe,omitempty"`
+	// Notas.
+	Notes *string `json:"notes,omitempty"`
+}
+
+// UpdateVatRefundRequestParamsInformationRequest: UpdateVatRefundRequestParamsInformationRequest.
+type UpdateVatRefundRequestParamsInformationRequest struct {
+	// Cuándo se lo notificaron (el día que abrió el mensaje del Buzón Tributario).
+	NotifiedOn string `json:"notified_on"`
+	// Días hábiles para contestar: 20 el primero, 10 el segundo.
+	BusinessDays json.RawMessage `json:"business_days,omitempty"`
+	// Cuándo lo contestó; null mientras está pendiente.
+	AnsweredOn *string `json:"answered_on,omitempty"`
+}
+
+// UpdateWarehouseParams: los campos de «Actualizar un almacén».
+type UpdateWarehouseParams struct {
+	// Su nombre.
+	Name *string `json:"name,omitempty"`
+	// Su clave corta; null para quitarla.
+	Code *string `json:"code,omitempty"`
+	// warehouse o consignment.
+	//
+	// Valores: warehouse, consignment.
+	Type *string `json:"type,omitempty"`
+	// true para que sea el almacén de su sucursal.
+	Default *bool `json:"default,omitempty"`
+	// true para archivarlo (debe estar vacío; su historial queda), false para regresarlo.
+	Archived *bool `json:"archived,omitempty"`
+}
+
 // UpdateWebhookEndpointParams: los campos de «Actualizar un webhook».
 type UpdateWebhookEndpointParams struct {
 	// Dirección https de su servidor que recibe los avisos.
@@ -27520,6 +33434,14 @@ type UploadCertificateParams struct {
 // UploadIssuerLogoParams: los campos de «Subir el logo».
 type UploadIssuerLogoParams struct {
 	// El logo, PNG o JPG de hasta 1 MB, en base64 (con o sin el prefijo data:image/png;base64,). Uno muy grande se reduce para el PDF.
+	File string `json:"file"`
+}
+
+// UploadManualEntryFileParams: los campos de «Guardar un archivo con una póliza a mano».
+type UploadManualEntryFileParams struct {
+	// Su nombre con extensión (estado-de-cuenta.pdf): PDF, imagen, Word, Excel, CSV, XML o ZIP.
+	FileName string `json:"file_name"`
+	// El archivo en base64. El cuerpo de la solicitud llega a 10 MB: hasta unos 7 MB de archivo.
 	File string `json:"file"`
 }
 
@@ -27723,6 +33645,90 @@ type VatRefundBalanceCreditedInItem struct {
 	Amount float64 `json:"amount"`
 }
 
+// VatRefundRequest: El seguimiento de una solicitud de devolución de IVA presentada (o por presentar) en el SAT, con sus plazos. Registrarla no presenta nada en el SAT.
+type VatRefundRequest struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// El mes del saldo a favor (AAAA-MM).
+	Month string `json:"month"`
+	// preparing (por presentar), filed (presentada), information_requested (con requerimiento), authorized, partially_authorized (en parte), deposited, denied (negada) o withdrawn (desistida).
+	//
+	// Valores: preparing, filed, information_requested, authorized, partially_authorized, deposited, denied, withdrawn.
+	Status string `json:"status"`
+	// El monto que pide de vuelta.
+	Amount float64 `json:"amount"`
+	// true si es un remanente.
+	Remainder bool `json:"remainder"`
+	// El número de control del SAT, o null.
+	ControlNumber *string `json:"control_number,omitempty"`
+	// Cuándo se presentó, o null.
+	FiledOn *string `json:"filed_on,omitempty"`
+	// Sus requerimientos de información.
+	InformationRequests []VatRefundRequestInformationRequest `json:"information_requests"`
+	// Cuándo se notificó la resolución, o null.
+	ResolvedOn *string `json:"resolved_on,omitempty"`
+	// Lo autorizado, o null.
+	AmountAuthorized *float64 `json:"amount_authorized,omitempty"`
+	// Cuándo se depositó, o null.
+	DepositedOn *string `json:"deposited_on,omitempty"`
+	// Lo depositado, o null.
+	AmountDeposited *float64 `json:"amount_deposited,omitempty"`
+	// La CLABE del depósito, o null.
+	CLABE *string `json:"clabe,omitempty"`
+	// Notas, o null.
+	Notes *string `json:"notes,omitempty"`
+	// Los plazos que calcula Fiscalisto.
+	Deadlines VatRefundRequestDeadlines `json:"deadlines"`
+	// Cuándo se registró.
+	CreatedAt string `json:"created_at"`
+	// Cuándo cambió por última vez.
+	UpdatedAt string `json:"updated_at"`
+}
+
+// VatRefundRequestDeadlines: Los plazos que calcula Fiscalisto.
+type VatRefundRequestDeadlines struct {
+	// El día en que el SAT debe resolver (40 días hábiles, CFF art. 22), o null antes de presentarla o con un requerimiento pendiente.
+	SATResolvesBy *string `json:"sat_resolves_by,omitempty"`
+	// Días hábiles hasta sat_resolves_by; negativo si el SAT va tarde.
+	BusinessDaysToResolve *int64 `json:"business_days_to_resolve,omitempty"`
+	// El último día para contestar el requerimiento pendiente, o null.
+	InformationRequestDue *string `json:"information_request_due,omitempty"`
+	// Días hábiles que el plazo se detuvo por requerimientos.
+	SuspendedBusinessDays int64 `json:"suspended_business_days"`
+	// true si el SAT no resolvió en plazo: debe intereses (CFF art. 22-A).
+	SATLate bool `json:"sat_late"`
+	// Negada: el último día para el recurso de revocación, o null.
+	AppealUntil *string `json:"appeal_until,omitempty"`
+}
+
+// VatRefundRequestInformationRequest: VatRefundRequestInformationRequest.
+type VatRefundRequestInformationRequest struct {
+	// Cuándo se notificó.
+	NotifiedOn string `json:"notified_on"`
+	// Días hábiles para contestarlo (20 o 10).
+	BusinessDays int64 `json:"business_days"`
+	// Cuándo se contestó, o null si está pendiente.
+	AnsweredOn *string `json:"answered_on,omitempty"`
+}
+
+// VatRefundRequestList: Una página de la lista.
+type VatRefundRequestList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []VatRefundRequest `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
 // VatRefundReview: VatRefundReview.
 type VatRefundReview struct {
 	// El mes revisado (AAAA-MM).
@@ -27796,6 +33802,12 @@ type VerifyCfdiParams struct {
 // VoidAttendanceMarkParams: los campos de «Quitar una marca».
 type VoidAttendanceMarkParams struct {
 	// Por qué se quita: queda tachada con este motivo y el empleado lo ve.
+	Reason string `json:"reason"`
+}
+
+// VoidPurchaseOrderPaymentParams: los campos de «Anular un pago de una orden».
+type VoidPurchaseOrderPaymentParams struct {
+	// Por qué se anula (queda en el historial).
 	Reason string `json:"reason"`
 }
 
@@ -27967,6 +33979,16 @@ type WebhookTestDelivery struct {
 	ResponseBody *string `json:"response_body,omitempty"`
 	// Cuánto tardó su servidor, en milisegundos.
 	DurationMs int64 `json:"duration_ms"`
+}
+
+// WhatsappCollectionReminderParams: los campos de «Mandar un recordatorio por WhatsApp».
+type WhatsappCollectionReminderParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// El RFC del cliente, de un recordatorio de hoy con whatsapp (GET /v1/collection_reminders).
+	Customer string `json:"customer"`
+	// El día del recordatorio, de hoy a 14 días (uno que se movió al lunes, por ejemplo). Por omisión, hoy.
+	Date *string `json:"date,omitempty"`
 }
 
 // WithdrawQuoteParams: los campos de «Retirar una cotización».

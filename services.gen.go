@@ -38,6 +38,12 @@ type services struct {
 	Receivables *ReceivablesService
 	// Cuentas por cobrar.
 	Customers *CustomersService
+	// Cuentas por cobrar.
+	CollectionSettings *CollectionSettingsService
+	// Cuentas por cobrar.
+	CollectionReminders *CollectionRemindersService
+	// Cuentas por cobrar.
+	OnlinePaymentSettings *OnlinePaymentSettingsService
 	// Flujo de efectivo.
 	CashForecast *CashForecastService
 	// Conciliación bancaria.
@@ -72,6 +78,14 @@ type services struct {
 	ImssMovements *ImssMovementsService
 	// Nómina.
 	ImssFiles *ImssFilesService
+	// Nómina.
+	Idse *IdseService
+	// Nómina.
+	IdseSubmissions *IdseSubmissionsService
+	// Nómina.
+	IdseLotes *IdseLotesService
+	// Nómina.
+	IdseEmisiones *IdseEmisionesService
 	// Nómina.
 	EmployeeDeductions *EmployeeDeductionsService
 	// Nómina.
@@ -172,6 +186,42 @@ type services struct {
 	StockAdjustments *StockAdjustmentsService
 	// Inventario.
 	ProductionOrders *ProductionOrdersService
+	// Órdenes de compra.
+	PurchaseOrders *PurchaseOrdersService
+	// Órdenes de compra.
+	DirectPurchases *DirectPurchasesService
+	// Órdenes de compra.
+	PurchaseOrderPayments *PurchaseOrderPaymentsService
+	// Órdenes de compra.
+	PurchaseApprovalSteps *PurchaseApprovalStepsService
+	// Órdenes de compra.
+	PurchaseProjects *PurchaseProjectsService
+	// Órdenes de compra.
+	PurchaseSchedules *PurchaseSchedulesService
+	// Portal de proveedores.
+	SupplierPortalSettings *SupplierPortalSettingsService
+	// Portal de proveedores.
+	SupplierPortalRequirements *SupplierPortalRequirementsService
+	// Portal de proveedores.
+	PortalSuppliers *PortalSuppliersService
+	// Órdenes de compra.
+	PaymentPlanTemplates *PaymentPlanTemplatesService
+	// Órdenes de compra.
+	Requisitions *RequisitionsService
+	// Órdenes de compra.
+	SupplierProducts *SupplierProductsService
+	// Órdenes de compra.
+	SupplierPriceRequests *SupplierPriceRequestsService
+	// Inventario.
+	StockTransfers *StockTransfersService
+	// Inventario.
+	StockCounts *StockCountsService
+	// Inventario.
+	InventorySettings *InventorySettingsService
+	// Inventario.
+	ReorderSuggestions *ReorderSuggestionsService
+	// Inventario.
+	InventoryReport *InventoryReportService
 	// Catálogos del SAT.
 	SatCatalogs *SatCatalogsService
 	// Listas del SAT.
@@ -186,6 +236,10 @@ type services struct {
 	Roles *RolesService
 	// Equipo.
 	Permissions *PermissionsService
+	// Equipo.
+	OrgChart *OrgChartService
+	// Equipo.
+	ApprovalPolicy *ApprovalPolicyService
 	// Exportaciones.
 	Exports *ExportsService
 	// Descargas del SAT.
@@ -194,8 +248,12 @@ type services struct {
 	SatInvoices *SatInvoicesService
 	// Descargas del SAT.
 	SatRetentions *SatRetentionsService
-	// Portal de proveedores.
-	PortalSuppliers *PortalSuppliersService
+	// Facturas.
+	StampQueue *StampQueueService
+	// Facturas.
+	ApprovalRequests *ApprovalRequestsService
+	// Descargas del SAT.
+	CancellationRequests *CancellationRequestsService
 	// Portal de proveedores.
 	SupplierInvoices *SupplierInvoicesService
 	// Pagos a proveedores.
@@ -216,6 +274,8 @@ type services struct {
 	Pos *PosService
 	// Contabilidad.
 	Accounting *AccountingService
+	// Contabilidad.
+	VatRefundRequests *VatRefundRequestsService
 	// Contabilidad.
 	ManualEntries *ManualEntriesService
 	// Contabilidad.
@@ -270,6 +330,10 @@ type services struct {
 	StoreConnections *StoreConnectionsService
 	// Facturas recurrentes.
 	RecurringInvoices *RecurringInvoicesService
+	// Facturas recurrentes.
+	InpcAdjustments *InpcAdjustmentsService
+	// Facturas.
+	PendingItems *PendingItemsService
 	// Cotizaciones.
 	Quotes *QuotesService
 	// Pedidos.
@@ -294,6 +358,9 @@ func (s *services) init(c *Client) {
 	s.Invoices = &InvoicesService{c}
 	s.Receivables = &ReceivablesService{c}
 	s.Customers = &CustomersService{c}
+	s.CollectionSettings = &CollectionSettingsService{c}
+	s.CollectionReminders = &CollectionRemindersService{c}
+	s.OnlinePaymentSettings = &OnlinePaymentSettingsService{c}
 	s.CashForecast = &CashForecastService{c}
 	s.BankTransactions = &BankTransactionsService{c}
 	s.PurchaseReceipts = &PurchaseReceiptsService{c}
@@ -311,6 +378,10 @@ func (s *services) init(c *Client) {
 	s.PayrollPayouts = &PayrollPayoutsService{c}
 	s.ImssMovements = &ImssMovementsService{c}
 	s.ImssFiles = &ImssFilesService{c}
+	s.Idse = &IdseService{c}
+	s.IdseSubmissions = &IdseSubmissionsService{c}
+	s.IdseLotes = &IdseLotesService{c}
+	s.IdseEmisiones = &IdseEmisionesService{c}
 	s.EmployeeDeductions = &EmployeeDeductionsService{c}
 	s.VariableSalaries = &VariableSalariesService{c}
 	s.AnnualAdjustments = &AnnualAdjustmentsService{c}
@@ -361,6 +432,24 @@ func (s *services) init(c *Client) {
 	s.StockMovements = &StockMovementsService{c}
 	s.StockAdjustments = &StockAdjustmentsService{c}
 	s.ProductionOrders = &ProductionOrdersService{c}
+	s.PurchaseOrders = &PurchaseOrdersService{c}
+	s.DirectPurchases = &DirectPurchasesService{c}
+	s.PurchaseOrderPayments = &PurchaseOrderPaymentsService{c}
+	s.PurchaseApprovalSteps = &PurchaseApprovalStepsService{c}
+	s.PurchaseProjects = &PurchaseProjectsService{c}
+	s.PurchaseSchedules = &PurchaseSchedulesService{c}
+	s.SupplierPortalSettings = &SupplierPortalSettingsService{c}
+	s.SupplierPortalRequirements = &SupplierPortalRequirementsService{c}
+	s.PortalSuppliers = &PortalSuppliersService{c}
+	s.PaymentPlanTemplates = &PaymentPlanTemplatesService{c}
+	s.Requisitions = &RequisitionsService{c}
+	s.SupplierProducts = &SupplierProductsService{c}
+	s.SupplierPriceRequests = &SupplierPriceRequestsService{c}
+	s.StockTransfers = &StockTransfersService{c}
+	s.StockCounts = &StockCountsService{c}
+	s.InventorySettings = &InventorySettingsService{c}
+	s.ReorderSuggestions = &ReorderSuggestionsService{c}
+	s.InventoryReport = &InventoryReportService{c}
 	s.SatCatalogs = &SatCatalogsService{c}
 	s.SatLists = &SatListsService{c}
 	s.CfdiVerifications = &CfdiVerificationsService{c}
@@ -368,11 +457,15 @@ func (s *services) init(c *Client) {
 	s.Invitations = &InvitationsService{c}
 	s.Roles = &RolesService{c}
 	s.Permissions = &PermissionsService{c}
+	s.OrgChart = &OrgChartService{c}
+	s.ApprovalPolicy = &ApprovalPolicyService{c}
 	s.Exports = &ExportsService{c}
 	s.SatDownloads = &SatDownloadsService{c}
 	s.SatInvoices = &SatInvoicesService{c}
 	s.SatRetentions = &SatRetentionsService{c}
-	s.PortalSuppliers = &PortalSuppliersService{c}
+	s.StampQueue = &StampQueueService{c}
+	s.ApprovalRequests = &ApprovalRequestsService{c}
+	s.CancellationRequests = &CancellationRequestsService{c}
 	s.SupplierInvoices = &SupplierInvoicesService{c}
 	s.PayableInvoices = &PayableInvoicesService{c}
 	s.Payouts = &PayoutsService{c}
@@ -383,6 +476,7 @@ func (s *services) init(c *Client) {
 	s.Tickets = &TicketsService{c}
 	s.Pos = &PosService{c}
 	s.Accounting = &AccountingService{c}
+	s.VatRefundRequests = &VatRefundRequestsService{c}
 	s.ManualEntries = &ManualEntriesService{c}
 	s.AutomaticEntries = &AutomaticEntriesService{c}
 	s.PrepaidExpenses = &PrepaidExpensesService{c}
@@ -410,6 +504,8 @@ func (s *services) init(c *Client) {
 	s.BankMovements = &BankMovementsService{c}
 	s.StoreConnections = &StoreConnectionsService{c}
 	s.RecurringInvoices = &RecurringInvoicesService{c}
+	s.InpcAdjustments = &InpcAdjustmentsService{c}
+	s.PendingItems = &PendingItemsService{c}
 	s.Quotes = &QuotesService{c}
 	s.SalesOrders = &SalesOrdersService{c}
 	s.ApiKeys = &ApiKeysService{c}
@@ -908,6 +1004,36 @@ func (s *IssuersService) RefreshSATMailbox(ctx context.Context, id string, opts 
 	return out, nil
 }
 
+// GetNumbering: Ver las series y folios de un emisor
+//
+// Como Ajustes › Series y folios: la serie predeterminada de cada tipo de CFDI y, de cada serie en uso, su tipo, su siguiente folio y el más alto ya emitido.
+//
+// GET /v1/issuers/{id}/numbering
+//
+// https://fiscalisto.com/docs/api/referencia/emisores/get-invoice-numbering
+func (s *IssuersService) GetNumbering(ctx context.Context, id string, opts ...RequestOption) (*InvoiceNumbering, error) {
+	out := new(InvoiceNumbering)
+	if err := s.c.do(ctx, "GET", "/v1/issuers/"+url.PathEscape(id)+"/numbering", nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// UpdateNumbering: Cambiar una serie y su folio
+//
+// El siguiente folio de una serie (mayor que el último emitido en ella; una serie nueva empieza ahí), el tipo de CFDI para el que es y si es la predeterminada de un tipo. Un valor que no se puede contesta 400 numbering_invalid con el motivo.
+//
+// POST /v1/issuers/{id}/numbering
+//
+// https://fiscalisto.com/docs/api/referencia/emisores/update-invoice-numbering
+func (s *IssuersService) UpdateNumbering(ctx context.Context, id string, params *UpdateInvoiceNumberingParams, opts ...RequestOption) (*InvoiceNumbering, error) {
+	out := new(InvoiceNumbering)
+	if err := s.c.do(ctx, "POST", "/v1/issuers/"+url.PathEscape(id)+"/numbering", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // GetSelfInvoicing: Ver el portal de autofactura de un emisor
 //
 // El portal de autofactura del emisor: su dirección, hasta cuándo se puede facturar un ticket y cómo se arma la factura global.
@@ -1240,6 +1366,81 @@ func (s *InvoicesService) MarkUnpaid(ctx context.Context, id string, opts ...Req
 	return out, nil
 }
 
+// SetOnlinePayment: Cambiar el cobro en línea de una factura
+//
+// Por encima de las reglas, para una factura de ingreso timbrada: auto (las reglas), allow, stripe, mercadopago u off (solo transferencia). En una empresa, lo hace la persona que creó la llave si puede timbrar o administra las cuentas; todo menos off pide empresa:cuentas.
+//
+// POST /v1/invoices/{id}/online_payment
+//
+// https://fiscalisto.com/docs/api/referencia/cuentas-por-cobrar/set-invoice-online-payment
+func (s *InvoicesService) SetOnlinePayment(ctx context.Context, id string, params *SetInvoiceOnlinePaymentParams, opts ...RequestOption) (*InvoiceOnlinePayment, error) {
+	out := new(InvoiceOnlinePayment)
+	if err := s.c.do(ctx, "POST", "/v1/invoices/"+url.PathEscape(id)+"/online_payment", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// CreateShareLink: Crear un enlace para descargar una factura
+//
+// Como «Compartir» en la app: un enlace que abre cualquiera que lo tenga, sin llave, para descargar el PDF y el XML de una factura timbrada y vigente, hasta que vence (1 día por omisión, hasta 30). Una que no está vigente contesta 409 invoice_not_valid.
+//
+// POST /v1/invoices/{id}/share_link
+//
+// https://fiscalisto.com/docs/api/referencia/facturas/create-invoice-share-link
+func (s *InvoicesService) CreateShareLink(ctx context.Context, id string, params *CreateInvoiceShareLinkParams, opts ...RequestOption) (*InvoiceShareLink, error) {
+	out := new(InvoiceShareLink)
+	if err := s.c.do(ctx, "POST", "/v1/invoices/"+url.PathEscape(id)+"/share_link", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Duplicate: Duplicar una factura en un borrador
+//
+// Como «Duplicar» en la app: un borrador nuevo (status draft) con el mismo cliente, conceptos y condiciones de pago que una factura de ingreso timbrada; nunca se timbra solo. Cámbielo con POST /v1/invoices/{id} y timbrelo con POST /v1/invoices/{id}/stamp. Con substitute: true es «Corregir (sustituir)»: al timbrarlo se cancela la original.
+//
+// POST /v1/invoices/{id}/duplicate
+//
+// https://fiscalisto.com/docs/api/referencia/facturas/duplicate-invoice
+func (s *InvoicesService) Duplicate(ctx context.Context, id string, params *DuplicateInvoiceParams, opts ...RequestOption) (*Invoice, error) {
+	out := new(Invoice)
+	if err := s.c.do(ctx, "POST", "/v1/invoices/"+url.PathEscape(id)+"/duplicate", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// RetryStamp: Reintentar ahora una factura en cola
+//
+// Como «Reintentar ahora»: la manda al PAC ya, en vez de esperar su siguiente intento. Contesta la factura: 200 si se timbró (o el PAC la rechazó), 202 si sigue en cola. Una que no está en cola contesta 409 invoice_not_queued.
+//
+// POST /v1/invoices/{id}/retry_stamp
+//
+// https://fiscalisto.com/docs/api/referencia/facturas/retry-queued-invoice
+func (s *InvoicesService) RetryStamp(ctx context.Context, id string, opts ...RequestOption) (*Invoice, error) {
+	out := new(Invoice)
+	if err := s.c.do(ctx, "POST", "/v1/invoices/"+url.PathEscape(id)+"/retry_stamp", nil, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Discard: Descartar una factura en cola
+//
+// Como «Descartar»: la saca de la cola y nunca se vuelve a mandar. Antes se revisa si el PAC ya la tiene: si la tiene, queda registrada como timbrada. Contesta 202 mientras el PAC confirma que no la timbró. Una que no está en cola contesta 409 invoice_not_queued.
+//
+// POST /v1/invoices/{id}/discard
+//
+// https://fiscalisto.com/docs/api/referencia/facturas/discard-queued-invoice
+func (s *InvoicesService) Discard(ctx context.Context, id string, opts ...RequestOption) (*Invoice, error) {
+	out := new(Invoice)
+	if err := s.c.do(ctx, "POST", "/v1/invoices/"+url.PathEscape(id)+"/discard", nil, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ReceivablesService: Cuentas por cobrar (client.Receivables).
 type ReceivablesService struct{ c *Client }
 
@@ -1272,6 +1473,36 @@ type CustomersService struct{ c *Client }
 func (s *CustomersService) PaymentBehavior(ctx context.Context, id string, opts ...RequestOption) (*CustomerPaymentBehavior, error) {
 	out := new(CustomerPaymentBehavior)
 	if err := s.c.do(ctx, "GET", "/v1/customers/"+url.PathEscape(id)+"/payment_behavior", nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// GetCollection: Ver la cobranza de un cliente
+//
+// Si la cobranza automática le recuerda lo que debe, si está en pausa, sus días de crédito y cómo puede pagar en línea, como en su ficha en Clientes.
+//
+// GET /v1/customers/{id}/collection
+//
+// https://fiscalisto.com/docs/api/referencia/cuentas-por-cobrar/get-customer-collection
+func (s *CustomersService) GetCollection(ctx context.Context, id string, opts ...RequestOption) (*CustomerCollection, error) {
+	out := new(CustomerCollection)
+	if err := s.c.do(ctx, "GET", "/v1/customers/"+url.PathEscape(id)+"/collection", nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// UpdateCollection: Pausar o quitar los recordatorios de un cliente
+//
+// reminders off: nunca se le recuerda; paused_until: sin recordatorios hasta ese día; online_payments: su cobro en línea. Lo que no mande se queda como está. En una empresa, lo cambia la persona que creó la llave si puede editar clientes (clientes:editar); online_payments, solo quien administra las cuentas (empresa:cuentas) y trabaja con todos sus RFC.
+//
+// POST /v1/customers/{id}/collection
+//
+// https://fiscalisto.com/docs/api/referencia/cuentas-por-cobrar/update-customer-collection
+func (s *CustomersService) UpdateCollection(ctx context.Context, id string, params *UpdateCustomerCollectionParams, opts ...RequestOption) (*CustomerCollection, error) {
+	out := new(CustomerCollection)
+	if err := s.c.do(ctx, "POST", "/v1/customers/"+url.PathEscape(id)+"/collection", params, nil, true, out, opts); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -1364,6 +1595,105 @@ func (s *CustomersService) Update(ctx context.Context, id string, params *Update
 func (s *CustomersService) Delete(ctx context.Context, id string, opts ...RequestOption) (*Deleted, error) {
 	out := new(Deleted)
 	if err := s.c.do(ctx, "DELETE", "/v1/customers/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// CollectionSettingsService: Cuentas por cobrar (client.CollectionSettings).
+type CollectionSettingsService struct{ c *Client }
+
+// Get: Ver la cobranza automática
+//
+// Como Ajustes › Cobranza automática en la app: si manda recordatorios de pago a sus clientes, sus días de crédito, los avisos (días antes o después del vencimiento) y las opciones del correo. Vale para toda la empresa: cualquiera de sus emisores lee la misma.
+//
+// GET /v1/collection_settings
+//
+// https://fiscalisto.com/docs/api/referencia/cuentas-por-cobrar/get-collection-settings
+func (s *CollectionSettingsService) Get(ctx context.Context, params *GetCollectionSettingsParams, opts ...RequestOption) (*CollectionSettings, error) {
+	out := new(CollectionSettings)
+	if err := s.c.do(ctx, "GET", "/v1/collection_settings", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Update: Cambiar la cobranza automática
+//
+// Enciende o apaga los recordatorios y cambia sus días de crédito, avisos y opciones. Lo que no mande se queda como está. Es de toda la empresa: en una empresa, lo cambia la persona que creó la llave si puede enviar facturas (facturar:enviar) y trabaja con todos sus RFC, con una llave de todos sus emisores. Antes de encenderla, vea a quién le escribiría con GET /v1/collection_reminders.
+//
+// POST /v1/collection_settings
+//
+// https://fiscalisto.com/docs/api/referencia/cuentas-por-cobrar/update-collection-settings
+func (s *CollectionSettingsService) Update(ctx context.Context, params *UpdateCollectionSettingsParams, opts ...RequestOption) (*CollectionSettings, error) {
+	out := new(CollectionSettings)
+	if err := s.c.do(ctx, "POST", "/v1/collection_settings", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// CollectionRemindersService: Cuentas por cobrar (client.CollectionReminders).
+type CollectionRemindersService struct{ c *Client }
+
+// List: Listar recordatorios de cobro
+//
+// Con status upcoming (por omisión), como Próximos en la app: a quién le escribiría la cobranza automática en los próximos 14 días, con qué mensaje, qué facturas y cuánto, o por qué no le sale (reason); también con la cobranza apagada, para verlo antes de encenderla. Con not_sent, los que tocaban y no salieron, con por qué. Del RFC del emisor.
+//
+// GET /v1/collection_reminders
+//
+// https://fiscalisto.com/docs/api/referencia/cuentas-por-cobrar/list-collection-reminders
+func (s *CollectionRemindersService) List(ctx context.Context, params *ListCollectionRemindersParams, opts ...RequestOption) (*CollectionReminderList, error) {
+	out := new(CollectionReminderList)
+	if err := s.c.do(ctx, "GET", "/v1/collection_reminders", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Whatsapp: Mandar un recordatorio por WhatsApp
+//
+// Como «Mandar por WhatsApp» en Próximos: el recordatorio de un cliente sin correo pero con WhatsApp (reason whatsapp en GET /v1/collection_reminders). Fiscalisto no lo envía: contesta el enlace de WhatsApp con el mensaje escrito para que usted lo mande, y queda registrado como enviado (no vuelve a salir). En una empresa, lo hace la persona que creó la llave si puede enviar facturas (facturar:enviar).
+//
+// POST /v1/collection_reminders/whatsapp
+//
+// https://fiscalisto.com/docs/api/referencia/cuentas-por-cobrar/whatsapp-collection-reminder
+func (s *CollectionRemindersService) Whatsapp(ctx context.Context, params *WhatsappCollectionReminderParams, opts ...RequestOption) (*CollectionWhatsapp, error) {
+	out := new(CollectionWhatsapp)
+	if err := s.c.do(ctx, "POST", "/v1/collection_reminders/whatsapp", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// OnlinePaymentSettingsService: Cuentas por cobrar (client.OnlinePaymentSettings).
+type OnlinePaymentSettingsService struct{ c *Client }
+
+// Get: Ver los cobros en línea
+//
+// Como Ajustes › Cobros en línea en la app, del RFC del emisor: si tiene Stripe y Mercado Pago conectados y encendidos, y sus reglas (en qué canales, montos, monedas, métodos de pago, series y desde qué atraso aparece «Pagar en línea»). Conectar o encender un procesador se hace en la app.
+//
+// GET /v1/online_payment_settings
+//
+// https://fiscalisto.com/docs/api/referencia/cuentas-por-cobrar/get-online-payment-settings
+func (s *OnlinePaymentSettingsService) Get(ctx context.Context, params *GetOnlinePaymentSettingsParams, opts ...RequestOption) (*OnlinePaymentSettings, error) {
+	out := new(OnlinePaymentSettings)
+	if err := s.c.do(ctx, "GET", "/v1/online_payment_settings", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Update: Cambiar las reglas de cobros en línea
+//
+// Cambia las reglas de «Pagar en línea» del RFC del emisor y si el PDF trae el enlace de pago. Solo lo que mande cambia. No conecta, enciende ni desconecta procesadores: eso pide la segunda verificación de la persona, en la app. En una empresa, lo hace la persona que creó la llave si administra las cuentas (empresa:cuentas) y trabaja con ese RFC.
+//
+// POST /v1/online_payment_settings
+//
+// https://fiscalisto.com/docs/api/referencia/cuentas-por-cobrar/update-online-payment-settings
+func (s *OnlinePaymentSettingsService) Update(ctx context.Context, params *UpdateOnlinePaymentSettingsParams, opts ...RequestOption) (*OnlinePaymentSettings, error) {
+	out := new(OnlinePaymentSettings)
+	if err := s.c.do(ctx, "POST", "/v1/online_payment_settings", params, nil, true, out, opts); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -2551,6 +2881,266 @@ func (s *ImssFilesService) Create(ctx context.Context, params *CreateImssFilesPa
 		return nil, err
 	}
 	return out, nil
+}
+
+// IdseService: Nómina (client.Idse).
+type IdseService struct{ c *Client }
+
+// GetConnection: Ver la conexión con el IDSE de un emisor
+//
+// Estado de la conexión directa con el IDSE del IMSS: qué e.firma usa (propia o del representante legal), los registros patronales que devolvió el IDSE, si está habilitado el envío y la revisión automática, y el último error si falló. Si aún no se conecta devuelve connected: false.
+//
+// GET /v1/issuers/{id}/idse
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/get-idse-connection
+func (s *IdseService) GetConnection(ctx context.Context, id string, opts ...RequestOption) (*IdseConnection, error) {
+	out := new(IdseConnection)
+	if err := s.c.do(ctx, "GET", "/v1/issuers/"+url.PathEscape(id)+"/idse", nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Connect: Conectar o actualizar el IDSE de un emisor
+//
+// Configura la conexión directa con el IDSE del IMSS para este emisor. Con signer: own usa la e.firma guardada del emisor (POST /v1/issuers/{id}/efirma con keep_for_downloads: true); con signer: representative guarda cifrada la e.firma de una persona física (representante legal). Con test: true prueba la conexión de inmediato y devuelve sus registros patronales. Gratis en pruebas y en producción.
+//
+// POST /v1/issuers/{id}/idse
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/connect-idse
+func (s *IdseService) Connect(ctx context.Context, id string, params *ConnectIdseParams, opts ...RequestOption) (*IdseConnection, error) {
+	out := new(IdseConnection)
+	if err := s.c.do(ctx, "POST", "/v1/issuers/"+url.PathEscape(id)+"/idse", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Disconnect: Desconectar el IDSE de un emisor
+//
+// Elimina la conexión con el IDSE y borra cualquier e.firma de representante legal guardada. Los lotes, constancias y emisiones ya descargados se conservan. Si hay envíos sin confirmar o movimientos esperando resultado de su lote, responde 409 hasta que se resuelvan o se liberen.
+//
+// DELETE /v1/issuers/{id}/idse
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/disconnect-idse
+func (s *IdseService) Disconnect(ctx context.Context, id string, opts ...RequestOption) (*Deleted, error) {
+	out := new(Deleted)
+	if err := s.c.do(ctx, "DELETE", "/v1/issuers/"+url.PathEscape(id)+"/idse", nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// TestConnection: Probar la conexión con el IDSE
+//
+// Inicia sesión en el IDSE con la e.firma configurada, lee los registros patronales del patrón y actualiza status y employer_registrations. Gratis. En producción se puede probar como máximo una vez por minuto; en pruebas responde al instante.
+//
+// POST /v1/issuers/{id}/idse/test
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/test-idse-connection
+func (s *IdseService) TestConnection(ctx context.Context, id string, opts ...RequestOption) (*IdseConnection, error) {
+	out := new(IdseConnection)
+	if err := s.c.do(ctx, "POST", "/v1/issuers/"+url.PathEscape(id)+"/idse/test", nil, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Sync: Revisar lotes y emisión del IDSE ahora
+//
+// Entra al IDSE ahora mismo para consultar lotes procesados (incluidos los enviados directo en el portal del IMSS), aplicar resultados a los movimientos, descargar constancias PDF/CSV y traer la emisión mensual (EMA) y bimestral (EBA) con confronta en vivo. En producción consume 1 timbre por revisión (se devuelve al instante si el IMSS falla o no responde) y tiene una espera mínima de 10 minutos entre revisiones manuales; los envíos hechos con POST /v1/idse_submissions se concilian solos en segundo plano sin otro timbre. En pruebas es gratis, genera al instante una emisión de ejemplo y emite idse_emision.ready.
+//
+// POST /v1/issuers/{id}/idse/sync
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/sync-idse
+func (s *IdseService) Sync(ctx context.Context, id string, opts ...RequestOption) (*IdseSync, error) {
+	out := new(IdseSync)
+	if err := s.c.do(ctx, "POST", "/v1/issuers/"+url.PathEscape(id)+"/idse/sync", nil, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// IdseSubmissionsService: Nómina (client.IdseSubmissions).
+type IdseSubmissionsService struct{ c *Client }
+
+// Create: Enviar movimientos directamente al IDSE
+//
+// Genera y firma con la e.firma conectada los archivos DISPMAG (uno por tipo: 08 altas/reingresos, 07 modificaciones de salario, 02 bajas) y los sube directamente al IDSE del IMSS. Consume 1 timbre por cada movimiento efectivamente enviado en producción; si el IDSE rechaza el archivo antes de asignar lote o falla el inicio de sesión, los timbres de los movimientos no enviados se devuelven al instante. Mande Idempotency-Key para reintentos seguros. En modo de pruebas es gratis, procesa el lote al instante, guarda constancias PDF/CSV y emite idse_lote.processed (use un NSS terminado en 99 o el texto RECHAZAR en el nombre para simular un rechazo del IMSS).
+//
+// POST /v1/idse_submissions
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/create-idse-submission
+func (s *IdseSubmissionsService) Create(ctx context.Context, params *CreateIdseSubmissionParams, opts ...RequestOption) (*IdseSubmissionBatch, error) {
+	out := new(IdseSubmissionBatch)
+	if err := s.c.do(ctx, "POST", "/v1/idse_submissions", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// List: Listar envíos al IDSE
+//
+// Los archivos DISPMAG enviados al IDSE desde la API o la app, del más reciente al más antiguo.
+//
+// GET /v1/idse_submissions
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/list-idse-submissions
+func (s *IdseSubmissionsService) List(ctx context.Context, params *ListIdseSubmissionsParams, opts ...RequestOption) (*Page[IdseSubmission], error) {
+	return list[IdseSubmission](ctx, s.c, "/v1/idse_submissions", params, "", opts)
+}
+
+// ListAutoPaging: Listar envíos al IDSE, todos, página por página: for x, err := range …
+func (s *IdseSubmissionsService) ListAutoPaging(ctx context.Context, params *ListIdseSubmissionsParams, opts ...RequestOption) iter.Seq2[IdseSubmission, error] {
+	return listAll[IdseSubmission](ctx, s.c, "/v1/idse_submissions", params, opts)
+}
+
+// Get: Ver un envío al IDSE
+//
+// Detalle de un envío al IDSE, sus movimientos incluidos, huella SHA-256, número de lote y enlace a su objeto lote (lote_id).
+//
+// GET /v1/idse_submissions/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/get-idse-submission
+func (s *IdseSubmissionsService) Get(ctx context.Context, id string, opts ...RequestOption) (*IdseSubmission, error) {
+	out := new(IdseSubmission)
+	if err := s.c.do(ctx, "GET", "/v1/idse_submissions/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Release: Liberar un envío al IDSE sin confirmar
+//
+// Marca como no llegado al IMSS un envío en estado unconfirmed (o atascado más de 3 días sin procesarse) y devuelve sus movimientos a pendientes para poder corregirlos o enviarlos otra vez.
+//
+// POST /v1/idse_submissions/{id}/release
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/release-idse-submission
+func (s *IdseSubmissionsService) Release(ctx context.Context, id string, opts ...RequestOption) (*IdseSubmissionRelease, error) {
+	out := new(IdseSubmissionRelease)
+	if err := s.c.do(ctx, "POST", "/v1/idse_submissions/"+url.PathEscape(id)+"/release", nil, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// IdseLotesService: Nómina (client.IdseLotes).
+type IdseLotesService struct{ c *Client }
+
+// List: Listar lotes del IDSE
+//
+// Todos los lotes registrados en el IDSE del emisor —tanto los enviados por Fiscalisto como los subidos directo en el portal del IMSS—, con sus totales y resultado por movimiento.
+//
+// GET /v1/idse_lotes
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/list-idse-lotes
+func (s *IdseLotesService) List(ctx context.Context, params *ListIdseLotesParams, opts ...RequestOption) (*Page[IdseLote], error) {
+	return list[IdseLote](ctx, s.c, "/v1/idse_lotes", params, "", opts)
+}
+
+// ListAutoPaging: Listar lotes del IDSE, todos, página por página: for x, err := range …
+func (s *IdseLotesService) ListAutoPaging(ctx context.Context, params *ListIdseLotesParams, opts ...RequestOption) iter.Seq2[IdseLote, error] {
+	return listAll[IdseLote](ctx, s.c, "/v1/idse_lotes", params, opts)
+}
+
+// Get: Ver un lote del IDSE
+//
+// Un lote del IDSE con el resultado renglón por renglón (aceptado o rechazado con código y motivo del IMSS) y disponibilidad de sus constancias PDF y CSV.
+//
+// GET /v1/idse_lotes/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/get-idse-lote
+func (s *IdseLotesService) Get(ctx context.Context, id string, opts ...RequestOption) (*IdseLote, error) {
+	out := new(IdseLote)
+	if err := s.c.do(ctx, "GET", "/v1/idse_lotes/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Pdf: Descargar constancia PDF de un lote
+//
+// La constancia de presentación en PDF entregada por el IMSS cuando procesa el lote.
+//
+// GET /v1/idse_lotes/{id}/pdf
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/get-idse-lote-pdf
+func (s *IdseLotesService) PDF(ctx context.Context, id string, opts ...RequestOption) ([]byte, error) {
+	return s.c.raw(ctx, "GET", "/v1/idse_lotes/"+url.PathEscape(id)+"/pdf", nil, nil, false, opts)
+}
+
+// Csv: Descargar constancia CSV de un lote
+//
+// La constancia de presentación en CSV entregada por el IMSS cuando procesa el lote.
+//
+// GET /v1/idse_lotes/{id}/csv
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/get-idse-lote-csv
+func (s *IdseLotesService) Csv(ctx context.Context, id string, opts ...RequestOption) (string, error) {
+	b, err := s.c.raw(ctx, "GET", "/v1/idse_lotes/"+url.PathEscape(id)+"/csv", nil, nil, false, opts)
+	return string(b), err
+}
+
+// IdseEmisionesService: Nómina (client.IdseEmisiones).
+type IdseEmisionesService struct{ c *Client }
+
+// List: Listar emisiones mensuales (EMA/EBA)
+//
+// Las emisiones descargadas del IDSE, agrupadas por periodo (AAAA-MM) y sumadas entre todos los registros patronales del emisor, con confronta en vivo contra los empleados actuales (incluyendo créditos Infonavit en bimestres con EBA).
+//
+// GET /v1/idse_emisiones
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/list-idse-emisiones
+func (s *IdseEmisionesService) List(ctx context.Context, params *ListIdseEmisionesParams, opts ...RequestOption) (*Page[IdseEmision], error) {
+	return list[IdseEmision](ctx, s.c, "/v1/idse_emisiones", params, "", opts)
+}
+
+// ListAutoPaging: Listar emisiones mensuales (EMA/EBA), todos, página por página: for x, err := range …
+func (s *IdseEmisionesService) ListAutoPaging(ctx context.Context, params *ListIdseEmisionesParams, opts ...RequestOption) iter.Seq2[IdseEmision, error] {
+	return listAll[IdseEmision](ctx, s.c, "/v1/idse_emisiones", params, opts)
+}
+
+// Get: Ver una emisión del IMSS con confronta
+//
+// Totales EMA y EBA, confronta trabajador por trabajador contra la nómina actual (altas o bajas faltantes, diferencias de SBC, días o créditos Infonavit) y lista de archivos descargables.
+//
+// GET /v1/idse_emisiones/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/get-idse-emision
+func (s *IdseEmisionesService) Get(ctx context.Context, id string, opts ...RequestOption) (*IdseEmision, error) {
+	out := new(IdseEmision)
+	if err := s.c.do(ctx, "GET", "/v1/idse_emisiones/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// AlignRegistrations: Alinear registros patronales desde la emisión
+//
+// Asigna a cada empleado el registro patronal en el que la emisión guardada (EMA) lo lista, solo cuando aparece en uno solo; agrega a los registros patronales del emisor los que falten. Se salta a quien ya tiene ese registro, aparece en varios o tiene un movimiento IMSS posterior al periodo (un cambio o reingreso más reciente). No genera movimientos para el IDSE. Responde 400 si algún archivo de la emisión no se pudo leer (vuelva a descargarla con POST /v1/issuers/{id}/idse/sync) o si algún id de employees no es un empleado del emisor.
+//
+// POST /v1/idse_emisiones/{id}/align_registrations
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/align-idse-emision-registrations
+func (s *IdseEmisionesService) AlignRegistrations(ctx context.Context, id string, params *AlignIdseEmisionRegistrationsParams, opts ...RequestOption) (*IdseEmisionAlignment, error) {
+	out := new(IdseEmisionAlignment)
+	if err := s.c.do(ctx, "POST", "/v1/idse_emisiones/"+url.PathEscape(id)+"/align_registrations", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// File: Descargar un archivo de una emisión (EMA/EBA)
+//
+// Descarga uno de los archivos originales de la emisión (PDF de EMA, PDF de EBA o Excel) por el nombre listado en registrations[].files[].name.
+//
+// GET /v1/idse_emisiones/{id}/files/{name}
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/get-idse-emision-file
+func (s *IdseEmisionesService) File(ctx context.Context, id string, name string, opts ...RequestOption) (string, error) {
+	b, err := s.c.raw(ctx, "GET", "/v1/idse_emisiones/"+url.PathEscape(id)+"/files/"+url.PathEscape(name), nil, nil, false, opts)
+	return string(b), err
 }
 
 // EmployeeDeductionsService: Nómina (client.EmployeeDeductions).
@@ -3982,6 +4572,21 @@ func (s *InvoiceBatchesService) Get(ctx context.Context, id string, opts ...Requ
 	return out, nil
 }
 
+// Retry: Timbrar lo que falta de un lote
+//
+// Como «Timbrar las que faltan» en Facturar en lote: vuelve a timbrar en segundo plano las facturas del lote que fallaron o quedaron como borrador (cada una manda invoice.stamped o invoice.failed). Contesta el lote, ya timbrando (status processing). Uno que se está timbrando o sin facturas por timbrar contesta 409 batch_not_retryable. En pruebas cuentan contra las del día, como al crearlo.
+//
+// POST /v1/invoice_batches/{id}/retry
+//
+// https://fiscalisto.com/docs/api/referencia/lotes/retry-invoice-batch
+func (s *InvoiceBatchesService) Retry(ctx context.Context, id string, opts ...RequestOption) (*InvoiceBatch, error) {
+	out := new(InvoiceBatch)
+	if err := s.c.do(ctx, "POST", "/v1/invoice_batches/"+url.PathEscape(id)+"/retry", nil, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // TaxIdsService: Clientes (client.TaxIds).
 type TaxIdsService struct{ c *Client }
 
@@ -4911,6 +5516,111 @@ func (s *AttendanceService) UpdateRotation(ctx context.Context, id string, param
 	return out, nil
 }
 
+// GetSettings: Ver las reglas de asistencia
+//
+// Como Asistencia › Horario y reglas: la tolerancia, la jornada de la empresa, cómo llegan las horas extra a la nómina, los días festivos propios y cuánto se aceptan las marcas sin conexión.
+//
+// GET /v1/attendance/settings
+//
+// https://fiscalisto.com/docs/api/referencia/asistencia/get-attendance-settings
+func (s *AttendanceService) GetSettings(ctx context.Context, params *GetAttendanceSettingsParams, opts ...RequestOption) (*AttendanceSettings, error) {
+	out := new(AttendanceSettings)
+	if err := s.c.do(ctx, "GET", "/v1/attendance/settings", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// UpdateSettings: Cambiar las reglas de asistencia
+//
+// Cambia solo lo que manda. Son de toda la empresa: una llave limitada a algunos emisores no las cambia (issuer_not_allowed). Un horario que la ley no permite: 400 attendance_invalid.
+//
+// POST /v1/attendance/settings
+//
+// https://fiscalisto.com/docs/api/referencia/asistencia/update-attendance-settings
+func (s *AttendanceService) UpdateSettings(ctx context.Context, params *UpdateAttendanceSettingsParams, opts ...RequestOption) (*AttendanceSettings, error) {
+	out := new(AttendanceSettings)
+	if err := s.c.do(ctx, "POST", "/v1/attendance/settings", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ListSites: Listar lugares de asistencia
+//
+// Los lugares donde se marca (una planta, una tienda), con su ubicación y radio, su checador y los archivados. Todos en una página.
+//
+// GET /v1/attendance/sites
+//
+// https://fiscalisto.com/docs/api/referencia/asistencia/list-attendance-sites
+func (s *AttendanceService) ListSites(ctx context.Context, params *ListAttendanceSitesParams, opts ...RequestOption) (*AttendanceSiteList, error) {
+	out := new(AttendanceSiteList)
+	if err := s.c.do(ctx, "GET", "/v1/attendance/sites", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// CreateSite: Crear un lugar de asistencia
+//
+// Un lugar donde se marca: con latitude y longitude, las marcas por teléfono deben estar a menos de radius_m. Hasta 200.
+//
+// POST /v1/attendance/sites
+//
+// https://fiscalisto.com/docs/api/referencia/asistencia/create-attendance-site
+func (s *AttendanceService) CreateSite(ctx context.Context, params *CreateAttendanceSiteParams, opts ...RequestOption) (*AttendanceSite, error) {
+	out := new(AttendanceSite)
+	if err := s.c.do(ctx, "POST", "/v1/attendance/sites", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// UpdateSite: Actualizar un lugar de asistencia
+//
+// Cambia solo lo que manda; con archived: true lo archiva y su checador deja de funcionar.
+//
+// POST /v1/attendance/sites/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/asistencia/update-attendance-site
+func (s *AttendanceService) UpdateSite(ctx context.Context, id string, params *UpdateAttendanceSiteParams, opts ...RequestOption) (*AttendanceSite, error) {
+	out := new(AttendanceSite)
+	if err := s.c.do(ctx, "POST", "/v1/attendance/sites/"+url.PathEscape(id), params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// GetPerson: Ver la asistencia de un empleado
+//
+// Dónde marca un empleado (emp_…), su horario (el propio o el de la empresa), su rol de turnos y si puede marcar desde casa.
+//
+// GET /v1/attendance/people/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/asistencia/get-attendance-person
+func (s *AttendanceService) GetPerson(ctx context.Context, id string, opts ...RequestOption) (*AttendancePerson, error) {
+	out := new(AttendancePerson)
+	if err := s.c.do(ctx, "GET", "/v1/attendance/people/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// UpdatePerson: Cambiar la asistencia de un empleado
+//
+// Su lugar, su horario propio (null: el de la empresa), su rol de turnos (desde un día) o home office; lo que no mande queda igual.
+//
+// POST /v1/attendance/people/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/asistencia/update-attendance-person
+func (s *AttendanceService) UpdatePerson(ctx context.Context, id string, params *UpdateAttendancePersonParams, opts ...RequestOption) (*AttendancePerson, error) {
+	out := new(AttendancePerson)
+	if err := s.c.do(ctx, "POST", "/v1/attendance/people/"+url.PathEscape(id), params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // GetCalendar: Ver el calendario de turnos
 //
 // El turno de cada empleado cada día de un mes y de dónde sale: un cambio puesto en el calendario, su rol de turnos o su horario de la semana.
@@ -5739,6 +6449,21 @@ func (s *WarehousesService) List(ctx context.Context, params *ListWarehousesPara
 	return out, nil
 }
 
+// Create: Crear un almacén
+//
+// Otro almacén del emisor, de la Matriz o de una sucursal (una bodega, la tienda, consignación). En un emisor de la API, enciende «Varios almacenes por sucursal» (Inventario avanzado) si estaba apagado; en una empresa se enciende en Inventario › Configurar inventario (si no, 400 inventory_refused).
+//
+// POST /v1/warehouses
+//
+// https://fiscalisto.com/docs/api/referencia/inventario/create-warehouse
+func (s *WarehousesService) Create(ctx context.Context, params *CreateWarehouseParams, opts ...RequestOption) (*Warehouse, error) {
+	out := new(Warehouse)
+	if err := s.c.do(ctx, "POST", "/v1/warehouses", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // Get: Ver un almacén
 //
 // Un almacén del emisor.
@@ -5749,6 +6474,21 @@ func (s *WarehousesService) List(ctx context.Context, params *ListWarehousesPara
 func (s *WarehousesService) Get(ctx context.Context, id string, opts ...RequestOption) (*Warehouse, error) {
 	out := new(Warehouse)
 	if err := s.c.do(ctx, "GET", "/v1/warehouses/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Update: Actualizar un almacén
+//
+// Cambia solo lo que manda: su nombre, clave, tipo, si es el de su sucursal, o lo archiva (vacío; su historial queda). Su emisor y su sucursal no cambian.
+//
+// POST /v1/warehouses/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/inventario/update-warehouse
+func (s *WarehousesService) Update(ctx context.Context, id string, params *UpdateWarehouseParams, opts ...RequestOption) (*Warehouse, error) {
+	out := new(Warehouse)
+	if err := s.c.do(ctx, "POST", "/v1/warehouses/"+url.PathEscape(id), params, nil, true, out, opts); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -5853,12 +6593,57 @@ func (s *StockAdjustmentsService) Get(ctx context.Context, id string, opts ...Re
 	return out, nil
 }
 
+// Approve: Aprobar un ajuste
+//
+// Un ajuste que espera aprobación (status pending, hecho en la app con «Aprobar ajustes» encendido) pasa su paso; con el último se aplica (status applied). La llave actúa como quien la creó, con su acceso en la empresa: debe poder aprobar ese paso, y no el ajuste que esa persona hizo (team_permission_denied, inventory_refused).
+//
+// POST /v1/stock_adjustments/{id}/approve
+//
+// https://fiscalisto.com/docs/api/referencia/inventario/approve-stock-adjustment
+func (s *StockAdjustmentsService) Approve(ctx context.Context, id string, params *ApproveStockAdjustmentParams, opts ...RequestOption) (*StockAdjustment, error) {
+	out := new(StockAdjustment)
+	if err := s.c.do(ctx, "POST", "/v1/stock_adjustments/"+url.PathEscape(id)+"/approve", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Reject: Rechazar un ajuste
+//
+// Un ajuste que espera aprobación queda rechazado (status rejected): nada se mueve. La llave actúa como quien la creó, como al aprobar.
+//
+// POST /v1/stock_adjustments/{id}/reject
+//
+// https://fiscalisto.com/docs/api/referencia/inventario/reject-stock-adjustment
+func (s *StockAdjustmentsService) Reject(ctx context.Context, id string, params *RejectStockAdjustmentParams, opts ...RequestOption) (*StockAdjustment, error) {
+	out := new(StockAdjustment)
+	if err := s.c.do(ctx, "POST", "/v1/stock_adjustments/"+url.PathEscape(id)+"/reject", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Reverse: Deshacer un ajuste
+//
+// Lo que movió un ajuste aplicado regresa (status reversed), como «Deshacer» en la app. Uno que no está aplicado: 400 inventory_refused.
+//
+// POST /v1/stock_adjustments/{id}/reverse
+//
+// https://fiscalisto.com/docs/api/referencia/inventario/reverse-stock-adjustment
+func (s *StockAdjustmentsService) Reverse(ctx context.Context, id string, opts ...RequestOption) (*StockAdjustment, error) {
+	out := new(StockAdjustment)
+	if err := s.c.do(ctx, "POST", "/v1/stock_adjustments/"+url.PathEscape(id)+"/reverse", nil, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ProductionOrdersService: Inventario (client.ProductionOrders).
 type ProductionOrdersService struct{ c *Client }
 
 // Create: Crear una orden de producción
 //
-// Una orden en borrador (status draft) para producir quantity de un producto con receta: sus components salen de la receta (la hoja de costo de Compras › Costos y márgenes) con su merma y rendimiento, y sus other_costs se escalan a la cantidad. Nada se mueve hasta iniciarla. Enciende Producción en el inventario si estaba apagada. Un producto sin receta: 400 inventory_refused.
+// Una orden en borrador (status draft) para producir quantity de un producto con receta: sus components salen de la receta (la hoja de costo de Compras › Costos y márgenes) con su merma y rendimiento, y sus other_costs se escalan a la cantidad. Nada se mueve hasta iniciarla. En un emisor de la API, enciende Producción en el inventario si estaba apagada; en una empresa se enciende en Inventario › Configurar inventario (si no, 400 inventory_refused). Un producto sin receta: 400 inventory_refused.
 //
 // POST /v1/production_orders
 //
@@ -5942,6 +6727,1432 @@ func (s *ProductionOrdersService) Complete(ctx context.Context, id string, param
 func (s *ProductionOrdersService) Cancel(ctx context.Context, id string, opts ...RequestOption) (*ProductionOrder, error) {
 	out := new(ProductionOrder)
 	if err := s.c.do(ctx, "POST", "/v1/production_orders/"+url.PathEscape(id)+"/cancel", nil, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// PurchaseOrdersService: Órdenes de compra (client.PurchaseOrders).
+type PurchaseOrdersService struct{ c *Client }
+
+// Bulk: Enviar, cancelar o etiquetar varias
+//
+// Como elegir varias en la lista de la app: cada una va por su lado, y las que no se pueden (esperan aprobación, no tienen correo, ya llegó algo) vuelven en skipped con su motivo. Al cancelar con aviso, a cada proveedor le llega un solo correo con todas sus órdenes.
+//
+// POST /v1/purchase_orders/bulk
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/bulk-purchase-orders
+func (s *PurchaseOrdersService) Bulk(ctx context.Context, params *BulkPurchaseOrdersParams, opts ...RequestOption) (*PurchaseOrderBulkResult, error) {
+	out := new(PurchaseOrderBulkResult)
+	if err := s.c.do(ctx, "POST", "/v1/purchase_orders/bulk", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Create: Crear una orden de compra
+//
+// Una orden en borrador (status draft) para un proveedor (por su RFC), con lo que se le pide: cada producto de su catálogo con cantidad y precio antes de impuestos. Sin iva_rate ni IEPS, cada línea toma los de su producto; sin retenciones, las del proveedor. Si pasa del monto de las reglas de Configurar compras, o un precio sube más de lo permitido, necesita aprobación antes de enviarse (approval). En un emisor de la API, enciende Órdenes de compra si estaban apagadas; en una empresa se encienden en Compras › Configurar compras (si no, 400 inventory_refused). No la envía: POST /v1/purchase_orders/{id}/send.
+//
+// POST /v1/purchase_orders
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/create-purchase-order
+func (s *PurchaseOrdersService) Create(ctx context.Context, params *CreatePurchaseOrderParams, opts ...RequestOption) (*PurchaseOrder, error) {
+	out := new(PurchaseOrder)
+	if err := s.c.do(ctx, "POST", "/v1/purchase_orders", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// List: Listar órdenes de compra
+//
+// Las órdenes del emisor, las más recientes primero.
+//
+// GET /v1/purchase_orders
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/list-purchase-orders
+func (s *PurchaseOrdersService) List(ctx context.Context, params *ListPurchaseOrdersParams, opts ...RequestOption) (*Page[PurchaseOrder], error) {
+	return list[PurchaseOrder](ctx, s.c, "/v1/purchase_orders", params, "", opts)
+}
+
+// ListAutoPaging: Listar órdenes de compra, todos, página por página: for x, err := range …
+func (s *PurchaseOrdersService) ListAutoPaging(ctx context.Context, params *ListPurchaseOrdersParams, opts ...RequestOption) iter.Seq2[PurchaseOrder, error] {
+	return listAll[PurchaseOrder](ctx, s.c, "/v1/purchase_orders", params, opts)
+}
+
+// Get: Ver una orden de compra
+//
+// Una orden con sus líneas: lo pedido, lo que confirmó el proveedor, lo que llegó y lo que facturó.
+//
+// GET /v1/purchase_orders/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/get-purchase-order
+func (s *PurchaseOrdersService) Get(ctx context.Context, id string, opts ...RequestOption) (*PurchaseOrder, error) {
+	out := new(PurchaseOrder)
+	if err := s.c.do(ctx, "GET", "/v1/purchase_orders/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Update: Cambiar una orden de compra
+//
+// Guarda una nueva versión, aunque ya se haya enviado o recibido en parte: lo que no mande se queda como está, y lines (si las manda) reemplaza todas sus líneas (cada producto conserva su línea y lo que llegó de ella). Si ya llegó o se facturó algo, el proveedor, el almacén y la moneda no cambian y ninguna línea baja de lo recibido. Si el total sube de lo aprobado o un precio sube, vuelve a pedir aprobación. Una ya enviada pide change_reason si la empresa lo exige, y el proveedor ve la versión anterior hasta reenviarla.
+//
+// POST /v1/purchase_orders/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/update-purchase-order
+func (s *PurchaseOrdersService) Update(ctx context.Context, id string, params *UpdatePurchaseOrderParams, opts ...RequestOption) (*PurchaseOrder, error) {
+	out := new(PurchaseOrder)
+	if err := s.c.do(ctx, "POST", "/v1/purchase_orders/"+url.PathEscape(id), params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// RequestApproval: Pedir la aprobación
+//
+// La orden pasa a esperar aprobación (approval pending), con los pasos de Configurar compras › «Pasos de aprobación»: a quienes aprueban les llega el aviso. Una cerrada o cancelada: 400 inventory_refused.
+//
+// POST /v1/purchase_orders/{id}/request_approval
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/request-purchase-order-approval
+func (s *PurchaseOrdersService) RequestApproval(ctx context.Context, id string, opts ...RequestOption) (*PurchaseOrder, error) {
+	out := new(PurchaseOrder)
+	if err := s.c.do(ctx, "POST", "/v1/purchase_orders/"+url.PathEscape(id)+"/request_approval", nil, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Approve: Aprobar una orden de compra
+//
+// Aprueba el paso que espera; con el último, approval queda approved y ya se puede enviar. Como en la app, nadie aprueba una orden que hizo o cambió (tampoco la llave que la hizo), y un paso que nombra personas lo aprueban ellas. Una que no espera aprobación: 400 inventory_refused.
+//
+// POST /v1/purchase_orders/{id}/approve
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/approve-purchase-order
+func (s *PurchaseOrdersService) Approve(ctx context.Context, id string, params *ApprovePurchaseOrderParams, opts ...RequestOption) (*PurchaseOrder, error) {
+	out := new(PurchaseOrder)
+	if err := s.c.do(ctx, "POST", "/v1/purchase_orders/"+url.PathEscape(id)+"/approve", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Reject: Rechazar una orden de compra
+//
+// La regresa a quien la hizo (approval rejected) con note, que es obligatoria. Para volver a pedirla, cámbiela y pida la aprobación otra vez.
+//
+// POST /v1/purchase_orders/{id}/reject
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/reject-purchase-order
+func (s *PurchaseOrdersService) Reject(ctx context.Context, id string, params *RejectPurchaseOrderParams, opts ...RequestOption) (*PurchaseOrder, error) {
+	out := new(PurchaseOrder)
+	if err := s.c.do(ctx, "POST", "/v1/purchase_orders/"+url.PathEscape(id)+"/reject", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Send: Enviar una orden de compra
+//
+// Manda al proveedor un correo con su PDF y un enlace donde la confirma o propone cambios (status sent). Por omisión, a su correo en la orden y a sus contactos que reciben órdenes. Una que espera aprobación: 400 inventory_refused. En pruebas solo se envía a las personas de su empresa.
+//
+// POST /v1/purchase_orders/{id}/send
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/send-purchase-order
+func (s *PurchaseOrdersService) Send(ctx context.Context, id string, params *SendPurchaseOrderParams, opts ...RequestOption) (*PurchaseOrder, error) {
+	out := new(PurchaseOrder)
+	if err := s.c.do(ctx, "POST", "/v1/purchase_orders/"+url.PathEscape(id)+"/send", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Close: Cerrar una orden de compra
+//
+// Lo que falta ya no llegará: se cierra con lo recibido (status closed), o se cancela si no llegó nada. Una sin nada pendiente: 400 inventory_refused.
+//
+// POST /v1/purchase_orders/{id}/close
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/close-purchase-order
+func (s *PurchaseOrdersService) Close(ctx context.Context, id string, params *ClosePurchaseOrderParams, opts ...RequestOption) (*PurchaseOrder, error) {
+	out := new(PurchaseOrder)
+	if err := s.c.do(ctx, "POST", "/v1/purchase_orders/"+url.PathEscape(id)+"/close", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Cancel: Cancelar una orden de compra
+//
+// Una a la que no ha llegado nada (status canceled). Si ya se envió, pide reason cuando la empresa lo exige, y al proveedor se le avisa por correo según Configurar compras (con «Preguntar cada vez», solo con notify_supplier). Si ya llegó algo: use close.
+//
+// POST /v1/purchase_orders/{id}/cancel
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/cancel-purchase-order
+func (s *PurchaseOrdersService) Cancel(ctx context.Context, id string, params *CancelPurchaseOrderParams, opts ...RequestOption) (*PurchaseOrder, error) {
+	out := new(PurchaseOrder)
+	if err := s.c.do(ctx, "POST", "/v1/purchase_orders/"+url.PathEscape(id)+"/cancel", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Reopen: Reabrir una orden de compra
+//
+// Una cerrada o cancelada vuelve a esperar lo que le falta (sent o partially_received), o a borrador si nunca se envió.
+//
+// POST /v1/purchase_orders/{id}/reopen
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/reopen-purchase-order
+func (s *PurchaseOrdersService) Reopen(ctx context.Context, id string, opts ...RequestOption) (*PurchaseOrder, error) {
+	out := new(PurchaseOrder)
+	if err := s.c.do(ctx, "POST", "/v1/purchase_orders/"+url.PathEscape(id)+"/reopen", nil, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// AcceptChanges: Aceptar los cambios del proveedor
+//
+// Lo que el proveedor propuso en su página (supplier_response changes: cantidades, fechas, precios) se vuelve la orden.
+//
+// POST /v1/purchase_orders/{id}/accept_changes
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/accept-purchase-order-changes
+func (s *PurchaseOrdersService) AcceptChanges(ctx context.Context, id string, opts ...RequestOption) (*PurchaseOrder, error) {
+	out := new(PurchaseOrder)
+	if err := s.c.do(ctx, "POST", "/v1/purchase_orders/"+url.PathEscape(id)+"/accept_changes", nil, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Comment: Comentar una orden de compra
+//
+// Un comentario para su equipo en el historial de la orden (el proveedor no lo ve).
+//
+// POST /v1/purchase_orders/{id}/comments
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/comment-purchase-order
+func (s *PurchaseOrdersService) Comment(ctx context.Context, id string, params *CommentPurchaseOrderParams, opts ...RequestOption) (*PurchaseOrderHistoryEntry, error) {
+	out := new(PurchaseOrderHistoryEntry)
+	if err := s.c.do(ctx, "POST", "/v1/purchase_orders/"+url.PathEscape(id)+"/comments", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// History: Ver el historial de una orden de compra
+//
+// Todo lo que pasó con la orden y sus comentarios, lo más reciente primero.
+//
+// GET /v1/purchase_orders/{id}/history
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/list-purchase-order-history
+func (s *PurchaseOrdersService) History(ctx context.Context, id string, params *ListPurchaseOrderHistoryParams, opts ...RequestOption) (*Page[PurchaseOrderHistoryEntry], error) {
+	return list[PurchaseOrderHistoryEntry](ctx, s.c, "/v1/purchase_orders/"+url.PathEscape(id)+"/history", params, "", opts)
+}
+
+// HistoryAutoPaging: Ver el historial de una orden de compra, todos, página por página: for x, err := range …
+func (s *PurchaseOrdersService) HistoryAutoPaging(ctx context.Context, id string, params *ListPurchaseOrderHistoryParams, opts ...RequestOption) iter.Seq2[PurchaseOrderHistoryEntry, error] {
+	return listAll[PurchaseOrderHistoryEntry](ctx, s.c, "/v1/purchase_orders/"+url.PathEscape(id)+"/history", params, opts)
+}
+
+// Receive: Recibir una orden de compra
+//
+// Lo que llegó de cada línea, sin su factura: entra al almacén de la orden a su precio (y su lote o series, si el producto los lleva), y la orden queda partially_received o received. Cuando llegue la factura del proveedor con las descargas del SAT o el buzón, se liga sola y se compara con la orden. Una que espera aprobación: 400 inventory_refused.
+//
+// POST /v1/purchase_orders/{id}/receive
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/receive-purchase-order
+func (s *PurchaseOrdersService) Receive(ctx context.Context, id string, params *ReceivePurchaseOrderParams, opts ...RequestOption) (*PurchaseOrder, error) {
+	out := new(PurchaseOrder)
+	if err := s.c.do(ctx, "POST", "/v1/purchase_orders/"+url.PathEscape(id)+"/receive", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// GetPaymentPlan: Ver el plan de pagos de una orden
+//
+// En cuántas partes factura el proveedor la orden y cuándo se paga cada una, con lo facturado de cada parte y los CFDI de la orden (y lo que les falta según el SAT). Sin plan, steps es []. Necesita el permiso de costos (inventario:costos).
+//
+// GET /v1/purchase_orders/{id}/payment_plan
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/get-purchase-order-payment-plan
+func (s *PurchaseOrdersService) GetPaymentPlan(ctx context.Context, id string, opts ...RequestOption) (*PurchaseOrderPaymentPlan, error) {
+	out := new(PurchaseOrderPaymentPlan)
+	if err := s.c.do(ctx, "GET", "/v1/purchase_orders/"+url.PathEscape(id)+"/payment_plan", nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// SetPaymentPlan: Poner el plan de pagos de una orden
+//
+// Reemplaza el plan de pagos de la orden: steps (deben sumar el total, o terminar con share rest) o template (un plan listo o de la empresa). Un anticipo se paga antes de la entrega. Queda en el historial; for_supplier lo deja como el plan de sus próximas órdenes con ese proveedor.
+//
+// POST /v1/purchase_orders/{id}/payment_plan
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/set-purchase-order-payment-plan
+func (s *PurchaseOrdersService) SetPaymentPlan(ctx context.Context, id string, params *SetPurchaseOrderPaymentPlanParams, opts ...RequestOption) (*PurchaseOrderPaymentPlan, error) {
+	out := new(PurchaseOrderPaymentPlan)
+	if err := s.c.do(ctx, "POST", "/v1/purchase_orders/"+url.PathEscape(id)+"/payment_plan", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// DeletePaymentPlan: Quitar el plan de pagos de una orden
+//
+// La orden se factura y se paga conforme llega (las fechas de pago del Portal de proveedores).
+//
+// DELETE /v1/purchase_orders/{id}/payment_plan
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/delete-purchase-order-payment-plan
+func (s *PurchaseOrdersService) DeletePaymentPlan(ctx context.Context, id string, opts ...RequestOption) (*PurchaseOrderPaymentPlan, error) {
+	out := new(PurchaseOrderPaymentPlan)
+	if err := s.c.do(ctx, "DELETE", "/v1/purchase_orders/"+url.PathEscape(id)+"/payment_plan", nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ListInvoices: Listar los CFDI de una orden
+//
+// Las facturas recibidas de la orden: las de sus recepciones, las del Portal de proveedores, las que encontró Fiscalisto (anticipos, aplicaciones, servicios con el folio de la orden) y las vinculadas a mano, con sus notas de crédito y aplicaciones.
+//
+// GET /v1/purchase_orders/{id}/invoices
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/list-purchase-order-invoices
+func (s *PurchaseOrdersService) ListInvoices(ctx context.Context, id string, opts ...RequestOption) (*PurchaseOrderInvoiceList, error) {
+	out := new(PurchaseOrderInvoiceList)
+	if err := s.c.do(ctx, "GET", "/v1/purchase_orders/"+url.PathEscape(id)+"/invoices", nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// LinkInvoice: Vincular una factura a una orden
+//
+// Como «Vincular factura»: una factura recibida del proveedor de la orden a su RFC que no llegó por su recepción ni por el portal (un CFDI de anticipo, una aplicación, la de un servicio). Una que ya es de otra orden, 400 inventory_refused. Contesta los CFDI de la orden.
+//
+// POST /v1/purchase_orders/{id}/invoices
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/link-purchase-order-invoice
+func (s *PurchaseOrdersService) LinkInvoice(ctx context.Context, id string, params *LinkPurchaseOrderInvoiceParams, opts ...RequestOption) (*PurchaseOrderInvoiceList, error) {
+	out := new(PurchaseOrderInvoiceList)
+	if err := s.c.do(ctx, "POST", "/v1/purchase_orders/"+url.PathEscape(id)+"/invoices", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// UnlinkInvoice: Desvincular una factura de una orden
+//
+// Solo las vinculadas (a mano o por Fiscalisto): las de una recepción o del portal se quitan desde ahí (400 inventory_refused). Contesta los CFDI de la orden.
+//
+// DELETE /v1/purchase_orders/{id}/invoices/{uuid}
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/unlink-purchase-order-invoice
+func (s *PurchaseOrdersService) UnlinkInvoice(ctx context.Context, id string, uuid string, opts ...RequestOption) (*PurchaseOrderInvoiceList, error) {
+	out := new(PurchaseOrderInvoiceList)
+	if err := s.c.do(ctx, "DELETE", "/v1/purchase_orders/"+url.PathEscape(id)+"/invoices/"+url.PathEscape(uuid), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ListLinkableInvoices: Listar las facturas que se pueden vincular
+//
+// Las facturas recibidas del proveedor de la orden (I o E, desde 90 días antes de la orden) que aún no son suyas; other_purchase_order dice si ya son de otra.
+//
+// GET /v1/purchase_orders/{id}/linkable_invoices
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/list-purchase-order-linkable-invoices
+func (s *PurchaseOrdersService) ListLinkableInvoices(ctx context.Context, id string, opts ...RequestOption) (*PurchaseOrderLinkableInvoiceList, error) {
+	out := new(PurchaseOrderLinkableInvoiceList)
+	if err := s.c.do(ctx, "GET", "/v1/purchase_orders/"+url.PathEscape(id)+"/linkable_invoices", nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ListDifferences: Listar las diferencias con el proveedor
+//
+// Las diferencias abiertas de las facturas del proveedor con la orden (precio, cantidad, no recibido…): se retienen de su pago. Se resuelven en la factura: POST /v1/supplier_invoices/{id}/accept_differences, o con su nota de crédito.
+//
+// GET /v1/purchase_orders/{id}/differences
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/list-purchase-order-differences
+func (s *PurchaseOrdersService) ListDifferences(ctx context.Context, id string, opts ...RequestOption) (*PurchaseOrderDifferenceList, error) {
+	out := new(PurchaseOrderDifferenceList)
+	if err := s.c.do(ctx, "GET", "/v1/purchase_orders/"+url.PathEscape(id)+"/differences", nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// GetProjects: Ver a qué proyectos va una orden
+//
+// El proyecto de la orden, las partes de sus líneas que van a otros, y cuánto de ella es de cada uno.
+//
+// GET /v1/purchase_orders/{id}/projects
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/get-purchase-order-projects
+func (s *PurchaseOrdersService) GetProjects(ctx context.Context, id string, opts ...RequestOption) (*PurchaseOrderProjects, error) {
+	out := new(PurchaseOrderProjects)
+	if err := s.c.do(ctx, "GET", "/v1/purchase_orders/"+url.PathEscape(id)+"/projects", nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// SetProjects: Repartir una orden entre proyectos
+//
+// Reemplaza el reparto: project para toda la orden (o lo que lines no reparta; null ninguno) y lines para partes de líneas, cada una con su cantidad o lo que quede.
+//
+// POST /v1/purchase_orders/{id}/projects
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/set-purchase-order-projects
+func (s *PurchaseOrdersService) SetProjects(ctx context.Context, id string, params *SetPurchaseOrderProjectsParams, opts ...RequestOption) (*PurchaseOrderProjects, error) {
+	out := new(PurchaseOrderProjects)
+	if err := s.c.do(ctx, "POST", "/v1/purchase_orders/"+url.PathEscape(id)+"/projects", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// DirectPurchasesService: Órdenes de compra (client.DirectPurchases).
+type DirectPurchasesService struct{ c *Client }
+
+// Create: Registrar una compra
+//
+// Algo ya comprado y pagado (el mercado, una tienda, una nota a mano): una orden que nunca se envía (direct true), que llega completa ahora al precio pagado. Con no_invoice false espera su factura y se liga sola cuando llega; con true no es deducible y queda cerrada.
+//
+// POST /v1/direct_purchases
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/create-direct-purchase
+func (s *DirectPurchasesService) Create(ctx context.Context, params *CreateDirectPurchaseParams, opts ...RequestOption) (*PurchaseOrder, error) {
+	out := new(PurchaseOrder)
+	if err := s.c.do(ctx, "POST", "/v1/direct_purchases", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// PurchaseOrderPaymentsService: Órdenes de compra (client.PurchaseOrderPayments).
+type PurchaseOrderPaymentsService struct{ c *Client }
+
+// Create: Registrar un pago de una orden
+//
+// Un pago al proveedor contra la orden: los parciales se suman en amount_paid y payment_status. Solo en los estados de orden que Configurar compras › Pagos acepta, sin pasar de lo que falta (salvo que la empresa lo permita). No mueve dinero: para pagar por SPEI use Pagos a proveedores.
+//
+// POST /v1/purchase_orders/{id}/payments
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/create-purchase-order-payment
+func (s *PurchaseOrderPaymentsService) Create(ctx context.Context, id string, params *CreatePurchaseOrderPaymentParams, opts ...RequestOption) (*PurchaseOrderPayment, error) {
+	out := new(PurchaseOrderPayment)
+	if err := s.c.do(ctx, "POST", "/v1/purchase_orders/"+url.PathEscape(id)+"/payments", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// List: Listar los pagos de una orden
+//
+// Todos los pagos registrados en la orden, también los anulados, el más reciente primero.
+//
+// GET /v1/purchase_orders/{id}/payments
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/list-purchase-order-payments
+func (s *PurchaseOrderPaymentsService) List(ctx context.Context, id string, params *ListPurchaseOrderPaymentsParams, opts ...RequestOption) (*PurchaseOrderPaymentList, error) {
+	out := new(PurchaseOrderPaymentList)
+	if err := s.c.do(ctx, "GET", "/v1/purchase_orders/"+url.PathEscape(id)+"/payments", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Cancel: Anular un pago de una orden
+//
+// Un pago registrado por error deja de contar (status voided) y se queda en el historial con su motivo.
+//
+// POST /v1/purchase_orders/{id}/payments/{payment}/void
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/void-purchase-order-payment
+func (s *PurchaseOrderPaymentsService) Cancel(ctx context.Context, id string, payment string, params *VoidPurchaseOrderPaymentParams, opts ...RequestOption) (*PurchaseOrderPayment, error) {
+	out := new(PurchaseOrderPayment)
+	if err := s.c.do(ctx, "POST", "/v1/purchase_orders/"+url.PathEscape(id)+"/payments/"+url.PathEscape(payment)+"/void", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// PurchaseApprovalStepsService: Órdenes de compra (client.PurchaseApprovalSteps).
+type PurchaseApprovalStepsService struct{ c *Client }
+
+// Get: Ver los pasos de aprobación de compras
+//
+// Los «Pasos de aprobación» de las órdenes de compra de la empresa (Configurar compras): en qué orden y quién aprueba una orden antes de enviarla. Solo de una empresa (un emisor propio): un emisor de la API no tiene equipo (400 issuer_has_no_team).
+//
+// GET /v1/purchase_approval_steps
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/get-purchase-approval-steps
+func (s *PurchaseApprovalStepsService) Get(ctx context.Context, params *GetPurchaseApprovalStepsParams, opts ...RequestOption) (*PurchaseApprovalSteps, error) {
+	out := new(PurchaseApprovalSteps)
+	if err := s.c.do(ctx, "GET", "/v1/purchase_approval_steps", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Update: Cambiar los pasos de aprobación de compras
+//
+// Reemplaza todos los pasos, como «Guardar» en Configurar compras: las órdenes que ya esperan conservan los suyos. Son de toda la empresa: necesita una llave de todos sus RFC y que quien creó la llave pueda configurar compras (inventario:configurar).
+//
+// POST /v1/purchase_approval_steps
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/set-purchase-approval-steps
+func (s *PurchaseApprovalStepsService) Update(ctx context.Context, params *SetPurchaseApprovalStepsParams, opts ...RequestOption) (*PurchaseApprovalSteps, error) {
+	out := new(PurchaseApprovalSteps)
+	if err := s.c.do(ctx, "POST", "/v1/purchase_approval_steps", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// PurchaseProjectsService: Órdenes de compra (client.PurchaseProjects).
+type PurchaseProjectsService struct{ c *Client }
+
+// List: Listar los proyectos de compras
+//
+// Los proyectos de la empresa, los en curso primero, con lo pedido, en borrador y recibido de las órdenes de este emisor.
+//
+// GET /v1/purchase_projects
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/list-purchase-projects
+func (s *PurchaseProjectsService) List(ctx context.Context, params *ListPurchaseProjectsParams, opts ...RequestOption) (*PurchaseProjectList, error) {
+	out := new(PurchaseProjectList)
+	if err := s.c.do(ctx, "GET", "/v1/purchase_projects", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Create: Crear un proyecto de compras
+//
+// Un proyecto nuevo (su nombre no se repite en la empresa), para repartirle órdenes con POST /v1/purchase_orders/{id}/projects.
+//
+// POST /v1/purchase_projects
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/create-purchase-project
+func (s *PurchaseProjectsService) Create(ctx context.Context, params *CreatePurchaseProjectParams, opts ...RequestOption) (*PurchaseProject, error) {
+	out := new(PurchaseProject)
+	if err := s.c.do(ctx, "POST", "/v1/purchase_projects", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Get: Ver un proyecto de compras
+//
+// Un proyecto con lo pedido, en borrador y recibido de las órdenes de este emisor.
+//
+// GET /v1/purchase_projects/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/get-purchase-project
+func (s *PurchaseProjectsService) Get(ctx context.Context, id string, opts ...RequestOption) (*PurchaseProject, error) {
+	out := new(PurchaseProject)
+	if err := s.c.do(ctx, "GET", "/v1/purchase_projects/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Update: Cambiar un proyecto de compras
+//
+// Lo que mande cambia; lo demás se queda. status done o canceled lo cierra (sus órdenes siguen en él).
+//
+// POST /v1/purchase_projects/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/update-purchase-project
+func (s *PurchaseProjectsService) Update(ctx context.Context, id string, params *UpdatePurchaseProjectParams, opts ...RequestOption) (*PurchaseProject, error) {
+	out := new(PurchaseProject)
+	if err := s.c.do(ctx, "POST", "/v1/purchase_projects/"+url.PathEscape(id), params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Delete: Borrar un proyecto de compras
+//
+// Como «Borrar proyecto»: sus órdenes se quedan como están, sin él.
+//
+// DELETE /v1/purchase_projects/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/delete-purchase-project
+func (s *PurchaseProjectsService) Delete(ctx context.Context, id string, opts ...RequestOption) (*Deleted, error) {
+	out := new(Deleted)
+	if err := s.c.do(ctx, "DELETE", "/v1/purchase_projects/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// PurchaseSchedulesService: Órdenes de compra (client.PurchaseSchedules).
+type PurchaseSchedulesService struct{ c *Client }
+
+// List: Listar las compras frecuentes
+//
+// Las compras frecuentes de los almacenes del emisor, la que sigue primero (las pausadas al final).
+//
+// GET /v1/purchase_schedules
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/list-purchase-schedules
+func (s *PurchaseSchedulesService) List(ctx context.Context, params *ListPurchaseSchedulesParams, opts ...RequestOption) (*PurchaseScheduleList, error) {
+	out := new(PurchaseScheduleList)
+	if err := s.c.do(ctx, "GET", "/v1/purchase_schedules", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Create: Crear una compra frecuente
+//
+// Lo mismo al mismo proveedor en sus días: action remind avisa que toca pedir; draft hace la orden en borrador. Corre cada mañana a las 8 (hora de la Ciudad de México).
+//
+// POST /v1/purchase_schedules
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/create-purchase-schedule
+func (s *PurchaseSchedulesService) Create(ctx context.Context, params *CreatePurchaseScheduleParams, opts ...RequestOption) (*PurchaseSchedule, error) {
+	out := new(PurchaseSchedule)
+	if err := s.c.do(ctx, "POST", "/v1/purchase_schedules", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Get: Ver una compra frecuente
+//
+// Una compra frecuente con su próxima fecha, la última orden que hizo y lo que costaría.
+//
+// GET /v1/purchase_schedules/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/get-purchase-schedule
+func (s *PurchaseSchedulesService) Get(ctx context.Context, id string, opts ...RequestOption) (*PurchaseSchedule, error) {
+	out := new(PurchaseSchedule)
+	if err := s.c.do(ctx, "GET", "/v1/purchase_schedules/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Update: Cambiar una compra frecuente
+//
+// Lo que mande cambia; lo demás se queda. paused true la pausa; false la vuelve a programar.
+//
+// POST /v1/purchase_schedules/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/update-purchase-schedule
+func (s *PurchaseSchedulesService) Update(ctx context.Context, id string, params *UpdatePurchaseScheduleParams, opts ...RequestOption) (*PurchaseSchedule, error) {
+	out := new(PurchaseSchedule)
+	if err := s.c.do(ctx, "POST", "/v1/purchase_schedules/"+url.PathEscape(id), params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Delete: Borrar una compra frecuente
+//
+// Deja de correr; las órdenes que ya hizo se quedan.
+//
+// DELETE /v1/purchase_schedules/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/delete-purchase-schedule
+func (s *PurchaseSchedulesService) Delete(ctx context.Context, id string, opts ...RequestOption) (*Deleted, error) {
+	out := new(Deleted)
+	if err := s.c.do(ctx, "DELETE", "/v1/purchase_schedules/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Start: Comenzar el pedido de una compra frecuente
+//
+// Como «Comenzar pedido»: hace ahora su orden en borrador, cada producto al último precio del proveedor, para cambiarla y enviarla.
+//
+// POST /v1/purchase_schedules/{id}/start
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/start-purchase-schedule
+func (s *PurchaseSchedulesService) Start(ctx context.Context, id string, opts ...RequestOption) (*PurchaseOrder, error) {
+	out := new(PurchaseOrder)
+	if err := s.c.do(ctx, "POST", "/v1/purchase_schedules/"+url.PathEscape(id)+"/start", nil, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// SupplierPortalSettingsService: Portal de proveedores (client.SupplierPortalSettings).
+type SupplierPortalSettingsService struct{ c *Client }
+
+// Get: Ver la configuración del portal
+//
+// Si el portal del RFC del emisor está encendido, su mensaje, su correo de contacto y sus reglas (Requisitos y reglas).
+//
+// GET /v1/supplier_portal_settings
+//
+// https://fiscalisto.com/docs/api/referencia/portal-de-proveedores/get-supplier-portal-settings
+func (s *SupplierPortalSettingsService) Get(ctx context.Context, params *GetSupplierPortalSettingsParams, opts ...RequestOption) (*SupplierPortalSettings, error) {
+	out := new(SupplierPortalSettings)
+	if err := s.c.do(ctx, "GET", "/v1/supplier_portal_settings", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Update: Cambiar la configuración del portal
+//
+// Enciende o pausa el portal, cambia su mensaje y sus reglas (solo las que mande; se revisan como en la app) o agrega un conjunto listo de requisitos. Pide que quien creó la llave pueda configurar el portal (proveedores:configurar).
+//
+// POST /v1/supplier_portal_settings
+//
+// https://fiscalisto.com/docs/api/referencia/portal-de-proveedores/update-supplier-portal-settings
+func (s *SupplierPortalSettingsService) Update(ctx context.Context, params *UpdateSupplierPortalSettingsParams, opts ...RequestOption) (*SupplierPortalSettings, error) {
+	out := new(SupplierPortalSettings)
+	if err := s.c.do(ctx, "POST", "/v1/supplier_portal_settings", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// SupplierPortalRequirementsService: Portal de proveedores (client.SupplierPortalRequirements).
+type SupplierPortalRequirementsService struct{ c *Client }
+
+// List: Listar los requisitos del portal
+//
+// Lo que el portal pide a los proveedores: documentos y datos, en su alta y con cada factura.
+//
+// GET /v1/supplier_portal_requirements
+//
+// https://fiscalisto.com/docs/api/referencia/portal-de-proveedores/list-supplier-portal-requirements
+func (s *SupplierPortalRequirementsService) List(ctx context.Context, params *ListSupplierPortalRequirementsParams, opts ...RequestOption) (*SupplierPortalRequirementList, error) {
+	out := new(SupplierPortalRequirementList)
+	if err := s.c.do(ctx, "GET", "/v1/supplier_portal_requirements", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Create: Pedir algo nuevo en el portal
+//
+// Un documento (preset) o un dato (field_type) que se pide en el alta o con cada factura, a quién y cada cuánto vence.
+//
+// POST /v1/supplier_portal_requirements
+//
+// https://fiscalisto.com/docs/api/referencia/portal-de-proveedores/create-supplier-portal-requirement
+func (s *SupplierPortalRequirementsService) Create(ctx context.Context, params *CreateSupplierPortalRequirementParams, opts ...RequestOption) (*SupplierPortalRequirement, error) {
+	out := new(SupplierPortalRequirement)
+	if err := s.c.do(ctx, "POST", "/v1/supplier_portal_requirements", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Update: Cambiar un requisito del portal
+//
+// Lo que mande cambia; lo demás se queda.
+//
+// POST /v1/supplier_portal_requirements/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/portal-de-proveedores/update-supplier-portal-requirement
+func (s *SupplierPortalRequirementsService) Update(ctx context.Context, id string, params *UpdateSupplierPortalRequirementParams, opts ...RequestOption) (*SupplierPortalRequirement, error) {
+	out := new(SupplierPortalRequirement)
+	if err := s.c.do(ctx, "POST", "/v1/supplier_portal_requirements/"+url.PathEscape(id), params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Delete: Dejar de pedir un requisito
+//
+// Deja de pedirse a todos los proveedores; lo que ya subieron se queda.
+//
+// DELETE /v1/supplier_portal_requirements/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/portal-de-proveedores/delete-supplier-portal-requirement
+func (s *SupplierPortalRequirementsService) Delete(ctx context.Context, id string, opts ...RequestOption) (*Deleted, error) {
+	out := new(Deleted)
+	if err := s.c.do(ctx, "DELETE", "/v1/supplier_portal_requirements/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// PortalSuppliersService: Portal de proveedores (client.PortalSuppliers).
+type PortalSuppliersService struct{ c *Client }
+
+// ListRequirements: Ver lo que subió un proveedor
+//
+// Los requisitos del alta que le aplican al proveedor y lo que subió de cada uno, con su revisión.
+//
+// GET /v1/portal_suppliers/{id}/requirements
+//
+// https://fiscalisto.com/docs/api/referencia/portal-de-proveedores/list-portal-supplier-requirements
+func (s *PortalSuppliersService) ListRequirements(ctx context.Context, id string, opts ...RequestOption) (*PortalSupplierRequirementList, error) {
+	out := new(PortalSupplierRequirementList)
+	if err := s.c.do(ctx, "GET", "/v1/portal_suppliers/"+url.PathEscape(id)+"/requirements", nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ApproveRequirement: Aprobar lo que subió un proveedor
+//
+// Aprueba lo que subió para ese requisito (srq_…). Pide que quien creó la llave pueda revisar proveedores (proveedores:revisar). Contesta sus requisitos.
+//
+// POST /v1/portal_suppliers/{id}/requirements/{requirement}/approve
+//
+// https://fiscalisto.com/docs/api/referencia/portal-de-proveedores/approve-portal-supplier-requirement
+func (s *PortalSuppliersService) ApproveRequirement(ctx context.Context, id string, requirement string, params *ApprovePortalSupplierRequirementParams, opts ...RequestOption) (*PortalSupplierRequirementList, error) {
+	out := new(PortalSupplierRequirementList)
+	if err := s.c.do(ctx, "POST", "/v1/portal_suppliers/"+url.PathEscape(id)+"/requirements/"+url.PathEscape(requirement)+"/approve", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// RejectRequirement: Rechazar lo que subió un proveedor
+//
+// Lo rechaza con su motivo (note): al proveedor le llega por correo para subirlo de nuevo. En pruebas el correo solo va a la gente de su Cuenta API. Contesta sus requisitos.
+//
+// POST /v1/portal_suppliers/{id}/requirements/{requirement}/reject
+//
+// https://fiscalisto.com/docs/api/referencia/portal-de-proveedores/reject-portal-supplier-requirement
+func (s *PortalSuppliersService) RejectRequirement(ctx context.Context, id string, requirement string, params *RejectPortalSupplierRequirementParams, opts ...RequestOption) (*PortalSupplierRequirementList, error) {
+	out := new(PortalSupplierRequirementList)
+	if err := s.c.do(ctx, "POST", "/v1/portal_suppliers/"+url.PathEscape(id)+"/requirements/"+url.PathEscape(requirement)+"/reject", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// List: Listar proveedores del portal
+//
+// Los proveedores invitados o registrados en el Portal de proveedores del emisor, los más recientes primero: su alta, sus documentos, la cuenta a la que se le paga y su calificación.
+//
+// GET /v1/portal_suppliers
+//
+// https://fiscalisto.com/docs/api/referencia/portal-de-proveedores/list-portal-suppliers
+func (s *PortalSuppliersService) List(ctx context.Context, params *ListPortalSuppliersParams, opts ...RequestOption) (*Page[PortalSupplier], error) {
+	return list[PortalSupplier](ctx, s.c, "/v1/portal_suppliers", params, "", opts)
+}
+
+// ListAutoPaging: Listar proveedores del portal, todos, página por página: for x, err := range …
+func (s *PortalSuppliersService) ListAutoPaging(ctx context.Context, params *ListPortalSuppliersParams, opts ...RequestOption) iter.Seq2[PortalSupplier, error] {
+	return listAll[PortalSupplier](ctx, s.c, "/v1/portal_suppliers", params, opts)
+}
+
+// Invite: Invitar un proveedor al portal
+//
+// Como «Invitar proveedores» en la app: lo da de alta en el portal del emisor y, con send (por omisión), le manda la invitación a sus correos para que suba sus documentos y su cuenta. Uno que ya estaba contesta ese mismo proveedor (y le vuelve a mandar la invitación con send).
+//
+// POST /v1/portal_suppliers
+//
+// https://fiscalisto.com/docs/api/referencia/portal-de-proveedores/invite-portal-supplier
+func (s *PortalSuppliersService) Invite(ctx context.Context, params *InvitePortalSupplierParams, opts ...RequestOption) (*PortalSupplier, error) {
+	out := new(PortalSupplier)
+	if err := s.c.do(ctx, "POST", "/v1/portal_suppliers", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Get: Ver un proveedor del portal
+//
+// Su alta, sus documentos, su cuenta bancaria y su calificación por partes.
+//
+// GET /v1/portal_suppliers/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/portal-de-proveedores/get-portal-supplier
+func (s *PortalSuppliersService) Get(ctx context.Context, id string, opts ...RequestOption) (*PortalSupplier, error) {
+	out := new(PortalSupplier)
+	if err := s.c.do(ctx, "GET", "/v1/portal_suppliers/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Decide: Aprobar, rechazar o suspender un proveedor
+//
+// Su alta, como en la app: approve la aprueba si ya tiene todos sus documentos (un alta incompleta solo la aprueba en la app quien configura el portal); reject y suspend piden el motivo, que el proveedor ve; reactivate lo vuelve a activar. Llega portal_supplier.approved al aprobarlo.
+//
+// POST /v1/portal_suppliers/{id}/decision
+//
+// https://fiscalisto.com/docs/api/referencia/portal-de-proveedores/decide-portal-supplier
+func (s *PortalSuppliersService) Decide(ctx context.Context, id string, params *DecidePortalSupplierParams, opts ...RequestOption) (*PortalSupplier, error) {
+	out := new(PortalSupplier)
+	if err := s.c.do(ctx, "POST", "/v1/portal_suppliers/"+url.PathEscape(id)+"/decision", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// RejectBankAccount: Rechazar la cuenta bancaria nueva de un proveedor
+//
+// No se le paga a la cuenta nueva que dio el proveedor; si tenía una aprobada, se le sigue pagando ahí. Se le avisa por correo. Aprobar una cuenta se hace en la app: deja salir dinero a ella, así que una persona confirma quién es.
+//
+// POST /v1/portal_suppliers/{id}/reject_bank_account
+//
+// https://fiscalisto.com/docs/api/referencia/portal-de-proveedores/reject-portal-supplier-bank-account
+func (s *PortalSuppliersService) RejectBankAccount(ctx context.Context, id string, params *RejectPortalSupplierBankAccountParams, opts ...RequestOption) (*PortalSupplier, error) {
+	out := new(PortalSupplier)
+	if err := s.c.do(ctx, "POST", "/v1/portal_suppliers/"+url.PathEscape(id)+"/reject_bank_account", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// PaymentPlanTemplatesService: Órdenes de compra (client.PaymentPlanTemplates).
+type PaymentPlanTemplatesService struct{ c *Client }
+
+// List: Listar los planes de pago
+//
+// Los planes listos de Fiscalisto (built_in) y los de la empresa (Configurar compras › Planes de pago), para template en POST /v1/purchase_orders/{id}/payment_plan.
+//
+// GET /v1/payment_plan_templates
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/list-payment-plan-templates
+func (s *PaymentPlanTemplatesService) List(ctx context.Context, params *ListPaymentPlanTemplatesParams, opts ...RequestOption) (*PaymentPlanTemplateList, error) {
+	out := new(PaymentPlanTemplateList)
+	if err := s.c.do(ctx, "GET", "/v1/payment_plan_templates", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Create: Guardar un plan de pagos de la empresa
+//
+// Agrega un plan a los de la empresa, o reemplaza el que tiene ese nombre. Son de toda la empresa: necesita una llave de todos sus RFC y, en una empresa, que quien creó la llave pueda configurar compras (inventario:configurar).
+//
+// POST /v1/payment_plan_templates
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/save-payment-plan-template
+func (s *PaymentPlanTemplatesService) Create(ctx context.Context, params *SavePaymentPlanTemplateParams, opts ...RequestOption) (*PaymentPlanTemplate, error) {
+	out := new(PaymentPlanTemplate)
+	if err := s.c.do(ctx, "POST", "/v1/payment_plan_templates", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Delete: Borrar un plan de pagos de la empresa
+//
+// Las órdenes que ya lo usan conservan sus pagos. Los planes listos no se borran.
+//
+// DELETE /v1/payment_plan_templates/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/delete-payment-plan-template
+func (s *PaymentPlanTemplatesService) Delete(ctx context.Context, id string, params *DeletePaymentPlanTemplateParams, opts ...RequestOption) (*Deleted, error) {
+	out := new(Deleted)
+	if err := s.c.do(ctx, "DELETE", "/v1/payment_plan_templates/"+url.PathEscape(id), nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// RequisitionsService: Órdenes de compra (client.Requisitions).
+type RequisitionsService struct{ c *Client }
+
+// ToOrders: Hacer órdenes de compra de requisiciones
+//
+// Las líneas que esperan de esas requisiciones (todas, o solo lines con lo que Compras cambie) se agrupan por proveedor y almacén: cada grupo es una orden en borrador, cada producto al último precio de su proveedor. Un producto sin proveedor conocido ni supplier se queda fuera (skipped_lines) y su requisición sigue esperando.
+//
+// POST /v1/requisitions/to_orders
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/create-orders-from-requisitions
+func (s *RequisitionsService) ToOrders(ctx context.Context, params *CreateOrdersFromRequisitionsParams, opts ...RequestOption) (*RequisitionOrdersResult, error) {
+	out := new(RequisitionOrdersResult)
+	if err := s.c.do(ctx, "POST", "/v1/requisitions/to_orders", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Create: Crear una requisición
+//
+// Lo que un almacén le pide a Compras: productos del catálogo y cuánto (status pending). A Compras le llega el aviso. Se vuelve órdenes de compra con POST /v1/requisitions/to_orders.
+//
+// POST /v1/requisitions
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/create-requisition
+func (s *RequisitionsService) Create(ctx context.Context, params *CreateRequisitionParams, opts ...RequestOption) (*Requisition, error) {
+	out := new(Requisition)
+	if err := s.c.do(ctx, "POST", "/v1/requisitions", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// List: Listar requisiciones
+//
+// Las requisiciones del emisor, las más recientes primero.
+//
+// GET /v1/requisitions
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/list-requisitions
+func (s *RequisitionsService) List(ctx context.Context, params *ListRequisitionsParams, opts ...RequestOption) (*Page[Requisition], error) {
+	return list[Requisition](ctx, s.c, "/v1/requisitions", params, "", opts)
+}
+
+// ListAutoPaging: Listar requisiciones, todos, página por página: for x, err := range …
+func (s *RequisitionsService) ListAutoPaging(ctx context.Context, params *ListRequisitionsParams, opts ...RequestOption) iter.Seq2[Requisition, error] {
+	return listAll[Requisition](ctx, s.c, "/v1/requisitions", params, opts)
+}
+
+// Get: Ver una requisición
+//
+// Una requisición con sus líneas y la orden de compra a la que fue cada una.
+//
+// GET /v1/requisitions/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/get-requisition
+func (s *RequisitionsService) Get(ctx context.Context, id string, opts ...RequestOption) (*Requisition, error) {
+	out := new(Requisition)
+	if err := s.c.do(ctx, "GET", "/v1/requisitions/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Update: Cambiar una requisición
+//
+// Mientras espera (pending): lo que no mande se queda como está, y lines reemplaza todas sus líneas. Una ya atendida: 400 inventory_refused.
+//
+// POST /v1/requisitions/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/update-requisition
+func (s *RequisitionsService) Update(ctx context.Context, id string, params *UpdateRequisitionParams, opts ...RequestOption) (*Requisition, error) {
+	out := new(Requisition)
+	if err := s.c.do(ctx, "POST", "/v1/requisitions/"+url.PathEscape(id), params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Reject: Rechazar una requisición
+//
+// Compras no la atiende (status rejected), con su reason. Si parte ya fue a una orden, lo demás se descarta y queda ordered.
+//
+// POST /v1/requisitions/{id}/reject
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/reject-requisition
+func (s *RequisitionsService) Reject(ctx context.Context, id string, params *RejectRequisitionParams, opts ...RequestOption) (*Requisition, error) {
+	out := new(Requisition)
+	if err := s.c.do(ctx, "POST", "/v1/requisitions/"+url.PathEscape(id)+"/reject", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Cancel: Cancelar una requisición
+//
+// Quien la pidió (la misma llave) ya no la necesita (status canceled). Compras la rechaza en vez de cancelarla.
+//
+// POST /v1/requisitions/{id}/cancel
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/cancel-requisition
+func (s *RequisitionsService) Cancel(ctx context.Context, id string, opts ...RequestOption) (*Requisition, error) {
+	out := new(Requisition)
+	if err := s.c.do(ctx, "POST", "/v1/requisitions/"+url.PathEscape(id)+"/cancel", nil, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// SupplierProductsService: Órdenes de compra (client.SupplierProducts).
+type SupplierProductsService struct{ c *Client }
+
+// List: Listar productos de proveedores
+//
+// Lo que vende un proveedor (supplier) o quién vende un producto (product), con su último precio, el anterior y sus condiciones: el catálogo de donde las órdenes de compra toman sus precios. Se aprende de sus órdenes y facturas, o se escribe con POST /v1/supplier_products. El preferido primero.
+//
+// GET /v1/supplier_products
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/list-supplier-products
+func (s *SupplierProductsService) List(ctx context.Context, params *ListSupplierProductsParams, opts ...RequestOption) (*SupplierProductList, error) {
+	out := new(SupplierProductList)
+	if err := s.c.do(ctx, "GET", "/v1/supplier_products", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Save: Guardar un producto de un proveedor
+//
+// Pone un producto en el catálogo de un proveedor, o cambia lo que mande: su código, precio (el anterior queda en previous_price), mínimo, días de entrega, descuento, IEPS o si es el preferido (solo uno por producto).
+//
+// POST /v1/supplier_products
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/save-supplier-product
+func (s *SupplierProductsService) Save(ctx context.Context, params *SaveSupplierProductParams, opts ...RequestOption) (*SupplierProduct, error) {
+	out := new(SupplierProduct)
+	if err := s.c.do(ctx, "POST", "/v1/supplier_products", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Remove: Quitar un producto de un proveedor
+//
+// Lo quita de su catálogo; sus órdenes y facturas lo conservan.
+//
+// POST /v1/supplier_products/remove
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/remove-supplier-product
+func (s *SupplierProductsService) Remove(ctx context.Context, params *RemoveSupplierProductParams, opts ...RequestOption) (*DeletedSupplierProduct, error) {
+	out := new(DeletedSupplierProduct)
+	if err := s.c.do(ctx, "POST", "/v1/supplier_products/remove", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ImportPrices: Importar la lista de precios de un proveedor
+//
+// Como «Importar lista de precios» en su página: cada renglón se busca por su código del proveedor, su SKU o código de barras (code) o su descripción, y su precio queda en el catálogo. Lo que no se encuentra vuelve en unmatched, o se crea con create_products.
+//
+// POST /v1/supplier_products/import
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/import-supplier-prices
+func (s *SupplierProductsService) ImportPrices(ctx context.Context, params *ImportSupplierPricesParams, opts ...RequestOption) (*SupplierPriceImport, error) {
+	out := new(SupplierPriceImport)
+	if err := s.c.do(ctx, "POST", "/v1/supplier_products/import", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// SupplierPriceRequestsService: Órdenes de compra (client.SupplierPriceRequests).
+type SupplierPriceRequestsService struct{ c *Client }
+
+// List: Listar cambios de precio de proveedores
+//
+// Los precios nuevos que sus proveedores proponen en el Portal de proveedores, con el de antes y el de ahora de cada producto, los más recientes primero.
+//
+// GET /v1/supplier_price_requests
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/list-supplier-price-requests
+func (s *SupplierPriceRequestsService) List(ctx context.Context, params *ListSupplierPriceRequestsParams, opts ...RequestOption) (*SupplierPriceRequestList, error) {
+	out := new(SupplierPriceRequestList)
+	if err := s.c.do(ctx, "GET", "/v1/supplier_price_requests", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Get: Ver un cambio de precio
+//
+// Una propuesta de precios de un proveedor, producto por producto.
+//
+// GET /v1/supplier_price_requests/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/get-supplier-price-request
+func (s *SupplierPriceRequestsService) Get(ctx context.Context, id string, opts ...RequestOption) (*SupplierPriceRequest, error) {
+	out := new(SupplierPriceRequest)
+	if err := s.c.do(ctx, "GET", "/v1/supplier_price_requests/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Decide: Decidir un cambio de precio
+//
+// Aprueba los productos de approve (sus precios entran al catálogo desde starts_on) y rechaza lo demás que espera en la propuesta; al proveedor le llega la respuesta con note. Una ya decidida: 400 inventory_refused.
+//
+// POST /v1/supplier_price_requests/{id}/decide
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/decide-supplier-price-request
+func (s *SupplierPriceRequestsService) Decide(ctx context.Context, id string, params *DecideSupplierPriceRequestParams, opts ...RequestOption) (*SupplierPriceRequest, error) {
+	out := new(SupplierPriceRequest)
+	if err := s.c.do(ctx, "POST", "/v1/supplier_price_requests/"+url.PathEscape(id)+"/decide", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// StockTransfersService: Inventario (client.StockTransfers).
+type StockTransfersService struct{ c *Client }
+
+// Create: Crear un traspaso
+//
+// Un traspaso de un almacén a otro del mismo emisor, en borrador (status draft) o mandado de una vez con send: true (status in_transit: sale del origen al costo del emisor). En un emisor de la API, enciende «Varios almacenes por sucursal» si estaba apagado; en una empresa se enciende en Inventario › Configurar inventario (si no, 400 inventory_refused). Entre RFC distintos no es un traspaso: 400 inventory_refused.
+//
+// POST /v1/stock_transfers
+//
+// https://fiscalisto.com/docs/api/referencia/inventario/create-stock-transfer
+func (s *StockTransfersService) Create(ctx context.Context, params *CreateStockTransferParams, opts ...RequestOption) (*StockTransfer, error) {
+	out := new(StockTransfer)
+	if err := s.c.do(ctx, "POST", "/v1/stock_transfers", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// List: Listar traspasos
+//
+// Los traspasos del emisor, los más recientes primero.
+//
+// GET /v1/stock_transfers
+//
+// https://fiscalisto.com/docs/api/referencia/inventario/list-stock-transfers
+func (s *StockTransfersService) List(ctx context.Context, params *ListStockTransfersParams, opts ...RequestOption) (*Page[StockTransfer], error) {
+	return list[StockTransfer](ctx, s.c, "/v1/stock_transfers", params, "", opts)
+}
+
+// ListAutoPaging: Listar traspasos, todos, página por página: for x, err := range …
+func (s *StockTransfersService) ListAutoPaging(ctx context.Context, params *ListStockTransfersParams, opts ...RequestOption) iter.Seq2[StockTransfer, error] {
+	return listAll[StockTransfer](ctx, s.c, "/v1/stock_transfers", params, opts)
+}
+
+// Get: Ver un traspaso
+//
+// Un traspaso con sus líneas: lo que salió y lo que llegó.
+//
+// GET /v1/stock_transfers/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/inventario/get-stock-transfer
+func (s *StockTransfersService) Get(ctx context.Context, id string, opts ...RequestOption) (*StockTransfer, error) {
+	out := new(StockTransfer)
+	if err := s.c.do(ctx, "GET", "/v1/stock_transfers/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Send: Mandar un traspaso
+//
+// Lo de un borrador sale del almacén de origen (status in_transit), cada lote como se eligió. Uno ya mandado: 400 inventory_refused.
+//
+// POST /v1/stock_transfers/{id}/send
+//
+// https://fiscalisto.com/docs/api/referencia/inventario/send-stock-transfer
+func (s *StockTransfersService) Send(ctx context.Context, id string, opts ...RequestOption) (*StockTransfer, error) {
+	out := new(StockTransfer)
+	if err := s.c.do(ctx, "POST", "/v1/stock_transfers/"+url.PathEscape(id)+"/send", nil, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Receive: Recibir un traspaso
+//
+// Lo que viene en camino entra al almacén destino al costo con que salió (status received). Mande lines para lo que de verdad llegó de alguna; lo que falte se perdió en el camino.
+//
+// POST /v1/stock_transfers/{id}/receive
+//
+// https://fiscalisto.com/docs/api/referencia/inventario/receive-stock-transfer
+func (s *StockTransfersService) Receive(ctx context.Context, id string, params *ReceiveStockTransferParams, opts ...RequestOption) (*StockTransfer, error) {
+	out := new(StockTransfer)
+	if err := s.c.do(ctx, "POST", "/v1/stock_transfers/"+url.PathEscape(id)+"/receive", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Cancel: Cancelar un traspaso
+//
+// Un borrador, o uno en camino (lo que salió regresa al origen), queda cancelado (status canceled). Uno recibido: 400 inventory_refused.
+//
+// POST /v1/stock_transfers/{id}/cancel
+//
+// https://fiscalisto.com/docs/api/referencia/inventario/cancel-stock-transfer
+func (s *StockTransfersService) Cancel(ctx context.Context, id string, opts ...RequestOption) (*StockTransfer, error) {
+	out := new(StockTransfer)
+	if err := s.c.do(ctx, "POST", "/v1/stock_transfers/"+url.PathEscape(id)+"/cancel", nil, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// StockCountsService: Inventario (client.StockCounts).
+type StockCountsService struct{ c *Client }
+
+// Create: Empezar un conteo físico
+//
+// Un conteo de un almacén (status open) con una línea por producto y lote de lo que el sistema espera ahí: todos los que llevan existencias, o los de products. En un emisor de la API, enciende «Conteos físicos» si estaba apagado; en una empresa se enciende en Inventario › Configurar inventario (si no, 400 inventory_refused). Otro conteo abierto de los mismos productos en ese almacén: 400 inventory_refused.
+//
+// POST /v1/stock_counts
+//
+// https://fiscalisto.com/docs/api/referencia/inventario/create-stock-count
+func (s *StockCountsService) Create(ctx context.Context, params *CreateStockCountParams, opts ...RequestOption) (*StockCount, error) {
+	out := new(StockCount)
+	if err := s.c.do(ctx, "POST", "/v1/stock_counts", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// List: Listar conteos
+//
+// Los conteos del emisor, los más recientes primero.
+//
+// GET /v1/stock_counts
+//
+// https://fiscalisto.com/docs/api/referencia/inventario/list-stock-counts
+func (s *StockCountsService) List(ctx context.Context, params *ListStockCountsParams, opts ...RequestOption) (*Page[StockCount], error) {
+	return list[StockCount](ctx, s.c, "/v1/stock_counts", params, "", opts)
+}
+
+// ListAutoPaging: Listar conteos, todos, página por página: for x, err := range …
+func (s *StockCountsService) ListAutoPaging(ctx context.Context, params *ListStockCountsParams, opts ...RequestOption) iter.Seq2[StockCount, error] {
+	return listAll[StockCount](ctx, s.c, "/v1/stock_counts", params, opts)
+}
+
+// Get: Ver un conteo
+//
+// Un conteo: cuántas líneas tiene, cuántas se contaron y su ajuste al aplicarlo.
+//
+// GET /v1/stock_counts/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/inventario/get-stock-count
+func (s *StockCountsService) Get(ctx context.Context, id string, opts ...RequestOption) (*StockCount, error) {
+	out := new(StockCount)
+	if err := s.c.do(ctx, "GET", "/v1/stock_counts/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ListLines: Listar las líneas de un conteo
+//
+// Lo esperado y lo contado de cada producto y lote, en el orden en que se agregaron.
+//
+// GET /v1/stock_counts/{id}/lines
+//
+// https://fiscalisto.com/docs/api/referencia/inventario/list-stock-count-lines
+func (s *StockCountsService) ListLines(ctx context.Context, id string, params *ListStockCountLinesParams, opts ...RequestOption) (*Page[StockCountLine], error) {
+	return list[StockCountLine](ctx, s.c, "/v1/stock_counts/"+url.PathEscape(id)+"/lines", params, "", opts)
+}
+
+// ListLinesAutoPaging: Listar las líneas de un conteo, todos, página por página: for x, err := range …
+func (s *StockCountsService) ListLinesAutoPaging(ctx context.Context, id string, params *ListStockCountLinesParams, opts ...RequestOption) iter.Seq2[StockCountLine, error] {
+	return listAll[StockCountLine](ctx, s.c, "/v1/stock_counts/"+url.PathEscape(id)+"/lines", params, opts)
+}
+
+// CountLine: Registrar lo contado
+//
+// Lo que se contó de un producto (y lote): reemplaza lo anterior, o se suma con add: true. Un producto o lote que no se esperaba se agrega con lo esperado en 0. Un conteo cerrado: 400 inventory_refused.
+//
+// POST /v1/stock_counts/{id}/lines
+//
+// https://fiscalisto.com/docs/api/referencia/inventario/count-stock-count-line
+func (s *StockCountsService) CountLine(ctx context.Context, id string, params *CountStockCountLineParams, opts ...RequestOption) (*StockCountLine, error) {
+	out := new(StockCountLine)
+	if err := s.c.do(ctx, "POST", "/v1/stock_counts/"+url.PathEscape(id)+"/lines", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Apply: Aplicar un conteo
+//
+// Las diferencias entre lo contado y lo que hay ahora son un ajuste «Conteo físico» (reason count), que se aplica al momento (status applied, con su adjustment). Sin diferencias, se cierra sin ajuste.
+//
+// POST /v1/stock_counts/{id}/apply
+//
+// https://fiscalisto.com/docs/api/referencia/inventario/apply-stock-count
+func (s *StockCountsService) Apply(ctx context.Context, id string, params *ApplyStockCountParams, opts ...RequestOption) (*StockCount, error) {
+	out := new(StockCount)
+	if err := s.c.do(ctx, "POST", "/v1/stock_counts/"+url.PathEscape(id)+"/apply", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Cancel: Cancelar un conteo
+//
+// Un conteo abierto queda cancelado (status canceled): nada se ajusta.
+//
+// POST /v1/stock_counts/{id}/cancel
+//
+// https://fiscalisto.com/docs/api/referencia/inventario/cancel-stock-count
+func (s *StockCountsService) Cancel(ctx context.Context, id string, opts ...RequestOption) (*StockCount, error) {
+	out := new(StockCount)
+	if err := s.c.do(ctx, "POST", "/v1/stock_counts/"+url.PathEscape(id)+"/cancel", nil, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// InventorySettingsService: Inventario (client.InventorySettings).
+type InventorySettingsService struct{ c *Client }
+
+// Get: Ver la configuración del inventario
+//
+// Como Inventario › Configurar inventario: las funciones encendidas, qué pasa al facturar más de lo que hay, desde cuánto un ajuste espera aprobación, a quién se avisa del stock bajo y el método de valuación del emisor.
+//
+// GET /v1/inventory_settings
+//
+// https://fiscalisto.com/docs/api/referencia/inventario/get-inventory-settings
+func (s *InventorySettingsService) Get(ctx context.Context, params *GetInventorySettingsParams, opts ...RequestOption) (*InventorySettings, error) {
+	out := new(InventorySettings)
+	if err := s.c.do(ctx, "GET", "/v1/inventory_settings", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Update: Cambiar la configuración del inventario
+//
+// Cambia solo lo que manda. Las funciones y reglas son de toda la empresa: una llave limitada a algunos emisores no las cambia (issuer_not_allowed). Encender una de Inventario avanzado sin ese plan: feature_not_in_plan. valuation_method es del emisor; con movimientos, la ley lo mantiene cinco ejercicios (400 inventory_refused). Los cambios quedan en Ajustes › Cambios.
+//
+// POST /v1/inventory_settings
+//
+// https://fiscalisto.com/docs/api/referencia/inventario/update-inventory-settings
+func (s *InventorySettingsService) Update(ctx context.Context, params *UpdateInventorySettingsParams, opts ...RequestOption) (*InventorySettings, error) {
+	out := new(InventorySettings)
+	if err := s.c.do(ctx, "POST", "/v1/inventory_settings", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ReorderSuggestionsService: Inventario (client.ReorderSuggestions).
+type ReorderSuggestionsService struct{ c *Client }
+
+// List: Listar lo que hay que surtir
+//
+// Como «Por surtir»: los productos bajo su mínimo en cada almacén, sin contar lo que ya viene en órdenes de compra abiertas, con cuánto pedir y a qué proveedor. Hasta 500, en una página.
+//
+// GET /v1/reorder_suggestions
+//
+// https://fiscalisto.com/docs/api/referencia/inventario/list-reorder-suggestions
+func (s *ReorderSuggestionsService) List(ctx context.Context, params *ListReorderSuggestionsParams, opts ...RequestOption) (*ReorderSuggestionList, error) {
+	out := new(ReorderSuggestionList)
+	if err := s.c.do(ctx, "GET", "/v1/reorder_suggestions", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// InventoryReportService: Inventario (client.InventoryReport).
+type InventoryReportService struct{ c *Client }
+
+// Get: Ver un reporte de inventario
+//
+// Como Inventario › Reportes: valuation (existencias y su valor al cierre de date, LISR art. 76), rotation (lo vendido, días de existencia y vueltas en days), slow_moving (lo que no salió en days), expiring (lotes que caducan en days) o abc (los productos por su costo de ventas en days: A el 80 %, B el 15 %, C el resto).
+//
+// GET /v1/inventory_report
+//
+// https://fiscalisto.com/docs/api/referencia/inventario/get-inventory-report
+func (s *InventoryReportService) Get(ctx context.Context, params *GetInventoryReportParams, opts ...RequestOption) (*InventoryReport, error) {
+	out := new(InventoryReport)
+	if err := s.c.do(ctx, "GET", "/v1/inventory_report", nil, params, false, out, opts); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -6203,6 +8414,117 @@ type PermissionsService struct{ c *Client }
 func (s *PermissionsService) List(ctx context.Context, opts ...RequestOption) (*PermissionList, error) {
 	out := new(PermissionList)
 	if err := s.c.do(ctx, "GET", "/v1/permissions", nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// OrgChartService: Equipo (client.OrgChart).
+type OrgChartService struct{ c *Client }
+
+// Get: Ver el organigrama
+//
+// Como Equipo › Organigrama: las áreas de la empresa y el jefe, el área y el puesto de cada persona, que los «Pasos de aprobación» usan (su jefe, quien encabeza su área). Pide que quien creó la llave pueda ver el equipo.
+//
+// GET /v1/org_chart
+//
+// https://fiscalisto.com/docs/api/referencia/equipo/get-org-chart
+func (s *OrgChartService) Get(ctx context.Context, params *GetOrgChartParams, opts ...RequestOption) (*OrgChart, error) {
+	out := new(OrgChart)
+	if err := s.c.do(ctx, "GET", "/v1/org_chart", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// UpdatePerson: Cambiar el lugar de una persona en el organigrama
+//
+// El jefe, el área o el puesto de un miembro (mem_…); lo que no mande queda igual. Un jefe que le reporta a esa persona: 400 org_chart_invalid. Pide que quien creó la llave pueda cambiar el acceso del equipo.
+//
+// POST /v1/org_chart/people/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/equipo/update-org-chart-person
+func (s *OrgChartService) UpdatePerson(ctx context.Context, id string, params *UpdateOrgChartPersonParams, opts ...RequestOption) (*OrgChart, error) {
+	out := new(OrgChart)
+	if err := s.c.do(ctx, "POST", "/v1/org_chart/people/"+url.PathEscape(id), params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// CreateArea: Crear un área
+//
+// Un área del organigrama, debajo de otra o hasta arriba, con quien la encabeza. Contesta el organigrama completo.
+//
+// POST /v1/org_chart/areas
+//
+// https://fiscalisto.com/docs/api/referencia/equipo/create-org-chart-area
+func (s *OrgChartService) CreateArea(ctx context.Context, params *CreateOrgChartAreaParams, opts ...RequestOption) (*OrgChart, error) {
+	out := new(OrgChart)
+	if err := s.c.do(ctx, "POST", "/v1/org_chart/areas", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// UpdateArea: Actualizar un área
+//
+// Su nombre, el área de arriba o quien la encabeza; lo que no mande queda igual. Un área dentro de sí misma: 400 org_chart_invalid.
+//
+// POST /v1/org_chart/areas/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/equipo/update-org-chart-area
+func (s *OrgChartService) UpdateArea(ctx context.Context, id string, params *UpdateOrgChartAreaParams, opts ...RequestOption) (*OrgChart, error) {
+	out := new(OrgChart)
+	if err := s.c.do(ctx, "POST", "/v1/org_chart/areas/"+url.PathEscape(id), params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// DeleteArea: Borrar un área
+//
+// Sus subáreas y su gente pasan al área de arriba (o a ninguna). Contesta el organigrama como queda.
+//
+// DELETE /v1/org_chart/areas/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/equipo/delete-org-chart-area
+func (s *OrgChartService) DeleteArea(ctx context.Context, id string, params *DeleteOrgChartAreaParams, opts ...RequestOption) (*OrgChart, error) {
+	out := new(OrgChart)
+	if err := s.c.do(ctx, "DELETE", "/v1/org_chart/areas/"+url.PathEscape(id), nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ApprovalPolicyService: Equipo (client.ApprovalPolicy).
+type ApprovalPolicyService struct{ c *Client }
+
+// Get: Ver las aprobaciones de facturas
+//
+// Como Aprobaciones › Facturas: si las facturas (de más de threshold) y las cancelaciones de quien no puede aprobar esperan a quien sí antes de timbrarse.
+//
+// GET /v1/approval_policy
+//
+// https://fiscalisto.com/docs/api/referencia/equipo/get-approval-policy
+func (s *ApprovalPolicyService) Get(ctx context.Context, params *GetApprovalPolicyParams, opts ...RequestOption) (*ApprovalPolicy, error) {
+	out := new(ApprovalPolicy)
+	if err := s.c.do(ctx, "GET", "/v1/approval_policy", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Update: Cambiar las aprobaciones de facturas
+//
+// Cambia solo lo que manda. Pide que quien creó la llave pueda cambiar los datos de la empresa y aprobar facturas; encenderlas, que el plan tenga Aprobaciones (feature_not_in_plan). Queda en Ajustes › Cambios.
+//
+// POST /v1/approval_policy
+//
+// https://fiscalisto.com/docs/api/referencia/equipo/update-approval-policy
+func (s *ApprovalPolicyService) Update(ctx context.Context, params *UpdateApprovalPolicyParams, opts ...RequestOption) (*ApprovalPolicy, error) {
+	out := new(ApprovalPolicy)
+	if err := s.c.do(ctx, "POST", "/v1/approval_policy", params, nil, true, out, opts); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -6491,35 +8813,147 @@ func (s *SatRetentionsService) Cancel(ctx context.Context, id string, params *Ca
 	return out, nil
 }
 
-// PortalSuppliersService: Portal de proveedores (client.PortalSuppliers).
-type PortalSuppliersService struct{ c *Client }
+// StampQueueService: Facturas (client.StampQueue).
+type StampQueueService struct{ c *Client }
 
-// List: Listar proveedores del portal
+// List: Listar facturas en cola
 //
-// Los proveedores invitados o registrados en el Portal de proveedores del emisor, los más recientes primero: su alta, sus documentos, la cuenta a la que se le paga y su calificación.
+// Las facturas «En cola», las más recientes primero (hasta 100): se mandaron a timbrar mientras el PAC no respondía y Fiscalisto las reintenta solas; cada una sale también en GET /v1/invoices con status processing. Al timbrarse llega invoice.stamped.
 //
-// GET /v1/portal_suppliers
+// GET /v1/stamp_queue
 //
-// https://fiscalisto.com/docs/api/referencia/portal-de-proveedores/list-portal-suppliers
-func (s *PortalSuppliersService) List(ctx context.Context, params *ListPortalSuppliersParams, opts ...RequestOption) (*Page[PortalSupplier], error) {
-	return list[PortalSupplier](ctx, s.c, "/v1/portal_suppliers", params, "", opts)
+// https://fiscalisto.com/docs/api/referencia/facturas/list-stamp-queue
+func (s *StampQueueService) List(ctx context.Context, params *ListStampQueueParams, opts ...RequestOption) (*QueuedInvoiceList, error) {
+	out := new(QueuedInvoiceList)
+	if err := s.c.do(ctx, "GET", "/v1/stamp_queue", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
-// ListAutoPaging: Listar proveedores del portal, todos, página por página: for x, err := range …
-func (s *PortalSuppliersService) ListAutoPaging(ctx context.Context, params *ListPortalSuppliersParams, opts ...RequestOption) iter.Seq2[PortalSupplier, error] {
-	return listAll[PortalSupplier](ctx, s.c, "/v1/portal_suppliers", params, opts)
+// ApprovalRequestsService: Facturas (client.ApprovalRequests).
+type ApprovalRequestsService struct{ c *Client }
+
+// List: Listar aprobaciones
+//
+// Las facturas y cancelaciones que los miembros pidieron aprobar en la app (Pendientes › Por aprobar), las más recientes primero; por omisión las que esperan (status pending). can_approve dice si esta llave puede resolver el paso que espera.
+//
+// GET /v1/approval_requests
+//
+// https://fiscalisto.com/docs/api/referencia/facturas/list-approval-requests
+func (s *ApprovalRequestsService) List(ctx context.Context, params *ListApprovalRequestsParams, opts ...RequestOption) (*Page[ApprovalRequest], error) {
+	return list[ApprovalRequest](ctx, s.c, "/v1/approval_requests", params, "", opts)
 }
 
-// Get: Ver un proveedor del portal
+// ListAutoPaging: Listar aprobaciones, todos, página por página: for x, err := range …
+func (s *ApprovalRequestsService) ListAutoPaging(ctx context.Context, params *ListApprovalRequestsParams, opts ...RequestOption) iter.Seq2[ApprovalRequest, error] {
+	return listAll[ApprovalRequest](ctx, s.c, "/v1/approval_requests", params, opts)
+}
+
+// Get: Ver una aprobación
 //
-// Su alta, sus documentos, su cuenta bancaria y su calificación por partes.
+// Qué se pidió, quién, en qué paso va y si esta llave puede resolverla.
 //
-// GET /v1/portal_suppliers/{id}
+// GET /v1/approval_requests/{id}
 //
-// https://fiscalisto.com/docs/api/referencia/portal-de-proveedores/get-portal-supplier
-func (s *PortalSuppliersService) Get(ctx context.Context, id string, opts ...RequestOption) (*PortalSupplier, error) {
-	out := new(PortalSupplier)
-	if err := s.c.do(ctx, "GET", "/v1/portal_suppliers/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+// https://fiscalisto.com/docs/api/referencia/facturas/get-approval-request
+func (s *ApprovalRequestsService) Get(ctx context.Context, id string, opts ...RequestOption) (*ApprovalRequest, error) {
+	out := new(ApprovalRequest)
+	if err := s.c.do(ctx, "GET", "/v1/approval_requests/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Approve: Aprobar
+//
+// Como «Aprobar y timbrar» o «Aprobar y cancelar» en la app. Con pasos de aprobación, aprueba el paso que espera y pasa al siguiente; el último timbra la factura (como la persona que la pidió) o manda la cancelación al SAT. La llave solo aprueba un paso que no nombra a nadie: uno con personas contesta 403 approval_not_allowed y lo aprueban ellas en la app. Si timbrar pide confirmar un aviso (posible duplicado, cliente en la lista 69-B), contesta 409 approval_needs_confirmation con warnings: repítala con sus claves en acknowledged. Si el PAC no contesta, 202: quedó aprobada y se timbra sola.
+//
+// POST /v1/approval_requests/{id}/approve
+//
+// https://fiscalisto.com/docs/api/referencia/facturas/approve-approval-request
+func (s *ApprovalRequestsService) Approve(ctx context.Context, id string, params *ApproveApprovalRequestParams, opts ...RequestOption) (*ApprovalRequest, error) {
+	out := new(ApprovalRequest)
+	if err := s.c.do(ctx, "POST", "/v1/approval_requests/"+url.PathEscape(id)+"/approve", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Reject: Rechazar
+//
+// Como «Rechazar con comentario»: quien la pidió recibe el comentario y la factura vuelve a borrador para corregirla. Una cancelación rechazada no se hace. Con pasos de aprobación, rechaza quien puede aprobar el paso que espera.
+//
+// POST /v1/approval_requests/{id}/reject
+//
+// https://fiscalisto.com/docs/api/referencia/facturas/reject-approval-request
+func (s *ApprovalRequestsService) Reject(ctx context.Context, id string, params *RejectApprovalRequestParams, opts ...RequestOption) (*ApprovalRequest, error) {
+	out := new(ApprovalRequest)
+	if err := s.c.do(ctx, "POST", "/v1/approval_requests/"+url.PathEscape(id)+"/reject", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Withdraw: Retirar
+//
+// Como «Retirar solicitud»: deja de esperar aprobación y el borrador se puede editar otra vez (POST /v1/invoices/{id} también la retira).
+//
+// POST /v1/approval_requests/{id}/withdraw
+//
+// https://fiscalisto.com/docs/api/referencia/facturas/withdraw-approval-request
+func (s *ApprovalRequestsService) Withdraw(ctx context.Context, id string, opts ...RequestOption) (*ApprovalRequest, error) {
+	out := new(ApprovalRequest)
+	if err := s.c.do(ctx, "POST", "/v1/approval_requests/"+url.PathEscape(id)+"/withdraw", nil, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// CancellationRequestsService: Descargas del SAT (client.CancellationRequests).
+type CancellationRequestsService struct{ c *Client }
+
+// List: Listar solicitudes de cancelación recibidas
+//
+// Las facturas recibidas cuyo proveedor pidió cancelarlas y esperan su respuesta, las más recientes primero (las que la app muestra para «Responder»). Sin respuesta en 3 días hábiles, el SAT la da por aceptada: responda con POST /v1/cancellation_requests/{id}/answer.
+//
+// GET /v1/cancellation_requests
+//
+// https://fiscalisto.com/docs/api/referencia/descargas-del-sat/list-cancellation-requests
+func (s *CancellationRequestsService) List(ctx context.Context, params *ListCancellationRequestsParams, opts ...RequestOption) (*Page[CancellationRequest], error) {
+	return list[CancellationRequest](ctx, s.c, "/v1/cancellation_requests", params, "", opts)
+}
+
+// ListAutoPaging: Listar solicitudes de cancelación recibidas, todos, página por página: for x, err := range …
+func (s *CancellationRequestsService) ListAutoPaging(ctx context.Context, params *ListCancellationRequestsParams, opts ...RequestOption) iter.Seq2[CancellationRequest, error] {
+	return listAll[CancellationRequest](ctx, s.c, "/v1/cancellation_requests", params, opts)
+}
+
+// Get: Ver una solicitud de cancelación recibida
+//
+// Con el id de la factura recibida (sat_…): su estado (pendiente, aceptada, rechazada o vencida) y hasta cuándo responder. Una factura que nunca tuvo solicitud responde 404.
+//
+// GET /v1/cancellation_requests/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/descargas-del-sat/get-cancellation-request
+func (s *CancellationRequestsService) Get(ctx context.Context, id string, opts ...RequestOption) (*CancellationRequest, error) {
+	out := new(CancellationRequest)
+	if err := s.c.do(ctx, "GET", "/v1/cancellation_requests/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Answer: Aceptar o rechazar una solicitud de cancelación
+//
+// Como «Aceptar» o «Rechazar» en la app. Se firma con el CSD del RFC receptor guardado en Fiscalisto: sin él, 422 cancellation_answer_failed (súbalo en la app, en Credenciales). Un CFDI que timbró otro PAC se responde en el portal del SAT con la e.firma guardada: contesta 202 con answering mientras tanto y termina en uno o dos minutos. Aceptar cancela el CFDI y no se deshace. Una que ya no está pendiente responde 409 cancellation_request_not_pending.
+//
+// POST /v1/cancellation_requests/{id}/answer
+//
+// https://fiscalisto.com/docs/api/referencia/descargas-del-sat/answer-cancellation-request
+func (s *CancellationRequestsService) Answer(ctx context.Context, id string, params *AnswerCancellationRequestParams, opts ...RequestOption) (*CancellationRequest, error) {
+	out := new(CancellationRequest)
+	if err := s.c.do(ctx, "POST", "/v1/cancellation_requests/"+url.PathEscape(id)+"/answer", params, nil, true, out, opts); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -6584,6 +9018,141 @@ func (s *SupplierInvoicesService) Schedule(ctx context.Context, id string, param
 func (s *SupplierInvoicesService) MarkPaid(ctx context.Context, id string, params *MarkSupplierInvoicePaidParams, opts ...RequestOption) (*SupplierInvoice, error) {
 	out := new(SupplierInvoice)
 	if err := s.c.do(ctx, "POST", "/v1/supplier_invoices/"+url.PathEscape(id)+"/mark_paid", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Approve: Aprobar una factura de proveedor
+//
+// Como «Aprobar» en la app: le da su contrarecibo y la fecha en que vence su pago (o due_on), y llega supplier_invoice.approved. Con pasos de aprobación aprueba el paso que espera y pasa al siguiente; la llave solo aprueba un paso que no nombra a nadie (uno con personas contesta 403 approval_not_allowed y lo aprueban ellas en la app), nunca todos de una vez. Una que no se puede aprobar (rechazada, cancelada en el SAT) contesta 400 supplier_invoice_invalid.
+//
+// POST /v1/supplier_invoices/{id}/approve
+//
+// https://fiscalisto.com/docs/api/referencia/portal-de-proveedores/approve-supplier-invoice
+func (s *SupplierInvoicesService) Approve(ctx context.Context, id string, params *ApproveSupplierInvoiceParams, opts ...RequestOption) (*SupplierInvoice, error) {
+	out := new(SupplierInvoice)
+	if err := s.c.do(ctx, "POST", "/v1/supplier_invoices/"+url.PathEscape(id)+"/approve", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Reject: Rechazar una factura de proveedor
+//
+// Como «Rechazar» en la app: el proveedor ve el motivo en su portal y le llega por correo; llega supplier_invoice.rejected.
+//
+// POST /v1/supplier_invoices/{id}/reject
+//
+// https://fiscalisto.com/docs/api/referencia/portal-de-proveedores/reject-supplier-invoice
+func (s *SupplierInvoicesService) Reject(ctx context.Context, id string, params *RejectSupplierInvoiceParams, opts ...RequestOption) (*SupplierInvoice, error) {
+	out := new(SupplierInvoice)
+	if err := s.c.do(ctx, "POST", "/v1/supplier_invoices/"+url.PathEscape(id)+"/reject", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Reopen: Regresar una factura de proveedor a revisión
+//
+// Una aprobada, programada o rechazada vuelve a por revisar; una a medio aprobar regresa su último paso aprobado. Una pagada no se regresa.
+//
+// POST /v1/supplier_invoices/{id}/reopen
+//
+// https://fiscalisto.com/docs/api/referencia/portal-de-proveedores/reopen-supplier-invoice
+func (s *SupplierInvoicesService) Reopen(ctx context.Context, id string, opts ...RequestOption) (*SupplierInvoice, error) {
+	out := new(SupplierInvoice)
+	if err := s.c.do(ctx, "POST", "/v1/supplier_invoices/"+url.PathEscape(id)+"/reopen", nil, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Message: Escribirle al proveedor sobre una factura
+//
+// Un mensaje que le llega por correo y queda en el historial de la factura, como el que se escribe en la app.
+//
+// POST /v1/supplier_invoices/{id}/messages
+//
+// https://fiscalisto.com/docs/api/referencia/portal-de-proveedores/message-supplier-invoice
+func (s *SupplierInvoicesService) Message(ctx context.Context, id string, params *MessageSupplierInvoiceParams, opts ...RequestOption) (*SupplierInvoice, error) {
+	out := new(SupplierInvoice)
+	if err := s.c.do(ctx, "POST", "/v1/supplier_invoices/"+url.PathEscape(id)+"/messages", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// DecideEarlyPayment: Responder un pronto pago
+//
+// El proveedor pidió cobrar antes con un descuento: accept true la programa ese día por lo que queda tras el descuento (payable); false la declina y sigue su fecha. Sin solicitud de pronto pago, 400 supplier_invoice_invalid.
+//
+// POST /v1/supplier_invoices/{id}/early_payment
+//
+// https://fiscalisto.com/docs/api/referencia/portal-de-proveedores/decide-supplier-invoice-early-payment
+func (s *SupplierInvoicesService) DecideEarlyPayment(ctx context.Context, id string, params *DecideSupplierInvoiceEarlyPaymentParams, opts ...RequestOption) (*SupplierInvoice, error) {
+	out := new(SupplierInvoice)
+	if err := s.c.do(ctx, "POST", "/v1/supplier_invoices/"+url.PathEscape(id)+"/early_payment", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// AcceptDifferences: Aceptar las diferencias con la orden de compra
+//
+// Como «Aceptar diferencia» en cada línea que no coincide con su orden de compra (precio o cantidad), o solo en lines: se paga como viene facturada y la factura puede aprobarse. Sin diferencias abiertas, 400 supplier_invoice_invalid.
+//
+// POST /v1/supplier_invoices/{id}/accept_differences
+//
+// https://fiscalisto.com/docs/api/referencia/portal-de-proveedores/accept-supplier-invoice-differences
+func (s *SupplierInvoicesService) AcceptDifferences(ctx context.Context, id string, params *AcceptSupplierInvoiceDifferencesParams, opts ...RequestOption) (*SupplierInvoice, error) {
+	out := new(SupplierInvoice)
+	if err := s.c.do(ctx, "POST", "/v1/supplier_invoices/"+url.PathEscape(id)+"/accept_differences", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ReopenDifferences: Volver a retener las diferencias aceptadas
+//
+// Como «Deshacer» de «Aceptar diferencia»: esas líneas (o todas las aceptadas) se retienen de su pago otra vez. Sin diferencias aceptadas, 400 supplier_invoice_invalid.
+//
+// POST /v1/supplier_invoices/{id}/reopen_differences
+//
+// https://fiscalisto.com/docs/api/referencia/portal-de-proveedores/reopen-supplier-invoice-differences
+func (s *SupplierInvoicesService) ReopenDifferences(ctx context.Context, id string, params *ReopenSupplierInvoiceDifferencesParams, opts ...RequestOption) (*SupplierInvoice, error) {
+	out := new(SupplierInvoice)
+	if err := s.c.do(ctx, "POST", "/v1/supplier_invoices/"+url.PathEscape(id)+"/reopen_differences", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// GetDifferences: Ver las diferencias con la orden de compra
+//
+// Cada línea de la factura contra su orden de compra y lo recibido: qué no coincide, cuánto se retiene y si ya se aceptó o la cubrió una nota de crédito.
+//
+// GET /v1/supplier_invoices/{id}/differences
+//
+// https://fiscalisto.com/docs/api/referencia/portal-de-proveedores/get-supplier-invoice-differences
+func (s *SupplierInvoicesService) GetDifferences(ctx context.Context, id string, opts ...RequestOption) (*SupplierInvoiceDifferences, error) {
+	out := new(SupplierInvoiceDifferences)
+	if err := s.c.do(ctx, "GET", "/v1/supplier_invoices/"+url.PathEscape(id)+"/differences", nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Contrarecibo: Ver el contrarecibo de una factura de proveedor
+//
+// Los datos del contrarecibo que la app imprime: su folio, el día en que se dio y cuándo vence el pago. Una sin contrarecibo todavía (sin aprobar) contesta 400 supplier_invoice_invalid.
+//
+// GET /v1/supplier_invoices/{id}/contrarecibo
+//
+// https://fiscalisto.com/docs/api/referencia/portal-de-proveedores/get-supplier-invoice-contrarecibo
+func (s *SupplierInvoicesService) Contrarecibo(ctx context.Context, id string, opts ...RequestOption) (*Contrarecibo, error) {
+	out := new(Contrarecibo)
+	if err := s.c.do(ctx, "GET", "/v1/supplier_invoices/"+url.PathEscape(id)+"/contrarecibo", nil, nil, false, out, opts); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -6960,6 +9529,21 @@ func (s *TicketsService) Cancel(ctx context.Context, id string, opts ...RequestO
 	return out, nil
 }
 
+// Invoice: Facturar un ticket a un cliente
+//
+// Como «Facturar a un cliente» en la app: timbra la factura del ticket (o de lo que queda por facturar) con los datos fiscales que el cliente le mandó, como la haría el portal, también si ya pasó su plazo (mientras la factura global no lo haya tomado). En una empresa la llave factura como la persona que la creó: necesita sus permisos de tickets y de timbrar, y su límite de aprobación. Responde el ticket, con su factura en `invoice`.
+//
+// POST /v1/tickets/{id}/invoice
+//
+// https://fiscalisto.com/docs/api/referencia/autofactura/invoice-ticket
+func (s *TicketsService) Invoice(ctx context.Context, id string, params *InvoiceTicketParams, opts ...RequestOption) (*Ticket, error) {
+	out := new(Ticket)
+	if err := s.c.do(ctx, "POST", "/v1/tickets/"+url.PathEscape(id)+"/invoice", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // PosService: Punto de venta (client.Pos).
 type PosService struct{ c *Client }
 
@@ -6980,7 +9564,7 @@ func (s *PosService) ListRegisters(ctx context.Context, params *ListPosRegisters
 
 // ListSessions: Listar turnos y cortes de caja
 //
-// Los turnos abiertos y cerrados de las cajas del emisor, con ventas brutas, fondo inicial y diferencias de Corte Z.
+// Los turnos abiertos y cerrados de las cajas del emisor, con ventas brutas, fondo inicial y diferencias de Corte Z. En una empresa, como los ve en la caja la persona que creó la llave: pide su permiso «Ver tickets de autofactura», y en una caja con corte a ciegas, a quien no es supervisor no le muestra lo esperado ni la diferencia (`null`).
 //
 // GET /v1/pos/sessions
 //
@@ -6988,6 +9572,81 @@ func (s *PosService) ListRegisters(ctx context.Context, params *ListPosRegisters
 func (s *PosService) ListSessions(ctx context.Context, params *ListPosSessionsParams, opts ...RequestOption) (*PosSessionList, error) {
 	out := new(PosSessionList)
 	if err := s.c.do(ctx, "GET", "/v1/pos/sessions", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// OpenSession: Abrir un turno de caja
+//
+// Abre el turno de una caja con su fondo inicial, como «Abrir turno» en la caja. La llave cobra como la persona que la creó: necesita su permiso de Punto de venta y su RFC, y si esa persona es un cajero (Configurar caja › Cajeros y PIN), solo en sus cajas; una caja con PIN de cajero obligatorio solo la abre uno de sus cajeros. Queda marcado «vía API» en el corte.
+//
+// POST /v1/pos/sessions
+//
+// https://fiscalisto.com/docs/api/referencia/punto-de-venta/open-pos-session
+func (s *PosService) OpenSession(ctx context.Context, params *OpenPosSessionParams, opts ...RequestOption) (*PosSession, error) {
+	out := new(PosSession)
+	if err := s.c.do(ctx, "POST", "/v1/pos/sessions", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// CreateCashMovement: Registrar un ingreso o retiro de efectivo
+//
+// Un fondo o ingreso (`in`) o un retiro o sangría (`out`) del cajón en un turno abierto. Cuenta en el efectivo esperado del corte.
+//
+// POST /v1/pos/sessions/{id}/cash_movements
+//
+// https://fiscalisto.com/docs/api/referencia/punto-de-venta/create-pos-cash-movement
+func (s *PosService) CreateCashMovement(ctx context.Context, id string, params *CreatePosCashMovementParams, opts ...RequestOption) (*PosCashMovement, error) {
+	out := new(PosCashMovement)
+	if err := s.c.do(ctx, "POST", "/v1/pos/sessions/"+url.PathEscape(id)+"/cash_movements", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// CreateSale: Cobrar una venta
+//
+// Cobra una venta en un turno abierto, como en la caja: los precios, promociones, impuestos y descuentos los calcula Fiscalisto con las reglas de la caja, descuenta existencias del almacén del turno y crea su ticket, que el cliente factura en el portal de autofactura o entra en la factura global. Un descuento o precio que la caja pide autorizar con PIN de supervisor solo lo da una llave de un administrador.
+//
+// POST /v1/pos/sessions/{id}/sales
+//
+// https://fiscalisto.com/docs/api/referencia/punto-de-venta/create-pos-sale
+func (s *PosService) CreateSale(ctx context.Context, id string, params *CreatePosSaleParams, opts ...RequestOption) (*PosSale, error) {
+	out := new(PosSale)
+	if err := s.c.do(ctx, "POST", "/v1/pos/sessions/"+url.PathEscape(id)+"/sales", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// CreateReturn: Registrar una devolución
+//
+// Devuelve renglones de una venta en un turno abierto y reembolsa, como «Devolución» en la caja: nunca más de lo que se pagó de esa forma. Si la venta ya se facturó, timbra la nota de crédito, y para eso la persona de la llave necesita el permiso de timbrar.
+//
+// POST /v1/pos/sessions/{id}/returns
+//
+// https://fiscalisto.com/docs/api/referencia/punto-de-venta/create-pos-return
+func (s *PosService) CreateReturn(ctx context.Context, id string, params *CreatePosReturnParams, opts ...RequestOption) (*PosReturn, error) {
+	out := new(PosReturn)
+	if err := s.c.do(ctx, "POST", "/v1/pos/sessions/"+url.PathEscape(id)+"/returns", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// CloseSession: Cerrar un turno (corte de caja)
+//
+// Cierra el turno con el efectivo contado y guarda su Corte Z. Con corte ciego, quien no es supervisor no ve el efectivo esperado ni la diferencia. Avisa con el webhook pos.shift_closed.
+//
+// POST /v1/pos/sessions/{id}/close
+//
+// https://fiscalisto.com/docs/api/referencia/punto-de-venta/close-pos-session
+func (s *PosService) CloseSession(ctx context.Context, id string, params *ClosePosSessionParams, opts ...RequestOption) (*PosSession, error) {
+	out := new(PosSession)
+	if err := s.c.do(ctx, "POST", "/v1/pos/sessions/"+url.PathEscape(id)+"/close", params, nil, true, out, opts); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -7282,6 +9941,51 @@ func (s *AccountingService) VatRefund(ctx context.Context, params *GetVatRefundP
 	return out, nil
 }
 
+// Deadlines: Ver el calendario fiscal
+//
+// Las obligaciones del RFC del emisor (pagos provisionales, DIOT, contabilidad electrónica, declaración anual…) de hace 60 días a 120 adelante, con su fecha límite, los días hábiles que faltan y si ya se presentó: según el SAT (declaraciones y envíos leídos con la e.firma) o marcada por una persona. Persona física: la pregunta de la regla 2.8.1.17 de cada año. Como Calendario fiscal en la app.
+//
+// GET /v1/accounting/deadlines
+//
+// https://fiscalisto.com/docs/api/referencia/contabilidad/get-tax-deadlines
+func (s *AccountingService) Deadlines(ctx context.Context, params *GetTaxDeadlinesParams, opts ...RequestOption) (*TaxDeadlines, error) {
+	out := new(TaxDeadlines)
+	if err := s.c.do(ctx, "GET", "/v1/accounting/deadlines", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// SetCloseStep: Marcar un paso del cierre o una obligación
+//
+// Marca como hecho (o desmarca) un paso del Cierre del mes o una obligación del calendario fiscal (su step en GET /v1/accounting/deadlines), como en la app. Es la palabra de quien lo marca: lo que el SAT muestra presentado cuenta aunque no se marque.
+//
+// POST /v1/accounting/close_steps
+//
+// https://fiscalisto.com/docs/api/referencia/contabilidad/set-close-step
+func (s *AccountingService) SetCloseStep(ctx context.Context, params *SetCloseStepParams, opts ...RequestOption) (*CloseStep, error) {
+	out := new(CloseStep)
+	if err := s.c.do(ctx, "POST", "/v1/accounting/close_steps", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// SetIncomeUpTo4m: Contestar si los ingresos de un año pasaron de $4 millones
+//
+// Persona física con actividad empresarial, arrendamiento o plataformas: si sus ingresos de income_year no pasaron de $4,000,000, no presenta la DIOT ni la contabilidad electrónica del año siguiente (regla 2.8.1.17 RMF). Cada año se contesta aparte; null borra la respuesta. Un emisor persona moral contesta parameter_invalid en issuer.
+//
+// POST /v1/accounting/income_up_to_4m
+//
+// https://fiscalisto.com/docs/api/referencia/contabilidad/set-income-up-to4m
+func (s *AccountingService) SetIncomeUpTo4m(ctx context.Context, params *SetIncomeUpTo4mParams, opts ...RequestOption) (*IncomeUpTo4m, error) {
+	out := new(IncomeUpTo4m)
+	if err := s.c.do(ctx, "POST", "/v1/accounting/income_up_to_4m", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // CrossCheckCfdi: Ver los CFDI de una cifra del cruce
 //
 // Los CFDI que forman lo facturado (invoiced) de una cifra del cruce de un mes, con los mismos cálculos de Impuestos: cada factura PUE o nota de crédito en su mes y cada factura PPD por lo que se pagó en el mes, con lo que aporta. La suma de cfdi más adjustment es invoiced. Sirve para ver por qué una cifra differs: con una diferencia, explanation trae los CFDI cuya combinación la suma (cancelados después, PPD sin cobro en el mes, de los días vecinos de otro mes, notas de crédito, cobros de PPD, repetidos o no declarados) y las posibles causas. Gratis: no consulta al SAT.
@@ -7327,6 +10031,36 @@ func (s *AccountingService) CreateAccount(ctx context.Context, params *CreateLed
 	return out, nil
 }
 
+// UpdateAccount: Cambiar una cuenta del catálogo
+//
+// Cambia el nombre, el número o el código agrupador de una cuenta, como «Editar» en Catálogo de cuentas; lo que no mande se queda igual. El catálogo es de toda la empresa (sus RFC lo comparten): una llave limitada a algunos emisores contesta issuer_not_allowed. Las pólizas, la balanza y la contabilidad electrónica usan el cambio desde ese momento y va a la bitácora.
+//
+// POST /v1/accounting/accounts/{number}
+//
+// https://fiscalisto.com/docs/api/referencia/contabilidad/update-ledger-account
+func (s *AccountingService) UpdateAccount(ctx context.Context, number string, params *UpdateLedgerAccountParams, opts ...RequestOption) (*LedgerAccount, error) {
+	out := new(LedgerAccount)
+	if err := s.c.do(ctx, "POST", "/v1/accounting/accounts/"+url.PathEscape(number), params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// DeleteAccount: Borrar una cuenta del catálogo
+//
+// Borra una cuenta que se agregó al catálogo (las del catálogo base no se borran). Si la usa una póliza, los saldos iniciales, una factura o una regla, contesta parameter_invalid con dónde cambiarla antes. Como el cambio, necesita una llave de todos los emisores de la empresa.
+//
+// DELETE /v1/accounting/accounts/{number}
+//
+// https://fiscalisto.com/docs/api/referencia/contabilidad/delete-ledger-account
+func (s *AccountingService) DeleteAccount(ctx context.Context, number string, params *DeleteLedgerAccountParams, opts ...RequestOption) (*Deleted, error) {
+	out := new(Deleted)
+	if err := s.c.do(ctx, "DELETE", "/v1/accounting/accounts/"+url.PathEscape(number), nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ConsolidatedStatements: Ver los estados financieros consolidados
 //
 // El estado de resultados y el balance general de varios RFC del espacio del emisor sumados cuenta por cuenta (comparten el catálogo), menos las eliminaciones del mes (POST /v1/accounting/consolidation_eliminations), con la hoja de consolidación (el saldo de cada cuenta en cada RFC, lo eliminado y el consolidado) y lo que los RFC se facturaron entre ellos sin impuestos. Los libros de cada RFC no cambian. Un emisor con un solo RFC contesta parameter_invalid en rfcs.
@@ -7351,6 +10085,21 @@ func (s *AccountingService) ConsolidatedStatements(ctx context.Context, params *
 // https://fiscalisto.com/docs/api/referencia/contabilidad/get-electronic-accounting
 func (s *AccountingService) ElectronicAccounting(ctx context.Context, params *GetElectronicAccountingParams, opts ...RequestOption) ([]byte, error) {
 	return s.c.raw(ctx, "GET", "/v1/accounting/electronic_accounting", nil, params, false, opts)
+}
+
+// ElectronicAccountingReceipts: Ver la contabilidad electrónica que recibió el SAT
+//
+// Los envíos de contabilidad electrónica que el SAT tiene del RFC del emisor en un año (catálogo, balanzas, pólizas y auxiliares), con su folio, cuándo los recibió y su estado, leídos con la e.firma guardada. Como Contabilidad electrónica › Enviada al SAT. Necesita el permiso «Ver descargas y cumplimiento».
+//
+// GET /v1/accounting/electronic_accounting_receipts
+//
+// https://fiscalisto.com/docs/api/referencia/contabilidad/get-electronic-accounting-receipts
+func (s *AccountingService) ElectronicAccountingReceipts(ctx context.Context, params *GetElectronicAccountingReceiptsParams, opts ...RequestOption) (*ElectronicAccountingReceipts, error) {
+	out := new(ElectronicAccountingReceipts)
+	if err := s.c.do(ctx, "GET", "/v1/accounting/electronic_accounting_receipts", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // BooksExport: Descargar toda la contabilidad de un periodo
@@ -7416,6 +10165,84 @@ func (s *AccountingService) IEPSCustomers(ctx context.Context, params *GetIepsCu
 func (s *AccountingService) IEPSCustomersFile(ctx context.Context, params *GetIepsCustomersFileParams, opts ...RequestOption) (string, error) {
 	b, err := s.c.raw(ctx, "GET", "/v1/accounting/ieps_customers/file", nil, params, false, opts)
 	return string(b), err
+}
+
+// VatRefundRequestsService: Contabilidad (client.VatRefundRequests).
+type VatRefundRequestsService struct{ c *Client }
+
+// List: Listar las solicitudes de devolución de IVA
+//
+// El seguimiento de las solicitudes de devolución de IVA del emisor, el mes más reciente primero, con los plazos que calculamos: cuándo debe resolver el SAT, cuándo vence un requerimiento, si el SAT va tarde y hasta cuándo hay recurso de una negativa. Como Devolución de IVA en la app.
+//
+// GET /v1/accounting/vat_refund_requests
+//
+// https://fiscalisto.com/docs/api/referencia/contabilidad/list-vat-refund-requests
+func (s *VatRefundRequestsService) List(ctx context.Context, params *ListVatRefundRequestsParams, opts ...RequestOption) (*VatRefundRequestList, error) {
+	out := new(VatRefundRequestList)
+	if err := s.c.do(ctx, "GET", "/v1/accounting/vat_refund_requests", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Create: Registrar una solicitud de devolución de IVA
+//
+// Registra una solicitud que presentó (o prepara) en el SAT, como «Registrar solicitud» en Devolución de IVA. No presenta nada en el SAT: eso se hace en el FED con la e.firma. Una del mismo mes que siga en trámite contesta parameter_invalid en month; las fechas no pueden ser futuras.
+//
+// POST /v1/accounting/vat_refund_requests
+//
+// https://fiscalisto.com/docs/api/referencia/contabilidad/create-vat-refund-request
+func (s *VatRefundRequestsService) Create(ctx context.Context, params *CreateVatRefundRequestParams, opts ...RequestOption) (*VatRefundRequest, error) {
+	out := new(VatRefundRequest)
+	if err := s.c.do(ctx, "POST", "/v1/accounting/vat_refund_requests", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Get: Ver una solicitud de devolución de IVA
+//
+// La solicitud (vtr_…) con sus plazos de hoy.
+//
+// GET /v1/accounting/vat_refund_requests/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/contabilidad/get-vat-refund-request
+func (s *VatRefundRequestsService) Get(ctx context.Context, id string, opts ...RequestOption) (*VatRefundRequest, error) {
+	out := new(VatRefundRequest)
+	if err := s.c.do(ctx, "GET", "/v1/accounting/vat_refund_requests/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Update: Actualizar una solicitud de devolución de IVA
+//
+// Cambia lo que mande (un requerimiento, la resolución, el depósito); lo demás se queda igual. information_requests, si lo manda, reemplaza la lista.
+//
+// POST /v1/accounting/vat_refund_requests/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/contabilidad/update-vat-refund-request
+func (s *VatRefundRequestsService) Update(ctx context.Context, id string, params *UpdateVatRefundRequestParams, opts ...RequestOption) (*VatRefundRequest, error) {
+	out := new(VatRefundRequest)
+	if err := s.c.do(ctx, "POST", "/v1/accounting/vat_refund_requests/"+url.PathEscape(id), params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Delete: Borrar una solicitud de devolución de IVA
+//
+// Borra su seguimiento. En el SAT no cambia nada.
+//
+// DELETE /v1/accounting/vat_refund_requests/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/contabilidad/delete-vat-refund-request
+func (s *VatRefundRequestsService) Delete(ctx context.Context, id string, opts ...RequestOption) (*Deleted, error) {
+	out := new(Deleted)
+	if err := s.c.do(ctx, "DELETE", "/v1/accounting/vat_refund_requests/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // ManualEntriesService: Contabilidad (client.ManualEntries).
@@ -7492,6 +10319,63 @@ func (s *ManualEntriesService) Update(ctx context.Context, id string, params *Up
 func (s *ManualEntriesService) Delete(ctx context.Context, id string, opts ...RequestOption) (*Deleted, error) {
 	out := new(Deleted)
 	if err := s.c.do(ctx, "DELETE", "/v1/accounting/manual_entries/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ListFiles: Listar los archivos de una póliza a mano
+//
+// Los archivos guardados con la póliza (el estado de cuenta, un contrato, el cálculo de una provisión), el más nuevo primero, como «Archivos» en la póliza de la app.
+//
+// GET /v1/accounting/manual_entries/{id}/files
+//
+// https://fiscalisto.com/docs/api/referencia/contabilidad/list-manual-entry-files
+func (s *ManualEntriesService) ListFiles(ctx context.Context, id string, params *ListManualEntryFilesParams, opts ...RequestOption) (*ManualEntryFileList, error) {
+	out := new(ManualEntryFileList)
+	if err := s.c.do(ctx, "GET", "/v1/accounting/manual_entries/"+url.PathEscape(id)+"/files", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// UploadFile: Guardar un archivo con una póliza a mano
+//
+// Guarda un archivo con la póliza: PDF, imagen, Word, Excel, CSV, XML o ZIP, hasta 20 por póliza. Se revisa que sea lo que dice su extensión y cuenta en el espacio de su plan; sin espacio, o con un tipo que no se acepta, contesta parameter_invalid en file.
+//
+// POST /v1/accounting/manual_entries/{id}/files
+//
+// https://fiscalisto.com/docs/api/referencia/contabilidad/upload-manual-entry-file
+func (s *ManualEntriesService) UploadFile(ctx context.Context, id string, params *UploadManualEntryFileParams, opts ...RequestOption) (*ManualEntryFile, error) {
+	out := new(ManualEntryFile)
+	if err := s.c.do(ctx, "POST", "/v1/accounting/manual_entries/"+url.PathEscape(id)+"/files", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// DownloadFile: Descargar un archivo de una póliza
+//
+// El archivo como se subió, siempre como descarga.
+//
+// GET /v1/accounting/manual_entry_files/{id}/download
+//
+// https://fiscalisto.com/docs/api/referencia/contabilidad/download-manual-entry-file
+func (s *ManualEntriesService) DownloadFile(ctx context.Context, id string, opts ...RequestOption) (string, error) {
+	b, err := s.c.raw(ctx, "GET", "/v1/accounting/manual_entry_files/"+url.PathEscape(id)+"/download", nil, nil, false, opts)
+	return string(b), err
+}
+
+// DeleteFile: Borrar un archivo de una póliza
+//
+// Lo borra para siempre; la póliza no cambia.
+//
+// DELETE /v1/accounting/manual_entry_files/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/contabilidad/delete-manual-entry-file
+func (s *ManualEntriesService) DeleteFile(ctx context.Context, id string, opts ...RequestOption) (*Deleted, error) {
+	out := new(Deleted)
+	if err := s.c.do(ctx, "DELETE", "/v1/accounting/manual_entry_files/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -7810,6 +10694,21 @@ func (s *ClosedPeriodService) Get(ctx context.Context, params *GetClosedPeriodPa
 func (s *ClosedPeriodService) Set(ctx context.Context, params *SetClosedPeriodParams, opts ...RequestOption) (*ClosedPeriod, error) {
 	out := new(ClosedPeriod)
 	if err := s.c.do(ctx, "POST", "/v1/accounting/closed_period", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Changes: Ver qué cambió en un mes cerrado
+//
+// Las cuentas cuyos cargos, abonos o saldo final ya no son los de cuando se cerró el mes, y los CFDI del mes que llegaron o se cancelaron después (lo que probablemente lo cambió), como avisa Cierre del mes. changed es false si el mes no está cerrado, se cerró antes de que se guardaran sus saldos o nada cambió.
+//
+// GET /v1/accounting/closed_period/changes
+//
+// https://fiscalisto.com/docs/api/referencia/contabilidad/get-closed-period-changes
+func (s *ClosedPeriodService) Changes(ctx context.Context, params *GetClosedPeriodChangesParams, opts ...RequestOption) (*ClosedPeriodChanges, error) {
+	out := new(ClosedPeriodChanges)
+	if err := s.c.do(ctx, "GET", "/v1/accounting/closed_period/changes", nil, params, false, out, opts); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -8162,6 +11061,21 @@ func (s *ConsolidationEliminationsService) List(ctx context.Context, params *Lis
 func (s *ConsolidationEliminationsService) Create(ctx context.Context, params *CreateConsolidationEliminationParams, opts ...RequestOption) (*ConsolidationElimination, error) {
 	out := new(ConsolidationElimination)
 	if err := s.c.do(ctx, "POST", "/v1/accounting/consolidation_eliminations", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Copy: Copiar las eliminaciones del mes anterior
+//
+// Copia a month las eliminaciones del mes anterior, como «Copiar del mes anterior» en Consolidación; contesta la lista copiada. Un mes que ya tiene eliminaciones, o un mes anterior sin ellas, contesta parameter_invalid en month. Son de toda la empresa: una llave limitada a algunos emisores contesta issuer_not_allowed.
+//
+// POST /v1/accounting/consolidation_eliminations/copy
+//
+// https://fiscalisto.com/docs/api/referencia/contabilidad/copy-consolidation-eliminations
+func (s *ConsolidationEliminationsService) Copy(ctx context.Context, params *CopyConsolidationEliminationsParams, opts ...RequestOption) (*ConsolidationEliminationList, error) {
+	out := new(ConsolidationEliminationList)
+	if err := s.c.do(ctx, "POST", "/v1/accounting/consolidation_eliminations/copy", params, nil, true, out, opts); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -8698,6 +11612,132 @@ func (s *RecurringInvoicesService) Skip(ctx context.Context, id string, opts ...
 func (s *RecurringInvoicesService) Run(ctx context.Context, id string, opts ...RequestOption) (*Invoice, error) {
 	out := new(Invoice)
 	if err := s.c.do(ctx, "POST", "/v1/recurring_invoices/"+url.PathEscape(id)+"/run", nil, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// GetInpc: Ver su actualización por INPC
+//
+// Si su precio sube cada año lo que subió el INPC (una renta, una iguala): en qué mes, desde qué INPC base, con qué tope y mínimo, y si se aplica solo o espera a que lo decida.
+//
+// GET /v1/recurring_invoices/{id}/inpc
+//
+// https://fiscalisto.com/docs/api/referencia/facturas-recurrentes/get-recurring-invoice-inpc
+func (s *RecurringInvoicesService) GetInpc(ctx context.Context, id string, opts ...RequestOption) (*RecurringInvoiceInpc, error) {
+	out := new(RecurringInvoiceInpc)
+	if err := s.c.do(ctx, "GET", "/v1/recurring_invoices/"+url.PathEscape(id)+"/inpc", nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// UpdateInpc: Actualizar con el INPC cada año
+//
+// Como «Actualizar con el INPC cada año» en la app: cada año, en month, su precio sube lo que subió el INPC desde base_period. La primera vez month y base_period son obligatorios; después, lo que no mande se queda como está. Con apply propose, el ajuste espera en GET /v1/inpc_adjustments. En una empresa, lo cambia la persona que creó la llave si puede cambiar precios (productos:editar); apply auto en una recurrente que se timbra sola pide además que esa persona pueda timbrarla sin aprobación.
+//
+// POST /v1/recurring_invoices/{id}/inpc
+//
+// https://fiscalisto.com/docs/api/referencia/facturas-recurrentes/update-recurring-invoice-inpc
+func (s *RecurringInvoicesService) UpdateInpc(ctx context.Context, id string, params *UpdateRecurringInvoiceInpcParams, opts ...RequestOption) (*RecurringInvoiceInpc, error) {
+	out := new(RecurringInvoiceInpc)
+	if err := s.c.do(ctx, "POST", "/v1/recurring_invoices/"+url.PathEscape(id)+"/inpc", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// DeleteInpc: Dejar de actualizar con el INPC
+//
+// Su precio ya no sube con el INPC; un ajuste por decidir se va con ella. Contesta cómo queda (enabled false).
+//
+// DELETE /v1/recurring_invoices/{id}/inpc
+//
+// https://fiscalisto.com/docs/api/referencia/facturas-recurrentes/delete-recurring-invoice-inpc
+func (s *RecurringInvoicesService) DeleteInpc(ctx context.Context, id string, opts ...RequestOption) (*RecurringInvoiceInpc, error) {
+	out := new(RecurringInvoiceInpc)
+	if err := s.c.do(ctx, "DELETE", "/v1/recurring_invoices/"+url.PathEscape(id)+"/inpc", nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// InpcAdjustmentsService: Facturas recurrentes (client.InpcAdjustments).
+type InpcAdjustmentsService struct{ c *Client }
+
+// List: Listar ajustes por INPC por decidir
+//
+// Los ajustes anuales por INPC que esperan su decisión (también en Pendientes): de cuánto a cuánto sube cada recurrente y cómo se calculó; waiting_for_index si falta el INPC (acéptelo con factor).
+//
+// GET /v1/inpc_adjustments
+//
+// https://fiscalisto.com/docs/api/referencia/facturas-recurrentes/list-inpc-adjustments
+func (s *InpcAdjustmentsService) List(ctx context.Context, params *ListInpcAdjustmentsParams, opts ...RequestOption) (*InpcAdjustmentList, error) {
+	out := new(InpcAdjustmentList)
+	if err := s.c.do(ctx, "GET", "/v1/inpc_adjustments", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Accept: Aceptar un ajuste por INPC
+//
+// «Aceptar» (el del INPC) o «Cambiar…» (con factor o new_amount). La recurrente se repite con el precio nuevo y, si así está, se le escribe al cliente. En una empresa, lo hace la persona que creó la llave si puede cambiar precios (productos:editar) y, si la recurrente se timbra sola, puede timbrarla sin aprobación.
+//
+// POST /v1/inpc_adjustments/{id}/accept
+//
+// https://fiscalisto.com/docs/api/referencia/facturas-recurrentes/accept-inpc-adjustment
+func (s *InpcAdjustmentsService) Accept(ctx context.Context, id string, params *AcceptInpcAdjustmentParams, opts ...RequestOption) (*InpcAdjustment, error) {
+	out := new(InpcAdjustment)
+	if err := s.c.do(ctx, "POST", "/v1/inpc_adjustments/"+url.PathEscape(id)+"/accept", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Keep: Mantener el precio
+//
+// «Mantener el precio» este año: no cambia nada y el próximo ajuste parte de este mes.
+//
+// POST /v1/inpc_adjustments/{id}/keep
+//
+// https://fiscalisto.com/docs/api/referencia/facturas-recurrentes/keep-inpc-adjustment
+func (s *InpcAdjustmentsService) Keep(ctx context.Context, id string, opts ...RequestOption) (*InpcAdjustment, error) {
+	out := new(InpcAdjustment)
+	if err := s.c.do(ctx, "POST", "/v1/inpc_adjustments/"+url.PathEscape(id)+"/keep", nil, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// PendingItemsService: Facturas (client.PendingItems).
+type PendingItemsService struct{ c *Client }
+
+// List: Listar pendientes
+//
+// Como Pendientes en la app: lo que ya pasó y necesita una factura o una decisión, con por qué y cuánto: borradores listos (se timbran con POST /v1/invoices/{id}/stamp), recurrentes que fallaron, cotizaciones aceptadas, facturas globales de tickets, ajustes por INPC, pagos y correcciones que pidieron sus clientes, y clientes que toca facturar. Del RFC del emisor.
+//
+// GET /v1/pending_items
+//
+// https://fiscalisto.com/docs/api/referencia/facturas/list-pending-items
+func (s *PendingItemsService) List(ctx context.Context, params *ListPendingItemsParams, opts ...RequestOption) (*PendingItemList, error) {
+	out := new(PendingItemList)
+	if err := s.c.do(ctx, "GET", "/v1/pending_items", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Dismiss: Esconder un pendiente
+//
+// Como «Este mes no» o «Todavía no»: lo esconde hasta el mes que entra o por 7 días, sin cambiar nada más. En una empresa, lo hace la persona que creó la llave si puede hacer borradores (facturar:borradores).
+//
+// POST /v1/pending_items/{id}/dismiss
+//
+// https://fiscalisto.com/docs/api/referencia/facturas/dismiss-pending-item
+func (s *PendingItemsService) Dismiss(ctx context.Context, id string, params *DismissPendingItemParams, opts ...RequestOption) (*PendingItem, error) {
+	out := new(PendingItem)
+	if err := s.c.do(ctx, "POST", "/v1/pending_items/"+url.PathEscape(id)+"/dismiss", params, nil, true, out, opts); err != nil {
 		return nil, err
 	}
 	return out, nil

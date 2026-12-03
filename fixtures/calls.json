@@ -375,6 +375,78 @@
 		"java": "customers.paymentBehavior",
 		"ruby": "customers.payment_behavior"
 	},
+	"GET /v1/collection_settings": {
+		"python": "collection_settings.get",
+		"php": "collectionSettings->get",
+		"dotnet": "CollectionSettings.GetAsync",
+		"go": "CollectionSettings.Get",
+		"java": "collectionSettings.get",
+		"ruby": "collection_settings.get"
+	},
+	"POST /v1/collection_settings": {
+		"python": "collection_settings.update",
+		"php": "collectionSettings->update",
+		"dotnet": "CollectionSettings.UpdateAsync",
+		"go": "CollectionSettings.Update",
+		"java": "collectionSettings.update",
+		"ruby": "collection_settings.update"
+	},
+	"GET /v1/collection_reminders": {
+		"python": "collection_reminders.list",
+		"php": "collectionReminders->list",
+		"dotnet": "CollectionReminders.ListAsync",
+		"go": "CollectionReminders.List",
+		"java": "collectionReminders.list",
+		"ruby": "collection_reminders.list"
+	},
+	"POST /v1/collection_reminders/whatsapp": {
+		"python": "collection_reminders.whatsapp",
+		"php": "collectionReminders->whatsapp",
+		"dotnet": "CollectionReminders.WhatsappAsync",
+		"go": "CollectionReminders.Whatsapp",
+		"java": "collectionReminders.whatsapp",
+		"ruby": "collection_reminders.whatsapp"
+	},
+	"GET /v1/customers/{id}/collection": {
+		"python": "customers.get_collection",
+		"php": "customers->getCollection",
+		"dotnet": "Customers.GetCollectionAsync",
+		"go": "Customers.GetCollection",
+		"java": "customers.getCollection",
+		"ruby": "customers.get_collection"
+	},
+	"POST /v1/customers/{id}/collection": {
+		"python": "customers.update_collection",
+		"php": "customers->updateCollection",
+		"dotnet": "Customers.UpdateCollectionAsync",
+		"go": "Customers.UpdateCollection",
+		"java": "customers.updateCollection",
+		"ruby": "customers.update_collection"
+	},
+	"GET /v1/online_payment_settings": {
+		"python": "online_payment_settings.get",
+		"php": "onlinePaymentSettings->get",
+		"dotnet": "OnlinePaymentSettings.GetAsync",
+		"go": "OnlinePaymentSettings.Get",
+		"java": "onlinePaymentSettings.get",
+		"ruby": "online_payment_settings.get"
+	},
+	"POST /v1/online_payment_settings": {
+		"python": "online_payment_settings.update",
+		"php": "onlinePaymentSettings->update",
+		"dotnet": "OnlinePaymentSettings.UpdateAsync",
+		"go": "OnlinePaymentSettings.Update",
+		"java": "onlinePaymentSettings.update",
+		"ruby": "online_payment_settings.update"
+	},
+	"POST /v1/invoices/{id}/online_payment": {
+		"python": "invoices.set_online_payment",
+		"php": "invoices->setOnlinePayment",
+		"dotnet": "Invoices.SetOnlinePaymentAsync",
+		"go": "Invoices.SetOnlinePayment",
+		"java": "invoices.setOnlinePayment",
+		"ruby": "invoices.set_online_payment"
+	},
 	"GET /v1/cash_forecast": {
 		"python": "cash_forecast.get",
 		"php": "cashForecast->get",
@@ -966,6 +1038,142 @@
 		"go": "ImssFiles.Create",
 		"java": "imssFiles.create",
 		"ruby": "imss_files.create"
+	},
+	"GET /v1/issuers/{id}/idse": {
+		"python": "idse.get_connection",
+		"php": "idse->getConnection",
+		"dotnet": "Idse.GetConnectionAsync",
+		"go": "Idse.GetConnection",
+		"java": "idse.getConnection",
+		"ruby": "idse.get_connection"
+	},
+	"POST /v1/issuers/{id}/idse": {
+		"python": "idse.connect",
+		"php": "idse->connect",
+		"dotnet": "Idse.ConnectAsync",
+		"go": "Idse.Connect",
+		"java": "idse.connect",
+		"ruby": "idse.connect"
+	},
+	"DELETE /v1/issuers/{id}/idse": {
+		"python": "idse.disconnect",
+		"php": "idse->disconnect",
+		"dotnet": "Idse.DisconnectAsync",
+		"go": "Idse.Disconnect",
+		"java": "idse.disconnect",
+		"ruby": "idse.disconnect"
+	},
+	"POST /v1/issuers/{id}/idse/test": {
+		"python": "idse.test_connection",
+		"php": "idse->testConnection",
+		"dotnet": "Idse.TestConnectionAsync",
+		"go": "Idse.TestConnection",
+		"java": "idse.testConnection",
+		"ruby": "idse.test_connection"
+	},
+	"POST /v1/issuers/{id}/idse/sync": {
+		"python": "idse.sync",
+		"php": "idse->sync",
+		"dotnet": "Idse.SyncAsync",
+		"go": "Idse.Sync",
+		"java": "idse.sync",
+		"ruby": "idse.sync"
+	},
+	"POST /v1/idse_submissions": {
+		"python": "idse_submissions.create",
+		"php": "idseSubmissions->create",
+		"dotnet": "IdseSubmissions.CreateAsync",
+		"go": "IdseSubmissions.Create",
+		"java": "idseSubmissions.create",
+		"ruby": "idse_submissions.create"
+	},
+	"GET /v1/idse_submissions": {
+		"python": "idse_submissions.list",
+		"php": "idseSubmissions->list",
+		"dotnet": "IdseSubmissions.ListAsync",
+		"go": "IdseSubmissions.List",
+		"java": "idseSubmissions.list",
+		"ruby": "idse_submissions.list"
+	},
+	"GET /v1/idse_submissions/{id}": {
+		"python": "idse_submissions.get",
+		"php": "idseSubmissions->get",
+		"dotnet": "IdseSubmissions.GetAsync",
+		"go": "IdseSubmissions.Get",
+		"java": "idseSubmissions.get",
+		"ruby": "idse_submissions.get"
+	},
+	"POST /v1/idse_submissions/{id}/release": {
+		"python": "idse_submissions.release",
+		"php": "idseSubmissions->release",
+		"dotnet": "IdseSubmissions.ReleaseAsync",
+		"go": "IdseSubmissions.Release",
+		"java": "idseSubmissions.release",
+		"ruby": "idse_submissions.release"
+	},
+	"GET /v1/idse_lotes": {
+		"python": "idse_lotes.list",
+		"php": "idseLotes->list",
+		"dotnet": "IdseLotes.ListAsync",
+		"go": "IdseLotes.List",
+		"java": "idseLotes.list",
+		"ruby": "idse_lotes.list"
+	},
+	"GET /v1/idse_lotes/{id}": {
+		"python": "idse_lotes.get",
+		"php": "idseLotes->get",
+		"dotnet": "IdseLotes.GetAsync",
+		"go": "IdseLotes.Get",
+		"java": "idseLotes.get",
+		"ruby": "idse_lotes.get"
+	},
+	"GET /v1/idse_lotes/{id}/pdf": {
+		"python": "idse_lotes.pdf",
+		"php": "idseLotes->pdf",
+		"dotnet": "IdseLotes.PdfAsync",
+		"go": "IdseLotes.PDF",
+		"java": "idseLotes.pdf",
+		"ruby": "idse_lotes.pdf"
+	},
+	"GET /v1/idse_lotes/{id}/csv": {
+		"python": "idse_lotes.csv",
+		"php": "idseLotes->csv",
+		"dotnet": "IdseLotes.CsvAsync",
+		"go": "IdseLotes.Csv",
+		"java": "idseLotes.csv",
+		"ruby": "idse_lotes.csv"
+	},
+	"GET /v1/idse_emisiones": {
+		"python": "idse_emisiones.list",
+		"php": "idseEmisiones->list",
+		"dotnet": "IdseEmisiones.ListAsync",
+		"go": "IdseEmisiones.List",
+		"java": "idseEmisiones.list",
+		"ruby": "idse_emisiones.list"
+	},
+	"GET /v1/idse_emisiones/{id}": {
+		"python": "idse_emisiones.get",
+		"php": "idseEmisiones->get",
+		"dotnet": "IdseEmisiones.GetAsync",
+		"go": "IdseEmisiones.Get",
+		"java": "idseEmisiones.get",
+		"ruby": "idse_emisiones.get"
+	},
+	"POST /v1/idse_emisiones/{id}/align_registrations": {
+		"python": "idse_emisiones.align_registrations",
+		"php": "idseEmisiones->alignRegistrations",
+		"dotnet": "IdseEmisiones.AlignRegistrationsAsync",
+		"go": "IdseEmisiones.AlignRegistrations",
+		"java": "idseEmisiones.alignRegistrations",
+		"ruby": "idse_emisiones.align_registrations"
+	},
+	"GET /v1/idse_emisiones/{id}/files/{name}": {
+		"python": "idse_emisiones.file",
+		"php": "idseEmisiones->file",
+		"dotnet": "IdseEmisiones.FileAsync",
+		"go": "IdseEmisiones.File",
+		"java": "idseEmisiones.file",
+		"ruby": "idse_emisiones.file"
 	},
 	"POST /v1/employee_deductions": {
 		"python": "employee_deductions.create",
@@ -1711,6 +1919,14 @@
 		"java": "invoiceBatches.get",
 		"ruby": "invoice_batches.get"
 	},
+	"POST /v1/invoice_batches/{id}/retry": {
+		"python": "invoice_batches.retry",
+		"php": "invoiceBatches->retry",
+		"dotnet": "InvoiceBatches.RetryAsync",
+		"go": "InvoiceBatches.Retry",
+		"java": "invoiceBatches.retry",
+		"ruby": "invoice_batches.retry"
+	},
 	"POST /v1/tax_ids/validate": {
 		"python": "tax_ids.validate",
 		"php": "taxIds->validate",
@@ -2182,6 +2398,62 @@
 		"go": "Attendance.UpdateRotation",
 		"java": "attendance.updateRotation",
 		"ruby": "attendance.update_rotation"
+	},
+	"GET /v1/attendance/settings": {
+		"python": "attendance.get_settings",
+		"php": "attendance->getSettings",
+		"dotnet": "Attendance.GetSettingsAsync",
+		"go": "Attendance.GetSettings",
+		"java": "attendance.getSettings",
+		"ruby": "attendance.get_settings"
+	},
+	"POST /v1/attendance/settings": {
+		"python": "attendance.update_settings",
+		"php": "attendance->updateSettings",
+		"dotnet": "Attendance.UpdateSettingsAsync",
+		"go": "Attendance.UpdateSettings",
+		"java": "attendance.updateSettings",
+		"ruby": "attendance.update_settings"
+	},
+	"GET /v1/attendance/sites": {
+		"python": "attendance.list_sites",
+		"php": "attendance->listSites",
+		"dotnet": "Attendance.ListSitesAsync",
+		"go": "Attendance.ListSites",
+		"java": "attendance.listSites",
+		"ruby": "attendance.list_sites"
+	},
+	"POST /v1/attendance/sites": {
+		"python": "attendance.create_site",
+		"php": "attendance->createSite",
+		"dotnet": "Attendance.CreateSiteAsync",
+		"go": "Attendance.CreateSite",
+		"java": "attendance.createSite",
+		"ruby": "attendance.create_site"
+	},
+	"POST /v1/attendance/sites/{id}": {
+		"python": "attendance.update_site",
+		"php": "attendance->updateSite",
+		"dotnet": "Attendance.UpdateSiteAsync",
+		"go": "Attendance.UpdateSite",
+		"java": "attendance.updateSite",
+		"ruby": "attendance.update_site"
+	},
+	"GET /v1/attendance/people/{id}": {
+		"python": "attendance.get_person",
+		"php": "attendance->getPerson",
+		"dotnet": "Attendance.GetPersonAsync",
+		"go": "Attendance.GetPerson",
+		"java": "attendance.getPerson",
+		"ruby": "attendance.get_person"
+	},
+	"POST /v1/attendance/people/{id}": {
+		"python": "attendance.update_person",
+		"php": "attendance->updatePerson",
+		"dotnet": "Attendance.UpdatePersonAsync",
+		"go": "Attendance.UpdatePerson",
+		"java": "attendance.updatePerson",
+		"ruby": "attendance.update_person"
 	},
 	"GET /v1/attendance/calendar": {
 		"python": "attendance.get_calendar",
@@ -2695,6 +2967,14 @@
 		"java": "warehouses.list",
 		"ruby": "warehouses.list"
 	},
+	"POST /v1/warehouses": {
+		"python": "warehouses.create",
+		"php": "warehouses->create",
+		"dotnet": "Warehouses.CreateAsync",
+		"go": "Warehouses.Create",
+		"java": "warehouses.create",
+		"ruby": "warehouses.create"
+	},
 	"GET /v1/warehouses/{id}": {
 		"python": "warehouses.get",
 		"php": "warehouses->get",
@@ -2702,6 +2982,14 @@
 		"go": "Warehouses.Get",
 		"java": "warehouses.get",
 		"ruby": "warehouses.get"
+	},
+	"POST /v1/warehouses/{id}": {
+		"python": "warehouses.update",
+		"php": "warehouses->update",
+		"dotnet": "Warehouses.UpdateAsync",
+		"go": "Warehouses.Update",
+		"java": "warehouses.update",
+		"ruby": "warehouses.update"
 	},
 	"GET /v1/warehouses/{id}/stock": {
 		"python": "warehouses.stock",
@@ -2806,6 +3094,718 @@
 		"go": "ProductionOrders.Cancel",
 		"java": "productionOrders.cancel",
 		"ruby": "production_orders.cancel"
+	},
+	"POST /v1/purchase_orders/bulk": {
+		"python": "purchase_orders.bulk",
+		"php": "purchaseOrders->bulk",
+		"dotnet": "PurchaseOrders.BulkAsync",
+		"go": "PurchaseOrders.Bulk",
+		"java": "purchaseOrders.bulk",
+		"ruby": "purchase_orders.bulk"
+	},
+	"POST /v1/purchase_orders": {
+		"python": "purchase_orders.create",
+		"php": "purchaseOrders->create",
+		"dotnet": "PurchaseOrders.CreateAsync",
+		"go": "PurchaseOrders.Create",
+		"java": "purchaseOrders.create",
+		"ruby": "purchase_orders.create"
+	},
+	"GET /v1/purchase_orders": {
+		"python": "purchase_orders.list",
+		"php": "purchaseOrders->list",
+		"dotnet": "PurchaseOrders.ListAsync",
+		"go": "PurchaseOrders.List",
+		"java": "purchaseOrders.list",
+		"ruby": "purchase_orders.list"
+	},
+	"GET /v1/purchase_orders/{id}": {
+		"python": "purchase_orders.get",
+		"php": "purchaseOrders->get",
+		"dotnet": "PurchaseOrders.GetAsync",
+		"go": "PurchaseOrders.Get",
+		"java": "purchaseOrders.get",
+		"ruby": "purchase_orders.get"
+	},
+	"POST /v1/purchase_orders/{id}": {
+		"python": "purchase_orders.update",
+		"php": "purchaseOrders->update",
+		"dotnet": "PurchaseOrders.UpdateAsync",
+		"go": "PurchaseOrders.Update",
+		"java": "purchaseOrders.update",
+		"ruby": "purchase_orders.update"
+	},
+	"POST /v1/purchase_orders/{id}/request_approval": {
+		"python": "purchase_orders.request_approval",
+		"php": "purchaseOrders->requestApproval",
+		"dotnet": "PurchaseOrders.RequestApprovalAsync",
+		"go": "PurchaseOrders.RequestApproval",
+		"java": "purchaseOrders.requestApproval",
+		"ruby": "purchase_orders.request_approval"
+	},
+	"POST /v1/purchase_orders/{id}/approve": {
+		"python": "purchase_orders.approve",
+		"php": "purchaseOrders->approve",
+		"dotnet": "PurchaseOrders.ApproveAsync",
+		"go": "PurchaseOrders.Approve",
+		"java": "purchaseOrders.approve",
+		"ruby": "purchase_orders.approve"
+	},
+	"POST /v1/purchase_orders/{id}/reject": {
+		"python": "purchase_orders.reject",
+		"php": "purchaseOrders->reject",
+		"dotnet": "PurchaseOrders.RejectAsync",
+		"go": "PurchaseOrders.Reject",
+		"java": "purchaseOrders.reject",
+		"ruby": "purchase_orders.reject"
+	},
+	"POST /v1/purchase_orders/{id}/send": {
+		"python": "purchase_orders.send",
+		"php": "purchaseOrders->send",
+		"dotnet": "PurchaseOrders.SendAsync",
+		"go": "PurchaseOrders.Send",
+		"java": "purchaseOrders.send",
+		"ruby": "purchase_orders.send"
+	},
+	"POST /v1/purchase_orders/{id}/close": {
+		"python": "purchase_orders.close",
+		"php": "purchaseOrders->close",
+		"dotnet": "PurchaseOrders.CloseAsync",
+		"go": "PurchaseOrders.Close",
+		"java": "purchaseOrders.close",
+		"ruby": "purchase_orders.close"
+	},
+	"POST /v1/purchase_orders/{id}/cancel": {
+		"python": "purchase_orders.cancel",
+		"php": "purchaseOrders->cancel",
+		"dotnet": "PurchaseOrders.CancelAsync",
+		"go": "PurchaseOrders.Cancel",
+		"java": "purchaseOrders.cancel",
+		"ruby": "purchase_orders.cancel"
+	},
+	"POST /v1/purchase_orders/{id}/reopen": {
+		"python": "purchase_orders.reopen",
+		"php": "purchaseOrders->reopen",
+		"dotnet": "PurchaseOrders.ReopenAsync",
+		"go": "PurchaseOrders.Reopen",
+		"java": "purchaseOrders.reopen",
+		"ruby": "purchase_orders.reopen"
+	},
+	"POST /v1/purchase_orders/{id}/accept_changes": {
+		"python": "purchase_orders.accept_changes",
+		"php": "purchaseOrders->acceptChanges",
+		"dotnet": "PurchaseOrders.AcceptChangesAsync",
+		"go": "PurchaseOrders.AcceptChanges",
+		"java": "purchaseOrders.acceptChanges",
+		"ruby": "purchase_orders.accept_changes"
+	},
+	"POST /v1/purchase_orders/{id}/comments": {
+		"python": "purchase_orders.comment",
+		"php": "purchaseOrders->comment",
+		"dotnet": "PurchaseOrders.CommentAsync",
+		"go": "PurchaseOrders.Comment",
+		"java": "purchaseOrders.comment",
+		"ruby": "purchase_orders.comment"
+	},
+	"GET /v1/purchase_orders/{id}/history": {
+		"python": "purchase_orders.history",
+		"php": "purchaseOrders->history",
+		"dotnet": "PurchaseOrders.HistoryAsync",
+		"go": "PurchaseOrders.History",
+		"java": "purchaseOrders.history",
+		"ruby": "purchase_orders.history"
+	},
+	"POST /v1/purchase_orders/{id}/receive": {
+		"python": "purchase_orders.receive",
+		"php": "purchaseOrders->receive",
+		"dotnet": "PurchaseOrders.ReceiveAsync",
+		"go": "PurchaseOrders.Receive",
+		"java": "purchaseOrders.receive",
+		"ruby": "purchase_orders.receive"
+	},
+	"POST /v1/direct_purchases": {
+		"python": "direct_purchases.create",
+		"php": "directPurchases->create",
+		"dotnet": "DirectPurchases.CreateAsync",
+		"go": "DirectPurchases.Create",
+		"java": "directPurchases.create",
+		"ruby": "direct_purchases.create"
+	},
+	"POST /v1/purchase_orders/{id}/payments": {
+		"python": "purchase_order_payments.create",
+		"php": "purchaseOrderPayments->create",
+		"dotnet": "PurchaseOrderPayments.CreateAsync",
+		"go": "PurchaseOrderPayments.Create",
+		"java": "purchaseOrderPayments.create",
+		"ruby": "purchase_order_payments.create"
+	},
+	"GET /v1/purchase_orders/{id}/payments": {
+		"python": "purchase_order_payments.list",
+		"php": "purchaseOrderPayments->list",
+		"dotnet": "PurchaseOrderPayments.ListAsync",
+		"go": "PurchaseOrderPayments.List",
+		"java": "purchaseOrderPayments.list",
+		"ruby": "purchase_order_payments.list"
+	},
+	"POST /v1/purchase_orders/{id}/payments/{payment}/void": {
+		"python": "purchase_order_payments.cancel",
+		"php": "purchaseOrderPayments->cancel",
+		"dotnet": "PurchaseOrderPayments.CancelAsync",
+		"go": "PurchaseOrderPayments.Cancel",
+		"java": "purchaseOrderPayments.cancel",
+		"ruby": "purchase_order_payments.cancel"
+	},
+	"GET /v1/purchase_orders/{id}/payment_plan": {
+		"python": "purchase_orders.get_payment_plan",
+		"php": "purchaseOrders->getPaymentPlan",
+		"dotnet": "PurchaseOrders.GetPaymentPlanAsync",
+		"go": "PurchaseOrders.GetPaymentPlan",
+		"java": "purchaseOrders.getPaymentPlan",
+		"ruby": "purchase_orders.get_payment_plan"
+	},
+	"POST /v1/purchase_orders/{id}/payment_plan": {
+		"python": "purchase_orders.set_payment_plan",
+		"php": "purchaseOrders->setPaymentPlan",
+		"dotnet": "PurchaseOrders.SetPaymentPlanAsync",
+		"go": "PurchaseOrders.SetPaymentPlan",
+		"java": "purchaseOrders.setPaymentPlan",
+		"ruby": "purchase_orders.set_payment_plan"
+	},
+	"DELETE /v1/purchase_orders/{id}/payment_plan": {
+		"python": "purchase_orders.delete_payment_plan",
+		"php": "purchaseOrders->deletePaymentPlan",
+		"dotnet": "PurchaseOrders.DeletePaymentPlanAsync",
+		"go": "PurchaseOrders.DeletePaymentPlan",
+		"java": "purchaseOrders.deletePaymentPlan",
+		"ruby": "purchase_orders.delete_payment_plan"
+	},
+	"GET /v1/purchase_orders/{id}/invoices": {
+		"python": "purchase_orders.list_invoices",
+		"php": "purchaseOrders->listInvoices",
+		"dotnet": "PurchaseOrders.ListInvoicesAsync",
+		"go": "PurchaseOrders.ListInvoices",
+		"java": "purchaseOrders.listInvoices",
+		"ruby": "purchase_orders.list_invoices"
+	},
+	"POST /v1/purchase_orders/{id}/invoices": {
+		"python": "purchase_orders.link_invoice",
+		"php": "purchaseOrders->linkInvoice",
+		"dotnet": "PurchaseOrders.LinkInvoiceAsync",
+		"go": "PurchaseOrders.LinkInvoice",
+		"java": "purchaseOrders.linkInvoice",
+		"ruby": "purchase_orders.link_invoice"
+	},
+	"DELETE /v1/purchase_orders/{id}/invoices/{uuid}": {
+		"python": "purchase_orders.unlink_invoice",
+		"php": "purchaseOrders->unlinkInvoice",
+		"dotnet": "PurchaseOrders.UnlinkInvoiceAsync",
+		"go": "PurchaseOrders.UnlinkInvoice",
+		"java": "purchaseOrders.unlinkInvoice",
+		"ruby": "purchase_orders.unlink_invoice"
+	},
+	"GET /v1/purchase_orders/{id}/linkable_invoices": {
+		"python": "purchase_orders.list_linkable_invoices",
+		"php": "purchaseOrders->listLinkableInvoices",
+		"dotnet": "PurchaseOrders.ListLinkableInvoicesAsync",
+		"go": "PurchaseOrders.ListLinkableInvoices",
+		"java": "purchaseOrders.listLinkableInvoices",
+		"ruby": "purchase_orders.list_linkable_invoices"
+	},
+	"GET /v1/purchase_orders/{id}/differences": {
+		"python": "purchase_orders.list_differences",
+		"php": "purchaseOrders->listDifferences",
+		"dotnet": "PurchaseOrders.ListDifferencesAsync",
+		"go": "PurchaseOrders.ListDifferences",
+		"java": "purchaseOrders.listDifferences",
+		"ruby": "purchase_orders.list_differences"
+	},
+	"GET /v1/purchase_approval_steps": {
+		"python": "purchase_approval_steps.get",
+		"php": "purchaseApprovalSteps->get",
+		"dotnet": "PurchaseApprovalSteps.GetAsync",
+		"go": "PurchaseApprovalSteps.Get",
+		"java": "purchaseApprovalSteps.get",
+		"ruby": "purchase_approval_steps.get"
+	},
+	"POST /v1/purchase_approval_steps": {
+		"python": "purchase_approval_steps.update",
+		"php": "purchaseApprovalSteps->update",
+		"dotnet": "PurchaseApprovalSteps.UpdateAsync",
+		"go": "PurchaseApprovalSteps.Update",
+		"java": "purchaseApprovalSteps.update",
+		"ruby": "purchase_approval_steps.update"
+	},
+	"GET /v1/purchase_projects": {
+		"python": "purchase_projects.list",
+		"php": "purchaseProjects->list",
+		"dotnet": "PurchaseProjects.ListAsync",
+		"go": "PurchaseProjects.List",
+		"java": "purchaseProjects.list",
+		"ruby": "purchase_projects.list"
+	},
+	"POST /v1/purchase_projects": {
+		"python": "purchase_projects.create",
+		"php": "purchaseProjects->create",
+		"dotnet": "PurchaseProjects.CreateAsync",
+		"go": "PurchaseProjects.Create",
+		"java": "purchaseProjects.create",
+		"ruby": "purchase_projects.create"
+	},
+	"GET /v1/purchase_projects/{id}": {
+		"python": "purchase_projects.get",
+		"php": "purchaseProjects->get",
+		"dotnet": "PurchaseProjects.GetAsync",
+		"go": "PurchaseProjects.Get",
+		"java": "purchaseProjects.get",
+		"ruby": "purchase_projects.get"
+	},
+	"POST /v1/purchase_projects/{id}": {
+		"python": "purchase_projects.update",
+		"php": "purchaseProjects->update",
+		"dotnet": "PurchaseProjects.UpdateAsync",
+		"go": "PurchaseProjects.Update",
+		"java": "purchaseProjects.update",
+		"ruby": "purchase_projects.update"
+	},
+	"DELETE /v1/purchase_projects/{id}": {
+		"python": "purchase_projects.delete",
+		"php": "purchaseProjects->delete",
+		"dotnet": "PurchaseProjects.DeleteAsync",
+		"go": "PurchaseProjects.Delete",
+		"java": "purchaseProjects.delete",
+		"ruby": "purchase_projects.delete"
+	},
+	"GET /v1/purchase_orders/{id}/projects": {
+		"python": "purchase_orders.get_projects",
+		"php": "purchaseOrders->getProjects",
+		"dotnet": "PurchaseOrders.GetProjectsAsync",
+		"go": "PurchaseOrders.GetProjects",
+		"java": "purchaseOrders.getProjects",
+		"ruby": "purchase_orders.get_projects"
+	},
+	"POST /v1/purchase_orders/{id}/projects": {
+		"python": "purchase_orders.set_projects",
+		"php": "purchaseOrders->setProjects",
+		"dotnet": "PurchaseOrders.SetProjectsAsync",
+		"go": "PurchaseOrders.SetProjects",
+		"java": "purchaseOrders.setProjects",
+		"ruby": "purchase_orders.set_projects"
+	},
+	"GET /v1/purchase_schedules": {
+		"python": "purchase_schedules.list",
+		"php": "purchaseSchedules->list",
+		"dotnet": "PurchaseSchedules.ListAsync",
+		"go": "PurchaseSchedules.List",
+		"java": "purchaseSchedules.list",
+		"ruby": "purchase_schedules.list"
+	},
+	"POST /v1/purchase_schedules": {
+		"python": "purchase_schedules.create",
+		"php": "purchaseSchedules->create",
+		"dotnet": "PurchaseSchedules.CreateAsync",
+		"go": "PurchaseSchedules.Create",
+		"java": "purchaseSchedules.create",
+		"ruby": "purchase_schedules.create"
+	},
+	"GET /v1/purchase_schedules/{id}": {
+		"python": "purchase_schedules.get",
+		"php": "purchaseSchedules->get",
+		"dotnet": "PurchaseSchedules.GetAsync",
+		"go": "PurchaseSchedules.Get",
+		"java": "purchaseSchedules.get",
+		"ruby": "purchase_schedules.get"
+	},
+	"POST /v1/purchase_schedules/{id}": {
+		"python": "purchase_schedules.update",
+		"php": "purchaseSchedules->update",
+		"dotnet": "PurchaseSchedules.UpdateAsync",
+		"go": "PurchaseSchedules.Update",
+		"java": "purchaseSchedules.update",
+		"ruby": "purchase_schedules.update"
+	},
+	"DELETE /v1/purchase_schedules/{id}": {
+		"python": "purchase_schedules.delete",
+		"php": "purchaseSchedules->delete",
+		"dotnet": "PurchaseSchedules.DeleteAsync",
+		"go": "PurchaseSchedules.Delete",
+		"java": "purchaseSchedules.delete",
+		"ruby": "purchase_schedules.delete"
+	},
+	"POST /v1/purchase_schedules/{id}/start": {
+		"python": "purchase_schedules.start",
+		"php": "purchaseSchedules->start",
+		"dotnet": "PurchaseSchedules.StartAsync",
+		"go": "PurchaseSchedules.Start",
+		"java": "purchaseSchedules.start",
+		"ruby": "purchase_schedules.start"
+	},
+	"GET /v1/supplier_portal_settings": {
+		"python": "supplier_portal_settings.get",
+		"php": "supplierPortalSettings->get",
+		"dotnet": "SupplierPortalSettings.GetAsync",
+		"go": "SupplierPortalSettings.Get",
+		"java": "supplierPortalSettings.get",
+		"ruby": "supplier_portal_settings.get"
+	},
+	"POST /v1/supplier_portal_settings": {
+		"python": "supplier_portal_settings.update",
+		"php": "supplierPortalSettings->update",
+		"dotnet": "SupplierPortalSettings.UpdateAsync",
+		"go": "SupplierPortalSettings.Update",
+		"java": "supplierPortalSettings.update",
+		"ruby": "supplier_portal_settings.update"
+	},
+	"GET /v1/supplier_portal_requirements": {
+		"python": "supplier_portal_requirements.list",
+		"php": "supplierPortalRequirements->list",
+		"dotnet": "SupplierPortalRequirements.ListAsync",
+		"go": "SupplierPortalRequirements.List",
+		"java": "supplierPortalRequirements.list",
+		"ruby": "supplier_portal_requirements.list"
+	},
+	"POST /v1/supplier_portal_requirements": {
+		"python": "supplier_portal_requirements.create",
+		"php": "supplierPortalRequirements->create",
+		"dotnet": "SupplierPortalRequirements.CreateAsync",
+		"go": "SupplierPortalRequirements.Create",
+		"java": "supplierPortalRequirements.create",
+		"ruby": "supplier_portal_requirements.create"
+	},
+	"POST /v1/supplier_portal_requirements/{id}": {
+		"python": "supplier_portal_requirements.update",
+		"php": "supplierPortalRequirements->update",
+		"dotnet": "SupplierPortalRequirements.UpdateAsync",
+		"go": "SupplierPortalRequirements.Update",
+		"java": "supplierPortalRequirements.update",
+		"ruby": "supplier_portal_requirements.update"
+	},
+	"DELETE /v1/supplier_portal_requirements/{id}": {
+		"python": "supplier_portal_requirements.delete",
+		"php": "supplierPortalRequirements->delete",
+		"dotnet": "SupplierPortalRequirements.DeleteAsync",
+		"go": "SupplierPortalRequirements.Delete",
+		"java": "supplierPortalRequirements.delete",
+		"ruby": "supplier_portal_requirements.delete"
+	},
+	"GET /v1/portal_suppliers/{id}/requirements": {
+		"python": "portal_suppliers.list_requirements",
+		"php": "portalSuppliers->listRequirements",
+		"dotnet": "PortalSuppliers.ListRequirementsAsync",
+		"go": "PortalSuppliers.ListRequirements",
+		"java": "portalSuppliers.listRequirements",
+		"ruby": "portal_suppliers.list_requirements"
+	},
+	"POST /v1/portal_suppliers/{id}/requirements/{requirement}/approve": {
+		"python": "portal_suppliers.approve_requirement",
+		"php": "portalSuppliers->approveRequirement",
+		"dotnet": "PortalSuppliers.ApproveRequirementAsync",
+		"go": "PortalSuppliers.ApproveRequirement",
+		"java": "portalSuppliers.approveRequirement",
+		"ruby": "portal_suppliers.approve_requirement"
+	},
+	"POST /v1/portal_suppliers/{id}/requirements/{requirement}/reject": {
+		"python": "portal_suppliers.reject_requirement",
+		"php": "portalSuppliers->rejectRequirement",
+		"dotnet": "PortalSuppliers.RejectRequirementAsync",
+		"go": "PortalSuppliers.RejectRequirement",
+		"java": "portalSuppliers.rejectRequirement",
+		"ruby": "portal_suppliers.reject_requirement"
+	},
+	"GET /v1/payment_plan_templates": {
+		"python": "payment_plan_templates.list",
+		"php": "paymentPlanTemplates->list",
+		"dotnet": "PaymentPlanTemplates.ListAsync",
+		"go": "PaymentPlanTemplates.List",
+		"java": "paymentPlanTemplates.list",
+		"ruby": "payment_plan_templates.list"
+	},
+	"POST /v1/payment_plan_templates": {
+		"python": "payment_plan_templates.create",
+		"php": "paymentPlanTemplates->create",
+		"dotnet": "PaymentPlanTemplates.CreateAsync",
+		"go": "PaymentPlanTemplates.Create",
+		"java": "paymentPlanTemplates.create",
+		"ruby": "payment_plan_templates.create"
+	},
+	"DELETE /v1/payment_plan_templates/{id}": {
+		"python": "payment_plan_templates.delete",
+		"php": "paymentPlanTemplates->delete",
+		"dotnet": "PaymentPlanTemplates.DeleteAsync",
+		"go": "PaymentPlanTemplates.Delete",
+		"java": "paymentPlanTemplates.delete",
+		"ruby": "payment_plan_templates.delete"
+	},
+	"POST /v1/requisitions/to_orders": {
+		"python": "requisitions.to_orders",
+		"php": "requisitions->toOrders",
+		"dotnet": "Requisitions.ToOrdersAsync",
+		"go": "Requisitions.ToOrders",
+		"java": "requisitions.toOrders",
+		"ruby": "requisitions.to_orders"
+	},
+	"POST /v1/requisitions": {
+		"python": "requisitions.create",
+		"php": "requisitions->create",
+		"dotnet": "Requisitions.CreateAsync",
+		"go": "Requisitions.Create",
+		"java": "requisitions.create",
+		"ruby": "requisitions.create"
+	},
+	"GET /v1/requisitions": {
+		"python": "requisitions.list",
+		"php": "requisitions->list",
+		"dotnet": "Requisitions.ListAsync",
+		"go": "Requisitions.List",
+		"java": "requisitions.list",
+		"ruby": "requisitions.list"
+	},
+	"GET /v1/requisitions/{id}": {
+		"python": "requisitions.get",
+		"php": "requisitions->get",
+		"dotnet": "Requisitions.GetAsync",
+		"go": "Requisitions.Get",
+		"java": "requisitions.get",
+		"ruby": "requisitions.get"
+	},
+	"POST /v1/requisitions/{id}": {
+		"python": "requisitions.update",
+		"php": "requisitions->update",
+		"dotnet": "Requisitions.UpdateAsync",
+		"go": "Requisitions.Update",
+		"java": "requisitions.update",
+		"ruby": "requisitions.update"
+	},
+	"POST /v1/requisitions/{id}/reject": {
+		"python": "requisitions.reject",
+		"php": "requisitions->reject",
+		"dotnet": "Requisitions.RejectAsync",
+		"go": "Requisitions.Reject",
+		"java": "requisitions.reject",
+		"ruby": "requisitions.reject"
+	},
+	"POST /v1/requisitions/{id}/cancel": {
+		"python": "requisitions.cancel",
+		"php": "requisitions->cancel",
+		"dotnet": "Requisitions.CancelAsync",
+		"go": "Requisitions.Cancel",
+		"java": "requisitions.cancel",
+		"ruby": "requisitions.cancel"
+	},
+	"GET /v1/supplier_products": {
+		"python": "supplier_products.list",
+		"php": "supplierProducts->list",
+		"dotnet": "SupplierProducts.ListAsync",
+		"go": "SupplierProducts.List",
+		"java": "supplierProducts.list",
+		"ruby": "supplier_products.list"
+	},
+	"POST /v1/supplier_products": {
+		"python": "supplier_products.save",
+		"php": "supplierProducts->save",
+		"dotnet": "SupplierProducts.SaveAsync",
+		"go": "SupplierProducts.Save",
+		"java": "supplierProducts.save",
+		"ruby": "supplier_products.save"
+	},
+	"POST /v1/supplier_products/remove": {
+		"python": "supplier_products.remove",
+		"php": "supplierProducts->remove",
+		"dotnet": "SupplierProducts.RemoveAsync",
+		"go": "SupplierProducts.Remove",
+		"java": "supplierProducts.remove",
+		"ruby": "supplier_products.remove"
+	},
+	"POST /v1/supplier_products/import": {
+		"python": "supplier_products.import_prices",
+		"php": "supplierProducts->importPrices",
+		"dotnet": "SupplierProducts.ImportPricesAsync",
+		"go": "SupplierProducts.ImportPrices",
+		"java": "supplierProducts.importPrices",
+		"ruby": "supplier_products.import_prices"
+	},
+	"GET /v1/supplier_price_requests": {
+		"python": "supplier_price_requests.list",
+		"php": "supplierPriceRequests->list",
+		"dotnet": "SupplierPriceRequests.ListAsync",
+		"go": "SupplierPriceRequests.List",
+		"java": "supplierPriceRequests.list",
+		"ruby": "supplier_price_requests.list"
+	},
+	"GET /v1/supplier_price_requests/{id}": {
+		"python": "supplier_price_requests.get",
+		"php": "supplierPriceRequests->get",
+		"dotnet": "SupplierPriceRequests.GetAsync",
+		"go": "SupplierPriceRequests.Get",
+		"java": "supplierPriceRequests.get",
+		"ruby": "supplier_price_requests.get"
+	},
+	"POST /v1/supplier_price_requests/{id}/decide": {
+		"python": "supplier_price_requests.decide",
+		"php": "supplierPriceRequests->decide",
+		"dotnet": "SupplierPriceRequests.DecideAsync",
+		"go": "SupplierPriceRequests.Decide",
+		"java": "supplierPriceRequests.decide",
+		"ruby": "supplier_price_requests.decide"
+	},
+	"POST /v1/stock_adjustments/{id}/approve": {
+		"python": "stock_adjustments.approve",
+		"php": "stockAdjustments->approve",
+		"dotnet": "StockAdjustments.ApproveAsync",
+		"go": "StockAdjustments.Approve",
+		"java": "stockAdjustments.approve",
+		"ruby": "stock_adjustments.approve"
+	},
+	"POST /v1/stock_adjustments/{id}/reject": {
+		"python": "stock_adjustments.reject",
+		"php": "stockAdjustments->reject",
+		"dotnet": "StockAdjustments.RejectAsync",
+		"go": "StockAdjustments.Reject",
+		"java": "stockAdjustments.reject",
+		"ruby": "stock_adjustments.reject"
+	},
+	"POST /v1/stock_adjustments/{id}/reverse": {
+		"python": "stock_adjustments.reverse",
+		"php": "stockAdjustments->reverse",
+		"dotnet": "StockAdjustments.ReverseAsync",
+		"go": "StockAdjustments.Reverse",
+		"java": "stockAdjustments.reverse",
+		"ruby": "stock_adjustments.reverse"
+	},
+	"POST /v1/stock_transfers": {
+		"python": "stock_transfers.create",
+		"php": "stockTransfers->create",
+		"dotnet": "StockTransfers.CreateAsync",
+		"go": "StockTransfers.Create",
+		"java": "stockTransfers.create",
+		"ruby": "stock_transfers.create"
+	},
+	"GET /v1/stock_transfers": {
+		"python": "stock_transfers.list",
+		"php": "stockTransfers->list",
+		"dotnet": "StockTransfers.ListAsync",
+		"go": "StockTransfers.List",
+		"java": "stockTransfers.list",
+		"ruby": "stock_transfers.list"
+	},
+	"GET /v1/stock_transfers/{id}": {
+		"python": "stock_transfers.get",
+		"php": "stockTransfers->get",
+		"dotnet": "StockTransfers.GetAsync",
+		"go": "StockTransfers.Get",
+		"java": "stockTransfers.get",
+		"ruby": "stock_transfers.get"
+	},
+	"POST /v1/stock_transfers/{id}/send": {
+		"python": "stock_transfers.send",
+		"php": "stockTransfers->send",
+		"dotnet": "StockTransfers.SendAsync",
+		"go": "StockTransfers.Send",
+		"java": "stockTransfers.send",
+		"ruby": "stock_transfers.send"
+	},
+	"POST /v1/stock_transfers/{id}/receive": {
+		"python": "stock_transfers.receive",
+		"php": "stockTransfers->receive",
+		"dotnet": "StockTransfers.ReceiveAsync",
+		"go": "StockTransfers.Receive",
+		"java": "stockTransfers.receive",
+		"ruby": "stock_transfers.receive"
+	},
+	"POST /v1/stock_transfers/{id}/cancel": {
+		"python": "stock_transfers.cancel",
+		"php": "stockTransfers->cancel",
+		"dotnet": "StockTransfers.CancelAsync",
+		"go": "StockTransfers.Cancel",
+		"java": "stockTransfers.cancel",
+		"ruby": "stock_transfers.cancel"
+	},
+	"POST /v1/stock_counts": {
+		"python": "stock_counts.create",
+		"php": "stockCounts->create",
+		"dotnet": "StockCounts.CreateAsync",
+		"go": "StockCounts.Create",
+		"java": "stockCounts.create",
+		"ruby": "stock_counts.create"
+	},
+	"GET /v1/stock_counts": {
+		"python": "stock_counts.list",
+		"php": "stockCounts->list",
+		"dotnet": "StockCounts.ListAsync",
+		"go": "StockCounts.List",
+		"java": "stockCounts.list",
+		"ruby": "stock_counts.list"
+	},
+	"GET /v1/stock_counts/{id}": {
+		"python": "stock_counts.get",
+		"php": "stockCounts->get",
+		"dotnet": "StockCounts.GetAsync",
+		"go": "StockCounts.Get",
+		"java": "stockCounts.get",
+		"ruby": "stock_counts.get"
+	},
+	"GET /v1/stock_counts/{id}/lines": {
+		"python": "stock_counts.list_lines",
+		"php": "stockCounts->listLines",
+		"dotnet": "StockCounts.ListLinesAsync",
+		"go": "StockCounts.ListLines",
+		"java": "stockCounts.listLines",
+		"ruby": "stock_counts.list_lines"
+	},
+	"POST /v1/stock_counts/{id}/lines": {
+		"python": "stock_counts.count_line",
+		"php": "stockCounts->countLine",
+		"dotnet": "StockCounts.CountLineAsync",
+		"go": "StockCounts.CountLine",
+		"java": "stockCounts.countLine",
+		"ruby": "stock_counts.count_line"
+	},
+	"POST /v1/stock_counts/{id}/apply": {
+		"python": "stock_counts.apply",
+		"php": "stockCounts->apply",
+		"dotnet": "StockCounts.ApplyAsync",
+		"go": "StockCounts.Apply",
+		"java": "stockCounts.apply",
+		"ruby": "stock_counts.apply"
+	},
+	"POST /v1/stock_counts/{id}/cancel": {
+		"python": "stock_counts.cancel",
+		"php": "stockCounts->cancel",
+		"dotnet": "StockCounts.CancelAsync",
+		"go": "StockCounts.Cancel",
+		"java": "stockCounts.cancel",
+		"ruby": "stock_counts.cancel"
+	},
+	"GET /v1/inventory_settings": {
+		"python": "inventory_settings.get",
+		"php": "inventorySettings->get",
+		"dotnet": "InventorySettings.GetAsync",
+		"go": "InventorySettings.Get",
+		"java": "inventorySettings.get",
+		"ruby": "inventory_settings.get"
+	},
+	"POST /v1/inventory_settings": {
+		"python": "inventory_settings.update",
+		"php": "inventorySettings->update",
+		"dotnet": "InventorySettings.UpdateAsync",
+		"go": "InventorySettings.Update",
+		"java": "inventorySettings.update",
+		"ruby": "inventory_settings.update"
+	},
+	"GET /v1/reorder_suggestions": {
+		"python": "reorder_suggestions.list",
+		"php": "reorderSuggestions->list",
+		"dotnet": "ReorderSuggestions.ListAsync",
+		"go": "ReorderSuggestions.List",
+		"java": "reorderSuggestions.list",
+		"ruby": "reorder_suggestions.list"
+	},
+	"GET /v1/inventory_report": {
+		"python": "inventory_report.get",
+		"php": "inventoryReport->get",
+		"dotnet": "InventoryReport.GetAsync",
+		"go": "InventoryReport.Get",
+		"java": "inventoryReport.get",
+		"ruby": "inventory_report.get"
 	},
 	"GET /v1/sat_catalogs/{name}": {
 		"python": "sat_catalogs.get",
@@ -2934,6 +3934,62 @@
 		"go": "Permissions.List",
 		"java": "permissions.list",
 		"ruby": "permissions.list"
+	},
+	"GET /v1/org_chart": {
+		"python": "org_chart.get",
+		"php": "orgChart->get",
+		"dotnet": "OrgChart.GetAsync",
+		"go": "OrgChart.Get",
+		"java": "orgChart.get",
+		"ruby": "org_chart.get"
+	},
+	"POST /v1/org_chart/people/{id}": {
+		"python": "org_chart.update_person",
+		"php": "orgChart->updatePerson",
+		"dotnet": "OrgChart.UpdatePersonAsync",
+		"go": "OrgChart.UpdatePerson",
+		"java": "orgChart.updatePerson",
+		"ruby": "org_chart.update_person"
+	},
+	"POST /v1/org_chart/areas": {
+		"python": "org_chart.create_area",
+		"php": "orgChart->createArea",
+		"dotnet": "OrgChart.CreateAreaAsync",
+		"go": "OrgChart.CreateArea",
+		"java": "orgChart.createArea",
+		"ruby": "org_chart.create_area"
+	},
+	"POST /v1/org_chart/areas/{id}": {
+		"python": "org_chart.update_area",
+		"php": "orgChart->updateArea",
+		"dotnet": "OrgChart.UpdateAreaAsync",
+		"go": "OrgChart.UpdateArea",
+		"java": "orgChart.updateArea",
+		"ruby": "org_chart.update_area"
+	},
+	"DELETE /v1/org_chart/areas/{id}": {
+		"python": "org_chart.delete_area",
+		"php": "orgChart->deleteArea",
+		"dotnet": "OrgChart.DeleteAreaAsync",
+		"go": "OrgChart.DeleteArea",
+		"java": "orgChart.deleteArea",
+		"ruby": "org_chart.delete_area"
+	},
+	"GET /v1/approval_policy": {
+		"python": "approval_policy.get",
+		"php": "approvalPolicy->get",
+		"dotnet": "ApprovalPolicy.GetAsync",
+		"go": "ApprovalPolicy.Get",
+		"java": "approvalPolicy.get",
+		"ruby": "approval_policy.get"
+	},
+	"POST /v1/approval_policy": {
+		"python": "approval_policy.update",
+		"php": "approvalPolicy->update",
+		"dotnet": "ApprovalPolicy.UpdateAsync",
+		"go": "ApprovalPolicy.Update",
+		"java": "approvalPolicy.update",
+		"ruby": "approval_policy.update"
 	},
 	"POST /v1/exports": {
 		"python": "exports.create",
@@ -3087,6 +4143,126 @@
 		"java": "satRetentions.cancel",
 		"ruby": "sat_retentions.cancel"
 	},
+	"POST /v1/invoices/{id}/share_link": {
+		"python": "invoices.create_share_link",
+		"php": "invoices->createShareLink",
+		"dotnet": "Invoices.CreateShareLinkAsync",
+		"go": "Invoices.CreateShareLink",
+		"java": "invoices.createShareLink",
+		"ruby": "invoices.create_share_link"
+	},
+	"POST /v1/invoices/{id}/duplicate": {
+		"python": "invoices.duplicate",
+		"php": "invoices->duplicate",
+		"dotnet": "Invoices.DuplicateAsync",
+		"go": "Invoices.Duplicate",
+		"java": "invoices.duplicate",
+		"ruby": "invoices.duplicate"
+	},
+	"GET /v1/issuers/{id}/numbering": {
+		"python": "issuers.get_numbering",
+		"php": "issuers->getNumbering",
+		"dotnet": "Issuers.GetNumberingAsync",
+		"go": "Issuers.GetNumbering",
+		"java": "issuers.getNumbering",
+		"ruby": "issuers.get_numbering"
+	},
+	"POST /v1/issuers/{id}/numbering": {
+		"python": "issuers.update_numbering",
+		"php": "issuers->updateNumbering",
+		"dotnet": "Issuers.UpdateNumberingAsync",
+		"go": "Issuers.UpdateNumbering",
+		"java": "issuers.updateNumbering",
+		"ruby": "issuers.update_numbering"
+	},
+	"GET /v1/stamp_queue": {
+		"python": "stamp_queue.list",
+		"php": "stampQueue->list",
+		"dotnet": "StampQueue.ListAsync",
+		"go": "StampQueue.List",
+		"java": "stampQueue.list",
+		"ruby": "stamp_queue.list"
+	},
+	"POST /v1/invoices/{id}/retry_stamp": {
+		"python": "invoices.retry_stamp",
+		"php": "invoices->retryStamp",
+		"dotnet": "Invoices.RetryStampAsync",
+		"go": "Invoices.RetryStamp",
+		"java": "invoices.retryStamp",
+		"ruby": "invoices.retry_stamp"
+	},
+	"POST /v1/invoices/{id}/discard": {
+		"python": "invoices.discard",
+		"php": "invoices->discard",
+		"dotnet": "Invoices.DiscardAsync",
+		"go": "Invoices.Discard",
+		"java": "invoices.discard",
+		"ruby": "invoices.discard"
+	},
+	"GET /v1/approval_requests": {
+		"python": "approval_requests.list",
+		"php": "approvalRequests->list",
+		"dotnet": "ApprovalRequests.ListAsync",
+		"go": "ApprovalRequests.List",
+		"java": "approvalRequests.list",
+		"ruby": "approval_requests.list"
+	},
+	"GET /v1/approval_requests/{id}": {
+		"python": "approval_requests.get",
+		"php": "approvalRequests->get",
+		"dotnet": "ApprovalRequests.GetAsync",
+		"go": "ApprovalRequests.Get",
+		"java": "approvalRequests.get",
+		"ruby": "approval_requests.get"
+	},
+	"POST /v1/approval_requests/{id}/approve": {
+		"python": "approval_requests.approve",
+		"php": "approvalRequests->approve",
+		"dotnet": "ApprovalRequests.ApproveAsync",
+		"go": "ApprovalRequests.Approve",
+		"java": "approvalRequests.approve",
+		"ruby": "approval_requests.approve"
+	},
+	"POST /v1/approval_requests/{id}/reject": {
+		"python": "approval_requests.reject",
+		"php": "approvalRequests->reject",
+		"dotnet": "ApprovalRequests.RejectAsync",
+		"go": "ApprovalRequests.Reject",
+		"java": "approvalRequests.reject",
+		"ruby": "approval_requests.reject"
+	},
+	"POST /v1/approval_requests/{id}/withdraw": {
+		"python": "approval_requests.withdraw",
+		"php": "approvalRequests->withdraw",
+		"dotnet": "ApprovalRequests.WithdrawAsync",
+		"go": "ApprovalRequests.Withdraw",
+		"java": "approvalRequests.withdraw",
+		"ruby": "approval_requests.withdraw"
+	},
+	"GET /v1/cancellation_requests": {
+		"python": "cancellation_requests.list",
+		"php": "cancellationRequests->list",
+		"dotnet": "CancellationRequests.ListAsync",
+		"go": "CancellationRequests.List",
+		"java": "cancellationRequests.list",
+		"ruby": "cancellation_requests.list"
+	},
+	"GET /v1/cancellation_requests/{id}": {
+		"python": "cancellation_requests.get",
+		"php": "cancellationRequests->get",
+		"dotnet": "CancellationRequests.GetAsync",
+		"go": "CancellationRequests.Get",
+		"java": "cancellationRequests.get",
+		"ruby": "cancellation_requests.get"
+	},
+	"POST /v1/cancellation_requests/{id}/answer": {
+		"python": "cancellation_requests.answer",
+		"php": "cancellationRequests->answer",
+		"dotnet": "CancellationRequests.AnswerAsync",
+		"go": "CancellationRequests.Answer",
+		"java": "cancellationRequests.answer",
+		"ruby": "cancellation_requests.answer"
+	},
 	"GET /v1/portal_suppliers": {
 		"python": "portal_suppliers.list",
 		"php": "portalSuppliers->list",
@@ -3094,6 +4270,14 @@
 		"go": "PortalSuppliers.List",
 		"java": "portalSuppliers.list",
 		"ruby": "portal_suppliers.list"
+	},
+	"POST /v1/portal_suppliers": {
+		"python": "portal_suppliers.invite",
+		"php": "portalSuppliers->invite",
+		"dotnet": "PortalSuppliers.InviteAsync",
+		"go": "PortalSuppliers.Invite",
+		"java": "portalSuppliers.invite",
+		"ruby": "portal_suppliers.invite"
 	},
 	"GET /v1/portal_suppliers/{id}": {
 		"python": "portal_suppliers.get",
@@ -3134,6 +4318,94 @@
 		"go": "SupplierInvoices.MarkPaid",
 		"java": "supplierInvoices.markPaid",
 		"ruby": "supplier_invoices.mark_paid"
+	},
+	"POST /v1/supplier_invoices/{id}/approve": {
+		"python": "supplier_invoices.approve",
+		"php": "supplierInvoices->approve",
+		"dotnet": "SupplierInvoices.ApproveAsync",
+		"go": "SupplierInvoices.Approve",
+		"java": "supplierInvoices.approve",
+		"ruby": "supplier_invoices.approve"
+	},
+	"POST /v1/supplier_invoices/{id}/reject": {
+		"python": "supplier_invoices.reject",
+		"php": "supplierInvoices->reject",
+		"dotnet": "SupplierInvoices.RejectAsync",
+		"go": "SupplierInvoices.Reject",
+		"java": "supplierInvoices.reject",
+		"ruby": "supplier_invoices.reject"
+	},
+	"POST /v1/supplier_invoices/{id}/reopen": {
+		"python": "supplier_invoices.reopen",
+		"php": "supplierInvoices->reopen",
+		"dotnet": "SupplierInvoices.ReopenAsync",
+		"go": "SupplierInvoices.Reopen",
+		"java": "supplierInvoices.reopen",
+		"ruby": "supplier_invoices.reopen"
+	},
+	"POST /v1/supplier_invoices/{id}/messages": {
+		"python": "supplier_invoices.message",
+		"php": "supplierInvoices->message",
+		"dotnet": "SupplierInvoices.MessageAsync",
+		"go": "SupplierInvoices.Message",
+		"java": "supplierInvoices.message",
+		"ruby": "supplier_invoices.message"
+	},
+	"POST /v1/supplier_invoices/{id}/early_payment": {
+		"python": "supplier_invoices.decide_early_payment",
+		"php": "supplierInvoices->decideEarlyPayment",
+		"dotnet": "SupplierInvoices.DecideEarlyPaymentAsync",
+		"go": "SupplierInvoices.DecideEarlyPayment",
+		"java": "supplierInvoices.decideEarlyPayment",
+		"ruby": "supplier_invoices.decide_early_payment"
+	},
+	"POST /v1/supplier_invoices/{id}/accept_differences": {
+		"python": "supplier_invoices.accept_differences",
+		"php": "supplierInvoices->acceptDifferences",
+		"dotnet": "SupplierInvoices.AcceptDifferencesAsync",
+		"go": "SupplierInvoices.AcceptDifferences",
+		"java": "supplierInvoices.acceptDifferences",
+		"ruby": "supplier_invoices.accept_differences"
+	},
+	"POST /v1/supplier_invoices/{id}/reopen_differences": {
+		"python": "supplier_invoices.reopen_differences",
+		"php": "supplierInvoices->reopenDifferences",
+		"dotnet": "SupplierInvoices.ReopenDifferencesAsync",
+		"go": "SupplierInvoices.ReopenDifferences",
+		"java": "supplierInvoices.reopenDifferences",
+		"ruby": "supplier_invoices.reopen_differences"
+	},
+	"GET /v1/supplier_invoices/{id}/differences": {
+		"python": "supplier_invoices.get_differences",
+		"php": "supplierInvoices->getDifferences",
+		"dotnet": "SupplierInvoices.GetDifferencesAsync",
+		"go": "SupplierInvoices.GetDifferences",
+		"java": "supplierInvoices.getDifferences",
+		"ruby": "supplier_invoices.get_differences"
+	},
+	"GET /v1/supplier_invoices/{id}/contrarecibo": {
+		"python": "supplier_invoices.contrarecibo",
+		"php": "supplierInvoices->contrarecibo",
+		"dotnet": "SupplierInvoices.ContrareciboAsync",
+		"go": "SupplierInvoices.Contrarecibo",
+		"java": "supplierInvoices.contrarecibo",
+		"ruby": "supplier_invoices.contrarecibo"
+	},
+	"POST /v1/portal_suppliers/{id}/decision": {
+		"python": "portal_suppliers.decide",
+		"php": "portalSuppliers->decide",
+		"dotnet": "PortalSuppliers.DecideAsync",
+		"go": "PortalSuppliers.Decide",
+		"java": "portalSuppliers.decide",
+		"ruby": "portal_suppliers.decide"
+	},
+	"POST /v1/portal_suppliers/{id}/reject_bank_account": {
+		"python": "portal_suppliers.reject_bank_account",
+		"php": "portalSuppliers->rejectBankAccount",
+		"dotnet": "PortalSuppliers.RejectBankAccountAsync",
+		"go": "PortalSuppliers.RejectBankAccount",
+		"java": "portalSuppliers.rejectBankAccount",
+		"ruby": "portal_suppliers.reject_bank_account"
 	},
 	"GET /v1/payable_invoices": {
 		"python": "payable_invoices.list",
@@ -3327,6 +4599,14 @@
 		"java": "tickets.cancel",
 		"ruby": "tickets.cancel"
 	},
+	"POST /v1/tickets/{id}/invoice": {
+		"python": "tickets.invoice",
+		"php": "tickets->invoice",
+		"dotnet": "Tickets.InvoiceAsync",
+		"go": "Tickets.Invoice",
+		"java": "tickets.invoice",
+		"ruby": "tickets.invoice"
+	},
 	"GET /v1/issuers/{id}/self_invoicing": {
 		"python": "issuers.get_self_invoicing",
 		"php": "issuers->getSelfInvoicing",
@@ -3358,6 +4638,46 @@
 		"go": "Pos.ListSessions",
 		"java": "pos.listSessions",
 		"ruby": "pos.list_sessions"
+	},
+	"POST /v1/pos/sessions": {
+		"python": "pos.open_session",
+		"php": "pos->openSession",
+		"dotnet": "Pos.OpenSessionAsync",
+		"go": "Pos.OpenSession",
+		"java": "pos.openSession",
+		"ruby": "pos.open_session"
+	},
+	"POST /v1/pos/sessions/{id}/cash_movements": {
+		"python": "pos.create_cash_movement",
+		"php": "pos->createCashMovement",
+		"dotnet": "Pos.CreateCashMovementAsync",
+		"go": "Pos.CreateCashMovement",
+		"java": "pos.createCashMovement",
+		"ruby": "pos.create_cash_movement"
+	},
+	"POST /v1/pos/sessions/{id}/sales": {
+		"python": "pos.create_sale",
+		"php": "pos->createSale",
+		"dotnet": "Pos.CreateSaleAsync",
+		"go": "Pos.CreateSale",
+		"java": "pos.createSale",
+		"ruby": "pos.create_sale"
+	},
+	"POST /v1/pos/sessions/{id}/returns": {
+		"python": "pos.create_return",
+		"php": "pos->createReturn",
+		"dotnet": "Pos.CreateReturnAsync",
+		"go": "Pos.CreateReturn",
+		"java": "pos.createReturn",
+		"ruby": "pos.create_return"
+	},
+	"POST /v1/pos/sessions/{id}/close": {
+		"python": "pos.close_session",
+		"php": "pos->closeSession",
+		"dotnet": "Pos.CloseSessionAsync",
+		"go": "Pos.CloseSession",
+		"java": "pos.closeSession",
+		"ruby": "pos.close_session"
 	},
 	"GET /v1/pos/reports": {
 		"python": "pos.get_report",
@@ -3511,6 +4831,70 @@
 		"java": "accounting.vatRefund",
 		"ruby": "accounting.vat_refund"
 	},
+	"GET /v1/accounting/vat_refund_requests": {
+		"python": "vat_refund_requests.list",
+		"php": "vatRefundRequests->list",
+		"dotnet": "VatRefundRequests.ListAsync",
+		"go": "VatRefundRequests.List",
+		"java": "vatRefundRequests.list",
+		"ruby": "vat_refund_requests.list"
+	},
+	"POST /v1/accounting/vat_refund_requests": {
+		"python": "vat_refund_requests.create",
+		"php": "vatRefundRequests->create",
+		"dotnet": "VatRefundRequests.CreateAsync",
+		"go": "VatRefundRequests.Create",
+		"java": "vatRefundRequests.create",
+		"ruby": "vat_refund_requests.create"
+	},
+	"GET /v1/accounting/vat_refund_requests/{id}": {
+		"python": "vat_refund_requests.get",
+		"php": "vatRefundRequests->get",
+		"dotnet": "VatRefundRequests.GetAsync",
+		"go": "VatRefundRequests.Get",
+		"java": "vatRefundRequests.get",
+		"ruby": "vat_refund_requests.get"
+	},
+	"POST /v1/accounting/vat_refund_requests/{id}": {
+		"python": "vat_refund_requests.update",
+		"php": "vatRefundRequests->update",
+		"dotnet": "VatRefundRequests.UpdateAsync",
+		"go": "VatRefundRequests.Update",
+		"java": "vatRefundRequests.update",
+		"ruby": "vat_refund_requests.update"
+	},
+	"DELETE /v1/accounting/vat_refund_requests/{id}": {
+		"python": "vat_refund_requests.delete",
+		"php": "vatRefundRequests->delete",
+		"dotnet": "VatRefundRequests.DeleteAsync",
+		"go": "VatRefundRequests.Delete",
+		"java": "vatRefundRequests.delete",
+		"ruby": "vat_refund_requests.delete"
+	},
+	"GET /v1/accounting/deadlines": {
+		"python": "accounting.deadlines",
+		"php": "accounting->deadlines",
+		"dotnet": "Accounting.DeadlinesAsync",
+		"go": "Accounting.Deadlines",
+		"java": "accounting.deadlines",
+		"ruby": "accounting.deadlines"
+	},
+	"POST /v1/accounting/close_steps": {
+		"python": "accounting.set_close_step",
+		"php": "accounting->setCloseStep",
+		"dotnet": "Accounting.SetCloseStepAsync",
+		"go": "Accounting.SetCloseStep",
+		"java": "accounting.setCloseStep",
+		"ruby": "accounting.set_close_step"
+	},
+	"POST /v1/accounting/income_up_to_4m": {
+		"python": "accounting.set_income_up_to4m",
+		"php": "accounting->setIncomeUpTo4m",
+		"dotnet": "Accounting.SetIncomeUpTo4mAsync",
+		"go": "Accounting.SetIncomeUpTo4m",
+		"java": "accounting.setIncomeUpTo4m",
+		"ruby": "accounting.set_income_up_to4m"
+	},
 	"GET /v1/accounting/cross_checks/cfdi": {
 		"python": "accounting.cross_check_cfdi",
 		"php": "accounting->crossCheckCfdi",
@@ -3534,6 +4918,22 @@
 		"go": "Accounting.CreateAccount",
 		"java": "accounting.createAccount",
 		"ruby": "accounting.create_account"
+	},
+	"POST /v1/accounting/accounts/{number}": {
+		"python": "accounting.update_account",
+		"php": "accounting->updateAccount",
+		"dotnet": "Accounting.UpdateAccountAsync",
+		"go": "Accounting.UpdateAccount",
+		"java": "accounting.updateAccount",
+		"ruby": "accounting.update_account"
+	},
+	"DELETE /v1/accounting/accounts/{number}": {
+		"python": "accounting.delete_account",
+		"php": "accounting->deleteAccount",
+		"dotnet": "Accounting.DeleteAccountAsync",
+		"go": "Accounting.DeleteAccount",
+		"java": "accounting.deleteAccount",
+		"ruby": "accounting.delete_account"
 	},
 	"POST /v1/accounting/manual_entries": {
 		"python": "manual_entries.create",
@@ -3574,6 +4974,38 @@
 		"go": "ManualEntries.Delete",
 		"java": "manualEntries.delete",
 		"ruby": "manual_entries.delete"
+	},
+	"GET /v1/accounting/manual_entries/{id}/files": {
+		"python": "manual_entries.list_files",
+		"php": "manualEntries->listFiles",
+		"dotnet": "ManualEntries.ListFilesAsync",
+		"go": "ManualEntries.ListFiles",
+		"java": "manualEntries.listFiles",
+		"ruby": "manual_entries.list_files"
+	},
+	"POST /v1/accounting/manual_entries/{id}/files": {
+		"python": "manual_entries.upload_file",
+		"php": "manualEntries->uploadFile",
+		"dotnet": "ManualEntries.UploadFileAsync",
+		"go": "ManualEntries.UploadFile",
+		"java": "manualEntries.uploadFile",
+		"ruby": "manual_entries.upload_file"
+	},
+	"GET /v1/accounting/manual_entry_files/{id}/download": {
+		"python": "manual_entries.download_file",
+		"php": "manualEntries->downloadFile",
+		"dotnet": "ManualEntries.DownloadFileAsync",
+		"go": "ManualEntries.DownloadFile",
+		"java": "manualEntries.downloadFile",
+		"ruby": "manual_entries.download_file"
+	},
+	"DELETE /v1/accounting/manual_entry_files/{id}": {
+		"python": "manual_entries.delete_file",
+		"php": "manualEntries->deleteFile",
+		"dotnet": "ManualEntries.DeleteFileAsync",
+		"go": "ManualEntries.DeleteFile",
+		"java": "manualEntries.deleteFile",
+		"ruby": "manual_entries.delete_file"
 	},
 	"GET /v1/accounting/automatic_entries/{uuid}": {
 		"python": "automatic_entries.get",
@@ -3734,6 +5166,14 @@
 		"go": "ClosedPeriod.Set",
 		"java": "closedPeriod.set",
 		"ruby": "closed_period.set"
+	},
+	"GET /v1/accounting/closed_period/changes": {
+		"python": "closed_period.changes",
+		"php": "closedPeriod->changes",
+		"dotnet": "ClosedPeriod.ChangesAsync",
+		"go": "ClosedPeriod.Changes",
+		"java": "closedPeriod.changes",
+		"ruby": "closed_period.changes"
 	},
 	"GET /v1/accounting/fx_revaluations/{month}": {
 		"python": "fx_revaluations.get",
@@ -3911,6 +5351,14 @@
 		"java": "consolidationEliminations.create",
 		"ruby": "consolidation_eliminations.create"
 	},
+	"POST /v1/accounting/consolidation_eliminations/copy": {
+		"python": "consolidation_eliminations.copy",
+		"php": "consolidationEliminations->copy",
+		"dotnet": "ConsolidationEliminations.CopyAsync",
+		"go": "ConsolidationEliminations.Copy",
+		"java": "consolidationEliminations.copy",
+		"ruby": "consolidation_eliminations.copy"
+	},
 	"POST /v1/accounting/consolidation_eliminations/{id}": {
 		"python": "consolidation_eliminations.update",
 		"php": "consolidationEliminations->update",
@@ -4087,6 +5535,14 @@
 		"java": "accounting.electronicAccounting",
 		"ruby": "accounting.electronic_accounting"
 	},
+	"GET /v1/accounting/electronic_accounting_receipts": {
+		"python": "accounting.electronic_accounting_receipts",
+		"php": "accounting->electronicAccountingReceipts",
+		"dotnet": "Accounting.ElectronicAccountingReceiptsAsync",
+		"go": "Accounting.ElectronicAccountingReceipts",
+		"java": "accounting.electronicAccountingReceipts",
+		"ruby": "accounting.electronic_accounting_receipts"
+	},
 	"GET /v1/accounting/books_export": {
 		"python": "accounting.books_export",
 		"php": "accounting->booksExport",
@@ -4230,6 +5686,70 @@
 		"go": "RecurringInvoices.Run",
 		"java": "recurringInvoices.run",
 		"ruby": "recurring_invoices.run"
+	},
+	"GET /v1/recurring_invoices/{id}/inpc": {
+		"python": "recurring_invoices.get_inpc",
+		"php": "recurringInvoices->getInpc",
+		"dotnet": "RecurringInvoices.GetInpcAsync",
+		"go": "RecurringInvoices.GetInpc",
+		"java": "recurringInvoices.getInpc",
+		"ruby": "recurring_invoices.get_inpc"
+	},
+	"POST /v1/recurring_invoices/{id}/inpc": {
+		"python": "recurring_invoices.update_inpc",
+		"php": "recurringInvoices->updateInpc",
+		"dotnet": "RecurringInvoices.UpdateInpcAsync",
+		"go": "RecurringInvoices.UpdateInpc",
+		"java": "recurringInvoices.updateInpc",
+		"ruby": "recurring_invoices.update_inpc"
+	},
+	"DELETE /v1/recurring_invoices/{id}/inpc": {
+		"python": "recurring_invoices.delete_inpc",
+		"php": "recurringInvoices->deleteInpc",
+		"dotnet": "RecurringInvoices.DeleteInpcAsync",
+		"go": "RecurringInvoices.DeleteInpc",
+		"java": "recurringInvoices.deleteInpc",
+		"ruby": "recurring_invoices.delete_inpc"
+	},
+	"GET /v1/inpc_adjustments": {
+		"python": "inpc_adjustments.list",
+		"php": "inpcAdjustments->list",
+		"dotnet": "InpcAdjustments.ListAsync",
+		"go": "InpcAdjustments.List",
+		"java": "inpcAdjustments.list",
+		"ruby": "inpc_adjustments.list"
+	},
+	"POST /v1/inpc_adjustments/{id}/accept": {
+		"python": "inpc_adjustments.accept",
+		"php": "inpcAdjustments->accept",
+		"dotnet": "InpcAdjustments.AcceptAsync",
+		"go": "InpcAdjustments.Accept",
+		"java": "inpcAdjustments.accept",
+		"ruby": "inpc_adjustments.accept"
+	},
+	"POST /v1/inpc_adjustments/{id}/keep": {
+		"python": "inpc_adjustments.keep",
+		"php": "inpcAdjustments->keep",
+		"dotnet": "InpcAdjustments.KeepAsync",
+		"go": "InpcAdjustments.Keep",
+		"java": "inpcAdjustments.keep",
+		"ruby": "inpc_adjustments.keep"
+	},
+	"GET /v1/pending_items": {
+		"python": "pending_items.list",
+		"php": "pendingItems->list",
+		"dotnet": "PendingItems.ListAsync",
+		"go": "PendingItems.List",
+		"java": "pendingItems.list",
+		"ruby": "pending_items.list"
+	},
+	"POST /v1/pending_items/{id}/dismiss": {
+		"python": "pending_items.dismiss",
+		"php": "pendingItems->dismiss",
+		"dotnet": "PendingItems.DismissAsync",
+		"go": "PendingItems.Dismiss",
+		"java": "pendingItems.dismiss",
+		"ruby": "pending_items.dismiss"
 	},
 	"POST /v1/quotes": {
 		"python": "quotes.create",
