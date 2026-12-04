@@ -16359,6 +16359,8 @@ type IssuerBranding struct {
 	PDFStyle *string `json:"pdf_style,omitempty"`
 	// Color del PDF (#RRGGBB); null: el de Fiscalisto (#0B7C77).
 	PDFColor *string `json:"pdf_color,omitempty"`
+	// Si el PDF de sus facturas de ingreso lleva «Cómo se paga» (PUE o PPD explicado al cliente) junto al total; true por omisión.
+	PDFPaymentNote bool `json:"pdf_payment_note"`
 	// Dirección pública del logo; null si no tiene.
 	LogoURL *string `json:"logo_url,omitempty"`
 }
@@ -19885,10 +19887,10 @@ type PayoutTransfer struct {
 	SupplierTaxID string `json:"supplier_tax_id"`
 	// El nombre del proveedor, o null.
 	SupplierName *string `json:"supplier_name,omitempty"`
-	// La cuenta del proveedor (pya_…) a la que va.
-	PayeeAccount string `json:"payee_account"`
-	// La CLABE de 18 dígitos a la que va.
-	CLABE string `json:"clabe"`
+	// La cuenta del proveedor (pya_…) a la que va; null en awaiting_account.
+	PayeeAccount *string `json:"payee_account,omitempty"`
+	// La CLABE de 18 dígitos a la que va; null en awaiting_account.
+	CLABE *string `json:"clabe,omitempty"`
 	// El banco de la CLABE, o null.
 	Bank *string `json:"bank,omitempty"`
 	// Cuánto, en pesos.
@@ -19899,9 +19901,9 @@ type PayoutTransfer struct {
 	Concept string `json:"concept"`
 	// La referencia numérica SPEI, o null.
 	Reference *string `json:"reference,omitempty"`
-	// queued (por salir), sending, in_transit (en camino), unknown (por confirmar con el banco), succeeded (llegó), failed (no salió), returning (el banco la está devolviendo), returned (la devolvieron), not_sent o removed (se quitó del pago).
+	// queued (por salir), sending, in_transit (en camino), unknown (por confirmar con el banco), succeeded (llegó), failed (no salió), returning (el banco la está devolviendo), returned (la devolvieron), not_sent, removed (se quitó del pago) o awaiting_account (en un borrador, el proveedor todavía no tiene cuenta lista: no se puede mandar a firmar).
 	//
-	// Valores: queued, sending, in_transit, unknown, succeeded, failed, returning, returned, not_sent, removed.
+	// Valores: queued, sending, in_transit, unknown, succeeded, failed, returning, returned, not_sent, removed, awaiting_account.
 	Status string `json:"status"`
 	// La clave de rastreo SPEI, o null antes de salir.
 	TrackingKey *string `json:"tracking_key,omitempty"`
@@ -31557,6 +31559,8 @@ type UpdateIssuerBrandingParams struct {
 	PDFStyle *string `json:"pdf_style,omitempty"`
 	// Color del PDF, como #2563EB. null: el de Fiscalisto (#0B7C77).
 	PDFColor *string `json:"pdf_color,omitempty"`
+	// Si el PDF de sus facturas de ingreso lleva «Cómo se paga» junto al total: una frase que explica al cliente si se paga en una sola exhibición (PUE) o en parcialidades (PPD). Por omisión true. El método y la forma de pago se imprimen siempre.
+	PDFPaymentNote *bool `json:"pdf_payment_note,omitempty"`
 }
 
 // UpdateIssuerParams: los campos de «Actualizar un emisor».
