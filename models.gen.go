@@ -5971,7 +5971,7 @@ type CreateExtraordinaryPayrollReceiptParams struct {
 	//
 	// Valores: resignation, dismissal, justified_dismissal, worker_rescission, death.
 	ExitReason *string `json:"exit_reason,omitempty"`
-	// finiquito con dismissal: incluye 20 días por año de servicio (LFT art. 50), cuando el patrón no lo reinstala.
+	// finiquito con dismissal: incluye 20 días por año de servicio (LFT art. 50 fr. II), cuando el patrón no lo reinstala; si el tipo de contrato del empleado es por obra o tiempo determinado (02, 03), la indemnización de la fr. I (la mitad del tiempo servido si fue menos de un año; 6 meses más 20 días por año siguiente).
 	TwentyDaysPerYear *bool `json:"twenty_days_per_year,omitempty"`
 	// finiquito: los días de vacaciones del año de servicio en curso que ya tomó. Por omisión, los de sus recibos timbrados (GET /v1/employees/{id}/vacations).
 	VacationDaysTaken *float64 `json:"vacation_days_taken,omitempty"`
@@ -8635,9 +8635,9 @@ type CreateSalesOrderParams struct {
 	Issuer *string `json:"issuer,omitempty"`
 	// Hacerlo de una cotización (quo_…): toma su cliente y sus conceptos, y la cotización queda aceptada. Sin customer ni items.
 	Quote *string `json:"quote,omitempty"`
-	// Un cliente de su catálogo (cus_…) o uno con sus datos fiscales (como en POST /v1/invoices: se agrega a sus clientes).
+	// Un cliente de su catálogo (cus_…) o uno con sus datos fiscales (como en POST /v1/invoices: se agrega a sus clientes). Obligatorio salvo con quote.
 	Customer StringOr[CreateSalesOrderParamsCustomer] `json:"customer,omitzero"`
-	// Los conceptos, como en POST /v1/invoices (hasta 200).
+	// Los conceptos, como en POST /v1/invoices (hasta 200). Obligatorios salvo con quote.
 	Items []CreateSalesOrderParamsItem `json:"items,omitempty"`
 	// Confirmarlo en el mismo paso (por omisión false: queda en draft). Confirmado, aparta lo pedido en el almacén.
 	Confirm *bool `json:"confirm,omitempty"`
@@ -20933,6 +20933,8 @@ type PayrollTax struct {
 	Issuer StringOr[Issuer] `json:"issuer"`
 	// El mes: 2026-11.
 	Month string `json:"month"`
+	// Los empleados distintos pagados en el mes en todos los estados; es el número que mide el tamaño de la empresa.
+	Employees int64 `json:"employees"`
 	// Lo que paga en todos los estados.
 	Total float64 `json:"total"`
 	// Cada estado con recibos del mes, de mayor a menor base.
@@ -20999,6 +21001,10 @@ type PayrollTaxState struct {
 	Option *string `json:"option,omitempty"`
 	// Las opciones de tasa del estado (tamaño de la empresa), o null.
 	Options []PayrollTaxStateOption `json:"options,omitempty"`
+	// Las condiciones o reglas de las opciones de tasa del estado, o null.
+	OptionNote *string `json:"option_note,omitempty"`
+	// Por qué la tasa aplicada difiere de la opción elegida (tope de trabajadores, nómina o año), o null.
+	RateNote *string `json:"rate_note,omitempty"`
 	// El artículo que lo cobra.
 	Law *string `json:"law,omitempty"`
 }
@@ -21999,7 +22005,7 @@ type PreviewExtraordinaryPayrollReceiptParams struct {
 	//
 	// Valores: resignation, dismissal, justified_dismissal, worker_rescission, death.
 	ExitReason *string `json:"exit_reason,omitempty"`
-	// finiquito con dismissal: incluye 20 días por año de servicio (LFT art. 50), cuando el patrón no lo reinstala.
+	// finiquito con dismissal: incluye 20 días por año de servicio (LFT art. 50 fr. II), cuando el patrón no lo reinstala; si el tipo de contrato del empleado es por obra o tiempo determinado (02, 03), la indemnización de la fr. I (la mitad del tiempo servido si fue menos de un año; 6 meses más 20 días por año siguiente).
 	TwentyDaysPerYear *bool `json:"twenty_days_per_year,omitempty"`
 	// finiquito: los días de vacaciones del año de servicio en curso que ya tomó. Por omisión, los de sus recibos timbrados (GET /v1/employees/{id}/vacations).
 	VacationDaysTaken *float64 `json:"vacation_days_taken,omitempty"`
@@ -25855,7 +25861,7 @@ type SATInvoice struct {
 	SATStatus *string `json:"sat_status,omitempty"`
 	// Solo recibidas, marcadas con mark_paid, en la app o por una regla: without_complement true en una PPD pagada sin complemento de pago (el SAT la sigue viendo sin pagar); false en una PUE, donde solo se anotó de dónde salió el dinero.
 	PaidOtherwise *SATInvoicePaidOtherwise `json:"paid_otherwise,omitempty"`
-	// Solo en una PUE recibida pagada en efectivo cuando la empresa pide confirmar estos pagos (Ajustes › Pagos en efectivo): pending hasta que alguien anote de dónde salió el dinero (mark_paid con money_source), confirmed después. Null en las demás. Sus impuestos no cambian.
+	// Solo en una PUE recibida pagada en efectivo cuando la empresa pide confirmar estos pagos (Ajustes › Pagos de facturas recibidas › Efectivo (PUE)): pending hasta que alguien anote de dónde salió el dinero (mark_paid con money_source), confirmed después. Null en las demás. Sus impuestos no cambian.
 	//
 	// Valores: pending, confirmed.
 	CashConfirmation *string `json:"cash_confirmation,omitempty"`
@@ -25913,7 +25919,7 @@ type SATInvoicePaidOtherwise struct {
 	//
 	// Valores: petty_cash, reimbursement, bank, other.
 	MoneySource *string `json:"money_source,omitempty"`
-	// true cuando la marcó una regla de Ajustes › Pagos sin complemento.
+	// true cuando la marcó una regla de Ajustes › Pagos de facturas recibidas.
 	ByRule bool `json:"by_rule"`
 }
 
@@ -28353,7 +28359,7 @@ type TaxDeadlines struct {
 
 // TaxDeadlinesDeadline: TaxDeadlinesDeadline.
 type TaxDeadlinesDeadline struct {
-	// mensual, diot, balanza, anual, nomina_anual…
+	// mensual, diot, balanza, anual, informativa, partes_relacionadas, constancias_retenciones…
 	Obligation string `json:"obligation"`
 	// El paso que la marca en POST /v1/accounting/close_steps.
 	Step string `json:"step"`
