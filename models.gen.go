@@ -379,8 +379,10 @@ type AnnualReturn struct {
 	WithheldTax float64 `json:"withheld_tax"`
 	// Positivo: ISR a cargo. Negativo: saldo a favor.
 	Balance float64 `json:"balance"`
-	// El coeficiente de utilidad para los pagos provisionales del año siguiente (artículo 14), al diezmilésimo. null sin utilidad fiscal: se usa el del último ejercicio que la tuvo, de hasta cinco años atrás.
+	// El coeficiente de utilidad para los pagos provisionales del año siguiente (artículo 14), al diezmilésimo. null sin utilidad fiscal: se usa el del último ejercicio que la tuvo, de hasta cinco años atrás. De 2027 a 2030 la utilidad fiscal con que se calcula suma la deducción inmediata del Plan México (immediate_deduction).
 	ProfitRatio *float64 `json:"profit_ratio,omitempty"`
+	// La deducción inmediata del Plan México de bienes nuevos de activo fijo del ejercicio, actualizada (disposiciones transitorias de la Ley del ISR, DOF 13-11-2026, Artículo Tercero A fr. I inciso b): ya está en deductions. 0 sin ella.
+	ImmediateDeduction float64 `json:"immediate_deduction"`
 	// La base de la PTU.
 	Ptu AnnualReturnPtu `json:"ptu"`
 	// El ISR del artículo 10 (dividendos que no salieron de la CUFIN, de este año y los dos anteriores) acreditado contra el ISR del ejercicio; ya restado en balance.
