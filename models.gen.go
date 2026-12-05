@@ -5119,10 +5119,10 @@ type CreateAdvanceParamsCustomer struct {
 	TaxID string `json:"tax_id"`
 	// Nombre o razón social tal como está en la constancia de situación fiscal, sin el régimen de capital (sin «S.A. de C.V.»).
 	LegalName string `json:"legal_name"`
-	// Régimen fiscal (RegimenFiscal), clave de c_RegimenFiscal: 601, 612, 626…
-	TaxSystem string `json:"tax_system"`
-	// Código postal del domicilio fiscal del cliente (DomicilioFiscalReceptor), 5 dígitos.
-	Zip string `json:"zip"`
+	// Régimen fiscal (RegimenFiscal), clave de c_RegimenFiscal: 601, 612, 626… Obligatorio salvo con XEXX010101000, que lleva 616 si lo omite.
+	TaxSystem *string `json:"tax_system,omitempty"`
+	// Código postal del domicilio fiscal del cliente (DomicilioFiscalReceptor), 5 dígitos. Obligatorio salvo con XEXX010101000, que lleva el del lugar de expedición si lo omite.
+	Zip *string `json:"zip,omitempty"`
 	// Correo a donde se envía (varios separados por comas). Solo se usa si se pide enviarlo.
 	Email *string `json:"email,omitempty"`
 	// Si es extranjero: su país de residencia (ResidenciaFiscal, c_Pais) y su número de registro tributario (NumRegIdTrib), con el RFC genérico XEXX010101000.
@@ -5135,8 +5135,8 @@ type CreateAdvanceParamsCustomer struct {
 type CreateAdvanceParamsCustomerForeign struct {
 	// País de residencia fiscal, clave de 3 letras de c_Pais (USA, CAN…).
 	Country string `json:"country"`
-	// Número de registro de identidad fiscal en su país (NumRegIdTrib).
-	TaxID string `json:"tax_id"`
+	// Número de registro de identidad fiscal en su país (NumRegIdTrib). En facturas sin Comercio Exterior puede omitirse.
+	TaxID *string `json:"tax_id,omitempty"`
 }
 
 // CreateApiKeyParams: los campos de «Crear una llave».
@@ -8687,10 +8687,10 @@ type CreateSalesOrderParamsCustomer struct {
 	TaxID string `json:"tax_id"`
 	// Nombre o razón social tal como está en la constancia de situación fiscal, sin el régimen de capital (sin «S.A. de C.V.»).
 	LegalName string `json:"legal_name"`
-	// Régimen fiscal (RegimenFiscal), clave de c_RegimenFiscal: 601, 612, 626…
-	TaxSystem string `json:"tax_system"`
-	// Código postal del domicilio fiscal del cliente (DomicilioFiscalReceptor), 5 dígitos.
-	Zip string `json:"zip"`
+	// Régimen fiscal (RegimenFiscal), clave de c_RegimenFiscal: 601, 612, 626… Obligatorio salvo con XEXX010101000, que lleva 616 si lo omite.
+	TaxSystem *string `json:"tax_system,omitempty"`
+	// Código postal del domicilio fiscal del cliente (DomicilioFiscalReceptor), 5 dígitos. Obligatorio salvo con XEXX010101000, que lleva el del lugar de expedición si lo omite.
+	Zip *string `json:"zip,omitempty"`
 	// Correo a donde se envía (varios separados por comas). Solo se usa si se pide enviarlo.
 	Email *string `json:"email,omitempty"`
 	// Si es extranjero: su país de residencia (ResidenciaFiscal, c_Pais) y su número de registro tributario (NumRegIdTrib), con el RFC genérico XEXX010101000.
@@ -8703,8 +8703,8 @@ type CreateSalesOrderParamsCustomer struct {
 type CreateSalesOrderParamsCustomerForeign struct {
 	// País de residencia fiscal, clave de 3 letras de c_Pais (USA, CAN…).
 	Country string `json:"country"`
-	// Número de registro de identidad fiscal en su país (NumRegIdTrib).
-	TaxID string `json:"tax_id"`
+	// Número de registro de identidad fiscal en su país (NumRegIdTrib). En facturas sin Comercio Exterior puede omitirse.
+	TaxID *string `json:"tax_id,omitempty"`
 }
 
 // CreateSalesOrderParamsItem: Un concepto. description, product_key y unit_price son obligatorios, salvo que mande product (prd_…): entonces vienen de su catálogo y lo que mande encima gana.
@@ -9151,6 +9151,10 @@ type CreateTicketParams struct {
 	Folio string `json:"folio"`
 	// Lo que se cobró, impuestos incluidos y sin propina. Con `lines` puede omitirlo (es su suma); si lo manda, debe ser igual.
 	Total *float64 `json:"total,omitempty"`
+	// Moneda de la venta (c_Moneda, ISO 4217, p. ej. MXN o USD). Por omisión MXN.
+	Currency *string `json:"currency,omitempty"`
+	// Tipo de cambio en pesos (hasta 6 decimales) cuando `currency` no es MXN. Si se omite, Fiscalisto toma el FIX del DOF al timbrar.
+	ExchangeRate *float64 `json:"exchange_rate,omitempty"`
 	// Propina: no va en la factura. El cliente puede escribir el total con ella o sin ella.
 	Tip *float64 `json:"tip,omitempty"`
 	// c_FormaPago de la venta: 01 efectivo, 04 tarjeta de crédito…
@@ -11477,7 +11481,7 @@ type ExternalPayrollReceiptPreviewCustomer struct {
 	TaxID string `json:"tax_id"`
 	// Nombre o razón social tal como está en la constancia de situación fiscal, sin el régimen de capital (sin «S.A. de C.V.»).
 	LegalName string `json:"legal_name"`
-	// Código postal del domicilio fiscal del cliente (DomicilioFiscalReceptor), 5 dígitos.
+	// Código postal del domicilio fiscal del cliente (DomicilioFiscalReceptor), 5 dígitos. Obligatorio salvo con XEXX010101000, que lleva el del lugar de expedición si lo omite.
 	Zip string `json:"zip"`
 }
 
@@ -15145,10 +15149,10 @@ type InvoiceCreateCustomer struct {
 	TaxID string `json:"tax_id"`
 	// Nombre o razón social tal como está en la constancia de situación fiscal, sin el régimen de capital (sin «S.A. de C.V.»).
 	LegalName string `json:"legal_name"`
-	// Régimen fiscal (RegimenFiscal), clave de c_RegimenFiscal: 601, 612, 626…
-	TaxSystem string `json:"tax_system"`
-	// Código postal del domicilio fiscal del cliente (DomicilioFiscalReceptor), 5 dígitos.
-	Zip string `json:"zip"`
+	// Régimen fiscal (RegimenFiscal), clave de c_RegimenFiscal: 601, 612, 626… Obligatorio salvo con XEXX010101000, que lleva 616 si lo omite.
+	TaxSystem *string `json:"tax_system,omitempty"`
+	// Código postal del domicilio fiscal del cliente (DomicilioFiscalReceptor), 5 dígitos. Obligatorio salvo con XEXX010101000, que lleva el del lugar de expedición si lo omite.
+	Zip *string `json:"zip,omitempty"`
 	// Correo a donde se envía (varios separados por comas). Solo se usa si se pide enviarlo.
 	Email *string `json:"email,omitempty"`
 	// Si es extranjero: su país de residencia (ResidenciaFiscal, c_Pais) y su número de registro tributario (NumRegIdTrib), con el RFC genérico XEXX010101000.
@@ -15161,8 +15165,8 @@ type InvoiceCreateCustomer struct {
 type InvoiceCreateCustomerForeign struct {
 	// País de residencia fiscal, clave de 3 letras de c_Pais (USA, CAN…).
 	Country string `json:"country"`
-	// Número de registro de identidad fiscal en su país (NumRegIdTrib).
-	TaxID string `json:"tax_id"`
+	// Número de registro de identidad fiscal en su país (NumRegIdTrib). En facturas sin Comercio Exterior puede omitirse.
+	TaxID *string `json:"tax_id,omitempty"`
 }
 
 // InvoiceCreateDetallista: Complemento Detallista 1.3.1 (sector retail, esquema AMC 8.1).
@@ -15607,9 +15611,9 @@ type InvoiceCustomer struct {
 	TaxID *string `json:"tax_id,omitempty"`
 	// Nombre o razón social tal como está en la constancia de situación fiscal, sin el régimen de capital (sin «S.A. de C.V.»).
 	LegalName *string `json:"legal_name,omitempty"`
-	// Régimen fiscal (RegimenFiscal), clave de c_RegimenFiscal: 601, 612, 626…
+	// Régimen fiscal (RegimenFiscal), clave de c_RegimenFiscal: 601, 612, 626… Obligatorio salvo con XEXX010101000, que lleva 616 si lo omite.
 	TaxSystem *string `json:"tax_system,omitempty"`
-	// Código postal del domicilio fiscal del cliente (DomicilioFiscalReceptor), 5 dígitos.
+	// Código postal del domicilio fiscal del cliente (DomicilioFiscalReceptor), 5 dígitos. Obligatorio salvo con XEXX010101000, que lleva el del lugar de expedición si lo omite.
 	Zip *string `json:"zip,omitempty"`
 	// Si es extranjero: su país de residencia (ResidenciaFiscal, c_Pais) y su número de registro tributario (NumRegIdTrib), con el RFC genérico XEXX010101000.
 	Foreign map[string]any `json:"foreign,omitempty"`
@@ -16143,9 +16147,9 @@ type InvoicePreviewCustomer struct {
 	TaxID *string `json:"tax_id,omitempty"`
 	// Nombre o razón social tal como está en la constancia de situación fiscal, sin el régimen de capital (sin «S.A. de C.V.»).
 	LegalName *string `json:"legal_name,omitempty"`
-	// Régimen fiscal (RegimenFiscal), clave de c_RegimenFiscal: 601, 612, 626…
+	// Régimen fiscal (RegimenFiscal), clave de c_RegimenFiscal: 601, 612, 626… Obligatorio salvo con XEXX010101000, que lleva 616 si lo omite.
 	TaxSystem *string `json:"tax_system,omitempty"`
-	// Código postal del domicilio fiscal del cliente (DomicilioFiscalReceptor), 5 dígitos.
+	// Código postal del domicilio fiscal del cliente (DomicilioFiscalReceptor), 5 dígitos. Obligatorio salvo con XEXX010101000, que lleva el del lugar de expedición si lo omite.
 	Zip *string `json:"zip,omitempty"`
 	// Si es extranjero: su país de residencia (ResidenciaFiscal, c_Pais) y su número de registro tributario (NumRegIdTrib), con el RFC genérico XEXX010101000.
 	Foreign map[string]any `json:"foreign,omitempty"`
@@ -16261,24 +16265,24 @@ type InvoiceTicketParams struct {
 	TaxID string `json:"tax_id"`
 	// Su nombre o razón social, como en su constancia de situación fiscal.
 	LegalName string `json:"legal_name"`
-	// Su régimen fiscal (c_RegimenFiscal, ej. 612).
-	TaxSystem string `json:"tax_system"`
-	// Su código postal fiscal. Vacío para uno del extranjero (lleva el del emisor).
-	Zip string `json:"zip"`
+	// Su régimen fiscal (c_RegimenFiscal, ej. 612). Con XEXX010101000 puede omitirse (616).
+	TaxSystem *string `json:"tax_system,omitempty"`
+	// Su código postal fiscal. Vacío u omitido para uno del extranjero (lleva el del emisor).
+	Zip *string `json:"zip,omitempty"`
 	// Uno o más correos, separados por coma (hasta 5), a los que se manda la factura. En pruebas solo a las personas de su cuenta.
 	Email *string `json:"email,omitempty"`
-	// Con XEXX010101000: de dónde es y su tax ID.
+	// Con XEXX010101000: de dónde es y, opcionalmente, su tax ID.
 	Foreign *InvoiceTicketParamsForeign `json:"foreign,omitempty"`
-	// Uso del CFDI (c_UsoCFDI, ej. G03).
-	CFDIUse string `json:"cfdi_use"`
+	// Uso del CFDI (c_UsoCFDI, ej. G03). Con XEXX010101000 puede omitirse (S01).
+	CFDIUse *string `json:"cfdi_use,omitempty"`
 }
 
-// InvoiceTicketParamsForeign: Con XEXX010101000: de dónde es y su tax ID.
+// InvoiceTicketParamsForeign: Con XEXX010101000: de dónde es y, opcionalmente, su tax ID.
 type InvoiceTicketParamsForeign struct {
 	// País de residencia fiscal (c_Pais, ej. USA).
 	Country string `json:"country"`
-	// Su número de registro tributario allá.
-	TaxID string `json:"tax_id"`
+	// Su número de registro tributario allá (opcional sin Comercio Exterior).
+	TaxID *string `json:"tax_id,omitempty"`
 }
 
 // IssueTrainingCertificatesParams: los campos de «Emitir constancias DC-3».
@@ -17303,6 +17307,10 @@ type ListInvoicesParams struct {
 	Type *string `json:"type,omitempty"`
 	// RFC del cliente o su id (cus_…).
 	Customer *string `json:"customer,omitempty"`
+	// Método de pago (MetodoPago): PUE (en una sola exhibición) o PPD (en parcialidades o diferido).
+	//
+	// Valores: PUE, PPD.
+	PaymentMethod *string `json:"payment_method,omitempty"`
 	// Facturas de ingreso por lo que deben: unpaid, partial, open (unpaid o partial) o paid.
 	//
 	// Valores: unpaid, partial, open, paid.
@@ -28707,6 +28715,10 @@ type Ticket struct {
 	URL *string `json:"url,omitempty"`
 	// Lo que se cobró, impuestos incluidos y sin propina.
 	Total float64 `json:"total"`
+	// Moneda de la venta (c_Moneda, ISO 4217): MXN por omisión, o USD, EUR…
+	Currency string `json:"currency"`
+	// Tipo de cambio registrado para monedas distintas a MXN, o null (en pesos, o cuando se toma el FIX del DOF al timbrar).
+	ExchangeRate *float64 `json:"exchange_rate,omitempty"`
 	// La propina (no va en la factura).
 	Tip float64 `json:"tip"`
 	// c_FormaPago de la venta.
@@ -31093,10 +31105,10 @@ type UpdateInvoiceParamsCustomer struct {
 	TaxID string `json:"tax_id"`
 	// Nombre o razón social tal como está en la constancia de situación fiscal, sin el régimen de capital (sin «S.A. de C.V.»).
 	LegalName string `json:"legal_name"`
-	// Régimen fiscal (RegimenFiscal), clave de c_RegimenFiscal: 601, 612, 626…
-	TaxSystem string `json:"tax_system"`
-	// Código postal del domicilio fiscal del cliente (DomicilioFiscalReceptor), 5 dígitos.
-	Zip string `json:"zip"`
+	// Régimen fiscal (RegimenFiscal), clave de c_RegimenFiscal: 601, 612, 626… Obligatorio salvo con XEXX010101000, que lleva 616 si lo omite.
+	TaxSystem *string `json:"tax_system,omitempty"`
+	// Código postal del domicilio fiscal del cliente (DomicilioFiscalReceptor), 5 dígitos. Obligatorio salvo con XEXX010101000, que lleva el del lugar de expedición si lo omite.
+	Zip *string `json:"zip,omitempty"`
 	// Correo a donde se envía (varios separados por comas). Solo se usa si se pide enviarlo.
 	Email *string `json:"email,omitempty"`
 	// Si es extranjero: su país de residencia (ResidenciaFiscal, c_Pais) y su número de registro tributario (NumRegIdTrib), con el RFC genérico XEXX010101000.
@@ -31109,8 +31121,8 @@ type UpdateInvoiceParamsCustomer struct {
 type UpdateInvoiceParamsCustomerForeign struct {
 	// País de residencia fiscal, clave de 3 letras de c_Pais (USA, CAN…).
 	Country string `json:"country"`
-	// Número de registro de identidad fiscal en su país (NumRegIdTrib).
-	TaxID string `json:"tax_id"`
+	// Número de registro de identidad fiscal en su país (NumRegIdTrib). En facturas sin Comercio Exterior puede omitirse.
+	TaxID *string `json:"tax_id,omitempty"`
 }
 
 // UpdateInvoiceParamsDetallista: Complemento Detallista 1.3.1 (sector retail, esquema AMC 8.1).
@@ -33171,10 +33183,10 @@ type UpdateSalesOrderParamsCustomer struct {
 	TaxID string `json:"tax_id"`
 	// Nombre o razón social tal como está en la constancia de situación fiscal, sin el régimen de capital (sin «S.A. de C.V.»).
 	LegalName string `json:"legal_name"`
-	// Régimen fiscal (RegimenFiscal), clave de c_RegimenFiscal: 601, 612, 626…
-	TaxSystem string `json:"tax_system"`
-	// Código postal del domicilio fiscal del cliente (DomicilioFiscalReceptor), 5 dígitos.
-	Zip string `json:"zip"`
+	// Régimen fiscal (RegimenFiscal), clave de c_RegimenFiscal: 601, 612, 626… Obligatorio salvo con XEXX010101000, que lleva 616 si lo omite.
+	TaxSystem *string `json:"tax_system,omitempty"`
+	// Código postal del domicilio fiscal del cliente (DomicilioFiscalReceptor), 5 dígitos. Obligatorio salvo con XEXX010101000, que lleva el del lugar de expedición si lo omite.
+	Zip *string `json:"zip,omitempty"`
 	// Correo a donde se envía (varios separados por comas). Solo se usa si se pide enviarlo.
 	Email *string `json:"email,omitempty"`
 	// Si es extranjero: su país de residencia (ResidenciaFiscal, c_Pais) y su número de registro tributario (NumRegIdTrib), con el RFC genérico XEXX010101000.
@@ -33187,8 +33199,8 @@ type UpdateSalesOrderParamsCustomer struct {
 type UpdateSalesOrderParamsCustomerForeign struct {
 	// País de residencia fiscal, clave de 3 letras de c_Pais (USA, CAN…).
 	Country string `json:"country"`
-	// Número de registro de identidad fiscal en su país (NumRegIdTrib).
-	TaxID string `json:"tax_id"`
+	// Número de registro de identidad fiscal en su país (NumRegIdTrib). En facturas sin Comercio Exterior puede omitirse.
+	TaxID *string `json:"tax_id,omitempty"`
 }
 
 // UpdateSalesOrderParamsItem: Un concepto. description, product_key y unit_price son obligatorios, salvo que mande product (prd_…): entonces vienen de su catálogo y lo que mande encima gana.
