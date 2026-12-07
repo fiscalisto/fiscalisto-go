@@ -303,6 +303,12 @@ type services struct {
 	// Contabilidad.
 	AnnualReturns *AnnualReturnsService
 	// Contabilidad.
+	ResicoAnnualReturns *ResicoAnnualReturnsService
+	// Contabilidad.
+	NonprofitAnnualReturns *NonprofitAnnualReturnsService
+	// Contabilidad.
+	IndividualAnnualReturns *IndividualAnnualReturnsService
+	// Contabilidad.
 	DepreciationReconciliations *DepreciationReconciliationsService
 	// Contabilidad.
 	BookDepreciationRates *BookDepreciationRatesService
@@ -490,6 +496,9 @@ func (s *services) init(c *Client) {
 	s.InflationAdjustments = &InflationAdjustmentsService{c}
 	s.InflationAccounts = &InflationAccountsService{c}
 	s.AnnualReturns = &AnnualReturnsService{c}
+	s.ResicoAnnualReturns = &ResicoAnnualReturnsService{c}
+	s.NonprofitAnnualReturns = &NonprofitAnnualReturnsService{c}
+	s.IndividualAnnualReturns = &IndividualAnnualReturnsService{c}
 	s.DepreciationReconciliations = &DepreciationReconciliationsService{c}
 	s.BookDepreciationRates = &BookDepreciationRatesService{c}
 	s.ChartTemplates = &ChartTemplatesService{c}
@@ -1398,7 +1407,7 @@ func (s *InvoicesService) CreateShareLink(ctx context.Context, id string, params
 
 // Duplicate: Duplicar una factura en un borrador
 //
-// Como «Duplicar» en la app: un borrador nuevo (status draft) con el mismo cliente, conceptos y condiciones de pago que una factura de ingreso timbrada; nunca se timbra solo. Cámbielo con POST /v1/invoices/{id} y timbrelo con POST /v1/invoices/{id}/stamp. Con substitute: true es «Corregir (sustituir)»: al timbrarlo se cancela la original.
+// Como «Duplicar» en la app: un borrador nuevo (status draft) con el mismo cliente, conceptos y condiciones de pago que una factura de ingreso timbrada; nunca se timbra solo. Cámbielo con POST /v1/invoices/{id} y timbrelo con POST /v1/invoices/{id}/stamp. Con substitute: true es «Corregir (sustituir)»: al timbrarlo se cancela la original. Una factura timbrada fuera de Fiscalisto se copia de su XML: su cliente sale de Clientes y, si no está ahí, el borrador queda sin cliente (customer null) hasta que se lo pone. Agrega el cliente a Clientes solo si quien creó la llave puede editar Clientes.
 //
 // POST /v1/invoices/{id}/duplicate
 //
@@ -7621,7 +7630,7 @@ func (s *PortalSuppliersService) ListRequirements(ctx context.Context, id string
 
 // ApproveRequirement: Aprobar lo que subió un proveedor
 //
-// Aprueba lo que subió para ese requisito (srq_…). Pide que quien creó la llave pueda revisar proveedores (proveedores:revisar). Contesta sus requisitos.
+// Aprueba lo que subió para ese requisito (srq_…). Con revision (el de lo que revisó) solo se aprueba ese archivo: si el proveedor subió otro después, contesta 409 supplier_requirement_changed. Pide que quien creó la llave pueda revisar proveedores (proveedores:revisar). Contesta sus requisitos.
 //
 // POST /v1/portal_suppliers/{id}/requirements/{requirement}/approve
 //
@@ -7636,7 +7645,7 @@ func (s *PortalSuppliersService) ApproveRequirement(ctx context.Context, id stri
 
 // RejectRequirement: Rechazar lo que subió un proveedor
 //
-// Lo rechaza con su motivo (note): al proveedor le llega por correo para subirlo de nuevo. En pruebas el correo solo va a la gente de su Cuenta API. Contesta sus requisitos.
+// Lo rechaza con su motivo (note): al proveedor le llega por correo para subirlo de nuevo. Con revision solo se rechaza el archivo que revisó (si cambió, 409 supplier_requirement_changed). En pruebas el correo solo va a la gente de su Cuenta API. Contesta sus requisitos.
 //
 // POST /v1/portal_suppliers/{id}/requirements/{requirement}/reject
 //
@@ -7697,7 +7706,7 @@ func (s *PortalSuppliersService) Get(ctx context.Context, id string, opts ...Req
 
 // Decide: Aprobar, rechazar o suspender un proveedor
 //
-// Su alta, como en la app: approve la aprueba si ya tiene todos sus documentos (un alta incompleta solo la aprueba en la app quien configura el portal); reject y suspend piden el motivo, que el proveedor ve; reactivate lo vuelve a activar. Llega portal_supplier.approved al aprobarlo.
+// Su alta, como en la app: approve la aprueba si ya tiene todos sus documentos (un alta incompleta solo la aprueba en la app quien configura el portal) y aprueba los que esperan revisión; con revision (su documents.revision, de lo que revisó) solo si el proveedor no subió otro archivo después: si lo hizo, contesta 409 supplier_requirement_changed. reject y suspend piden el motivo, que el proveedor ve; reactivate lo vuelve a activar. Llega portal_supplier.approved al aprobarlo.
 //
 // POST /v1/portal_suppliers/{id}/decision
 //
@@ -11030,6 +11039,90 @@ func (s *AnnualReturnsService) Save(ctx context.Context, year string, params *Sa
 func (s *AnnualReturnsService) CarryForward(ctx context.Context, year string, params *CarryForwardAnnualReturnParams, opts ...RequestOption) (*AnnualReturnCarryForward, error) {
 	out := new(AnnualReturnCarryForward)
 	if err := s.c.do(ctx, "POST", "/v1/accounting/annual_returns/"+url.PathEscape(year)+"/carry_forward", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ResicoAnnualReturnsService: Contabilidad (client.ResicoAnnualReturns).
+type ResicoAnnualReturnsService struct{ c *Client }
+
+// Get: Calcular la declaración anual de una persona moral del RESICO
+//
+// El borrador de la declaración anual de una persona moral del RESICO (artículos 206 a 215 de la Ley del ISR), con flujo de efectivo y de las mismas cifras que sus pagos provisionales en Impuestos › ISR: ingresos cobrados menos deducciones autorizadas pagadas menos la PTU pagada da la utilidad fiscal; las pérdidas de años anteriores se restan y el resultado paga 30%, menos los pagos provisionales del año y el ISR retenido (balance: positivo a cargo, negativo a favor). Una pérdida solo sale cuando las deducciones pasan los ingresos (artículo 212). Trae la renta gravable para la PTU. Necesita el ISR del año configurado como RESICO de personas morales en Impuestos (si no, issuer_not_ready); otro emisor contesta regime_not_applicable. En el año en curso es una estimación de enero al mes actual (o through_month), con estimated en true. Es un papel de trabajo para revisar antes de presentar en el SAT. Como Estados financieros › Declaración anual en la app.
+//
+// GET /v1/accounting/resico_annual_returns/{year}
+//
+// https://fiscalisto.com/docs/api/referencia/contabilidad/get-resico-annual-return
+func (s *ResicoAnnualReturnsService) Get(ctx context.Context, year string, params *GetResicoAnnualReturnParams, opts ...RequestOption) (*ResicoAnnualReturn, error) {
+	out := new(ResicoAnnualReturn)
+	if err := s.c.do(ctx, "GET", "/v1/accounting/resico_annual_returns/"+url.PathEscape(year), nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// NonprofitAnnualReturnsService: Contabilidad (client.NonprofitAnnualReturns).
+type NonprofitAnnualReturnsService struct{ c *Client }
+
+// Get: Calcular la declaración anual de una persona moral con fines no lucrativos
+//
+// El papel de trabajo de la declaración anual de una persona moral con fines no lucrativos (régimen 603, LISR Título III, artículos 79 a 89): la declaración anual informativa de ingresos obtenidos y erogaciones efectuadas (plazo 15 de febrero, artículo 86, fracción III y tercer párrafo) y el remanente distribuible ordinario (artículo 80); el remanente distribuible ficto (omisiones de ingresos, compras no realizadas, erogaciones no deducibles del Título IV y préstamos a socios) gravado con ISR definitivo al 35% (tasa máxima del artículo 152, artículo 79, penúltimo y último párrafos); las actividades distintas al objeto autorizado o con terceros (límite del 10% y alerta de revocación >50% en donatarias autorizadas, límite del 5% en las demás, ISR del Título II al 30%, artículo 80, sexto a octavo párrafos y RLISR artículo 137); y el resumen de retenciones a terceros (artículo 86, fracción V) y avisos de PTU y transparencia. Otro emisor contesta regime_not_applicable. Como Estados financieros › Declaración anual en la app.
+//
+// GET /v1/accounting/nonprofit_annual_returns/{year}
+//
+// https://fiscalisto.com/docs/api/referencia/contabilidad/get-nonprofit-annual-return
+func (s *NonprofitAnnualReturnsService) Get(ctx context.Context, year string, params *GetNonprofitAnnualReturnParams, opts ...RequestOption) (*NonprofitAnnualReturn, error) {
+	out := new(NonprofitAnnualReturn)
+	if err := s.c.do(ctx, "GET", "/v1/accounting/nonprofit_annual_returns/"+url.PathEscape(year), nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Save: Capturar datos de la declaración anual de una persona moral no lucrativa
+//
+// Reemplaza lo capturado para la declaración anual del año de una persona moral con fines no lucrativos (régimen 603): si es donataria autorizada, si usa cifras de contabilidad en lugar de CFDI y nómina, otros ingresos y erogaciones sin CFDI, ingresos exentos del artículo 93, remanente distribuible entregado, conceptos de remanente distribuible ficto del artículo 79 (omisiones de ingresos, compras no realizadas, erogaciones no deducibles, préstamos a socios) e ingresos y deducciones por actividades distintas al objeto social del artículo 80. Contesta el papel de trabajo recalculado.
+//
+// POST /v1/accounting/nonprofit_annual_returns/{year}
+//
+// https://fiscalisto.com/docs/api/referencia/contabilidad/save-nonprofit-annual-return
+func (s *NonprofitAnnualReturnsService) Save(ctx context.Context, year string, params *SaveNonprofitAnnualReturnParams, opts ...RequestOption) (*NonprofitAnnualReturn, error) {
+	out := new(NonprofitAnnualReturn)
+	if err := s.c.do(ctx, "POST", "/v1/accounting/nonprofit_annual_returns/"+url.PathEscape(year), params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// IndividualAnnualReturnsService: Contabilidad (client.IndividualAnnualReturns).
+type IndividualAnnualReturnsService struct{ c *Client }
+
+// Get: Calcular la declaración anual de una persona física
+//
+// El borrador de la declaración anual de una persona física (artículos 150 a 152 de la Ley del ISR) con lo que Fiscalisto tiene del año: la nómina que recibió (capítulo I), sus ingresos y deducciones de actividad empresarial y profesional o de arrendamiento con sus pagos provisionales (de Impuestos › ISR), las constancias de retenciones de intereses, dividendos, plataformas e intereses hipotecarios, y las facturas de deducciones personales (usos D01 a D10, artículo 151, con su tope global). Cada capítulo trae sus renglones con el artículo y el campo del formulario del SAT, y sources dice de dónde sale cada cifra. Calcula la base, el ISR con la tarifa del artículo 152, la enajenación de bienes (artículo 120), el crédito fronterizo, los acreditamientos, el saldo a cargo o a favor (solo se devuelve el ISR pagado o retenido) y las parcialidades (regla 3.17.3 de la RMF). Dice si está obligado a presentarla (artículo 98, fracción III, y artículo 150) o relevado (regla 3.17.11). El RESICO de personas físicas tiene su propio cálculo del artículo 113-F en resico, relevado de la anual por la regla 3.13.7. computed es lo calculado y captured lo capturado con POST, que reemplaza campo por campo. sat_prefill compara con la precarga del SAT. Un emisor persona moral contesta regime_not_applicable. Es un borrador para revisar antes de presentar en el SAT. Como Impuestos › Anual en la app; no necesita el complemento de Contabilidad.
+//
+// GET /v1/accounting/individual_annual_returns/{year}
+//
+// https://fiscalisto.com/docs/api/referencia/contabilidad/get-individual-annual-return
+func (s *IndividualAnnualReturnsService) Get(ctx context.Context, year string, params *GetIndividualAnnualReturnParams, opts ...RequestOption) (*IndividualAnnualReturn, error) {
+	out := new(IndividualAnnualReturn)
+	if err := s.c.do(ctx, "GET", "/v1/accounting/individual_annual_returns/"+url.PathEscape(year), nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Save: Capturar o corregir datos de la declaración anual de una persona física
+//
+// Reemplaza lo capturado para la declaración anual del año: cada campo que mande sustituye la cifra que calculó Fiscalisto (que sigue en computed), y lo que no mande usa la calculada. Mande todo lo capturado: lo que no mande se quita. Sirve para lo que los CFDI no dicen: colegiaturas por nivel escolar, lentes, ventas de bienes, la parte de cada capítulo cuando tiene arrendamiento y actividad empresarial, ingresos del año anterior para el tope de donativos o las parcialidades. Contesta la declaración recalculada.
+//
+// POST /v1/accounting/individual_annual_returns/{year}
+//
+// https://fiscalisto.com/docs/api/referencia/contabilidad/save-individual-annual-return
+func (s *IndividualAnnualReturnsService) Save(ctx context.Context, year string, params *SaveIndividualAnnualReturnParams, opts ...RequestOption) (*IndividualAnnualReturn, error) {
+	out := new(IndividualAnnualReturn)
+	if err := s.c.do(ctx, "POST", "/v1/accounting/individual_annual_returns/"+url.PathEscape(year), params, nil, true, out, opts); err != nil {
 		return nil, err
 	}
 	return out, nil

@@ -387,6 +387,8 @@ type AnnualReturn struct {
 	Ptu AnnualReturnPtu `json:"ptu"`
 	// El ISR del artículo 10 (dividendos que no salieron de la CUFIN, de este año y los dos anteriores) acreditado contra el ISR del ejercicio; ya restado en balance.
 	DividendTaxCredited float64 `json:"dividend_tax_credited"`
+	// Los estímulos fiscales capturados con tax_incentives: deducciones adicionales (LISR art. 186, Plan México, LIF 2026 art. 20 apartado A fr. VIII), estímulos de la LIF acreditables contra el ISR del ejercicio y créditos del Título VII.
+	TaxIncentives AnnualReturnTaxIncentives `json:"tax_incentives"`
 	// La utilidad fiscal neta.
 	NetTaxProfit AnnualReturnNetTaxProfit `json:"net_tax_profit"`
 	// La CUFIN (artículo 77) y la CUCA (artículo 78) del año, con sus dividendos y movimientos de capital.
@@ -409,6 +411,8 @@ type AnnualReturnCaptured struct {
 	Exception78e bool `json:"exception_78e"`
 	// Mes inicial (MesIni), 1 a 12.
 	FromMonth int64 `json:"from_month"`
+	// Los estímulos fiscales capturados para el ejercicio.
+	TaxIncentives AnnualReturnCapturedTaxIncentives `json:"tax_incentives"`
 }
 
 // AnnualReturnCapturedItem: AnnualReturnCapturedItem.
@@ -443,6 +447,68 @@ type AnnualReturnCapturedPendingDeduction struct {
 	Amount float64 `json:"amount"`
 	// AAAA-MM de su última actualización.
 	UpdatedTo string `json:"updated_to"`
+}
+
+// AnnualReturnCapturedTaxIncentives: Los estímulos fiscales capturados para el ejercicio.
+type AnnualReturnCapturedTaxIncentives struct {
+	// Salarios base de retención (art. 96) pagados a trabajadores con discapacidad del 80% o más o invidentes (LISR art. 186).
+	DisabledWorkersWages float64 `json:"disabled_workers_wages"`
+	// Salarios base de retención (art. 96) pagados a trabajadores de 65 años o más (LISR art. 186, tercer párrafo).
+	SeniorWorkersWages float64 `json:"senior_workers_wages"`
+	// Gastos de capacitación capturados para el estímulo de Plan México.
+	Training *AnnualReturnCapturedTaxIncentivesTraining `json:"training,omitempty"`
+	// Gastos de innovación capturados para el estímulo de Plan México.
+	Innovation *AnnualReturnCapturedTaxIncentivesInnovation `json:"innovation,omitempty"`
+	// Costo de libros, periódicos y revistas adquiridos en 2026 (LIF 2026 art. 20, apartado A, fr. VIII).
+	BooksCost float64 `json:"books_cost"`
+	// Estímulos de la LIF capturados contra el ISR causado.
+	Lif AnnualReturnCapturedTaxIncentivesLif `json:"lif"`
+	// Créditos fiscales del Título VII de la LISR capturados.
+	Credits []AnnualReturnCapturedTaxIncentivesCredit `json:"credits"`
+	// ISR causado del ejercicio inmediato anterior, tope del 10% para los créditos de los artículos 189, 190 y 203.
+	PriorYearIncomeTax *float64 `json:"prior_year_income_tax,omitempty"`
+}
+
+// AnnualReturnCapturedTaxIncentivesCredit: AnnualReturnCapturedTaxIncentivesCredit.
+type AnnualReturnCapturedTaxIncentivesCredit struct {
+	// El artículo de la LISR: 189 (cine), 190 (teatro, artes, música, obras literarias), 202 (investigación y desarrollo de tecnología), 203 (deporte de alto rendimiento) o 204 (equipos de alimentación para vehículos eléctricos).
+	//
+	// Valores: 189, 190, 202, 203, 204.
+	Article string `json:"article"`
+	// El ejercicio en que se determinó el crédito.
+	Year int64 `json:"year"`
+	// Lo que queda por aplicar.
+	Amount float64 `json:"amount"`
+}
+
+// AnnualReturnCapturedTaxIncentivesInnovation: AnnualReturnCapturedTaxIncentivesInnovation.
+type AnnualReturnCapturedTaxIncentivesInnovation struct {
+	// Lo gastado en el ejercicio.
+	YearAmount float64 `json:"year_amount"`
+	// Lo gastado en cada uno de los tres ejercicios anteriores, del más antiguo al más reciente.
+	PriorYears []json.RawMessage `json:"prior_years"`
+}
+
+// AnnualReturnCapturedTaxIncentivesLif: Estímulos de la LIF capturados contra el ISR causado.
+type AnnualReturnCapturedTaxIncentivesLif struct {
+	// Estímulo capturado de diésel en maquinaria (LIF art. 20, apartado A, fr. I y II).
+	DieselMachinery float64 `json:"diesel_machinery"`
+	// Estímulo capturado de diésel en transporte (LIF art. 20, apartado A, fr. IV).
+	DieselTransport float64 `json:"diesel_transport"`
+	// Peajes pagados sin IVA capturados (LIF art. 20, apartado A, fr. V).
+	Tolls float64 `json:"tolls"`
+	// Estímulo capturado de combustibles fósiles que no se queman (LIF art. 20, apartado A, fr. VI).
+	FossilFuels float64 `json:"fossil_fuels"`
+	// Derecho especial sobre minería pagado capturado (LIF art. 20, apartado A, fr. VII).
+	MiningDuty float64 `json:"mining_duty"`
+}
+
+// AnnualReturnCapturedTaxIncentivesTraining: AnnualReturnCapturedTaxIncentivesTraining.
+type AnnualReturnCapturedTaxIncentivesTraining struct {
+	// Lo gastado en el ejercicio.
+	YearAmount float64 `json:"year_amount"`
+	// Lo gastado en cada uno de los tres ejercicios anteriores, del más antiguo al más reciente.
+	PriorYears []json.RawMessage `json:"prior_years"`
 }
 
 // AnnualReturnCarryForward: Lo que pasó al año siguiente de la declaración anual.
@@ -633,6 +699,10 @@ type AnnualReturnNextYear struct {
 	Losses []AnnualReturnNextYearLoss `json:"losses"`
 	// Las deducciones pendientes del artículo 78-B.
 	PendingDeductions []AnnualReturnNextYearPendingDeduction `json:"pending_deductions"`
+	// Lo que queda de los créditos del Título VII.
+	TaxCredits []AnnualReturnNextYearTaxCredit `json:"tax_credits"`
+	// El ISR causado del año, para el tope del 10% de los créditos de los artículos 189, 190 y 203 del año siguiente.
+	PriorYearIncomeTax float64 `json:"prior_year_income_tax"`
 }
 
 // AnnualReturnNextYearLoss: AnnualReturnNextYearLoss.
@@ -653,6 +723,18 @@ type AnnualReturnNextYearPendingDeduction struct {
 	Amount float64 `json:"amount"`
 	// AAAA-MM de su última actualización.
 	UpdatedTo string `json:"updated_to"`
+}
+
+// AnnualReturnNextYearTaxCredit: AnnualReturnNextYearTaxCredit.
+type AnnualReturnNextYearTaxCredit struct {
+	// El artículo de la LISR: 189 (cine), 190 (teatro, artes, música, obras literarias), 202 (investigación y desarrollo de tecnología), 203 (deporte de alto rendimiento) o 204 (equipos de alimentación para vehículos eléctricos).
+	//
+	// Valores: 189, 190, 202, 203, 204.
+	Article string `json:"article"`
+	// El ejercicio en que se determinó el crédito.
+	Year int64 `json:"year"`
+	// Lo que queda por aplicar.
+	Amount float64 `json:"amount"`
 }
 
 // AnnualReturnPtu: La base de la PTU.
@@ -791,6 +873,120 @@ type AnnualReturnTaxAccountsYearEnd struct {
 	CufinUpdatedTo string `json:"cufin_updated_to"`
 	// AAAA-MM de la última actualización de la CUCA.
 	CucaUpdatedTo string `json:"cuca_updated_to"`
+}
+
+// AnnualReturnTaxIncentives: Los estímulos fiscales capturados con tax_incentives: deducciones adicionales (LISR art. 186, Plan México, LIF 2026 art. 20 apartado A fr. VIII), estímulos de la LIF acreditables contra el ISR del ejercicio y créditos del Título VII.
+type AnnualReturnTaxIncentives struct {
+	// Deducciones adicionales aplicadas antes de la PTU.
+	AdditionalDeductions AnnualReturnTaxIncentivesAdditionalDeductions `json:"additional_deductions"`
+	// Estímulos de la LIF (art. 20, apartado A) acreditados contra el ISR causado del ejercicio.
+	LifCredits AnnualReturnTaxIncentivesLifCredits `json:"lif_credits"`
+	// Créditos fiscales del Título VII de la LISR acreditados contra el ISR del ejercicio.
+	TaxCredits AnnualReturnTaxIncentivesTaxCredits `json:"tax_credits"`
+	// El requisito y el fundamento de cada estímulo capturado, y lo que no se aplicó.
+	Notices []string `json:"notices"`
+}
+
+// AnnualReturnTaxIncentivesAdditionalDeductions: Deducciones adicionales aplicadas antes de la PTU.
+type AnnualReturnTaxIncentivesAdditionalDeductions struct {
+	// Hasta cuánto se aplican: los ingresos acumulables menos las deducciones autorizadas (0 si no hay utilidad).
+	Cap float64 `json:"cap"`
+	// Total en la moneda del comprobante (Total).
+	Total float64 `json:"total"`
+	// Lo restado de la utilidad antes de la PTU.
+	Applied float64 `json:"applied"`
+	// Lo que no cupo; no pasa a otros ejercicios.
+	NotApplied float64 `json:"not_applied"`
+	// Cada deducción adicional capturada.
+	Rows []AnnualReturnTaxIncentivesAdditionalDeductionsRow `json:"rows"`
+}
+
+// AnnualReturnTaxIncentivesAdditionalDeductionsRow: AnnualReturnTaxIncentivesAdditionalDeductionsRow.
+type AnnualReturnTaxIncentivesAdditionalDeductionsRow struct {
+	// El archivo .key en base64 (puede traer el prefijo data:).
+	//
+	// Valores: disabled_workers, senior_workers, training, innovation, books.
+	Key string `json:"key"`
+	// Concepto del pago (ConceptoPago), c_TipoContribuyenteSujetoRetencion.
+	Concept string `json:"concept"`
+	// Base del impuesto retenido (BaseRet).
+	Base float64 `json:"base"`
+	// Tasa en por ciento (TasadeTraslado o TasadeRetencion).
+	Rate float64 `json:"rate"`
+	// Importe.
+	Amount float64 `json:"amount"`
+	// Lo aplicado de esta deducción adicional en el año.
+	Applied float64 `json:"applied"`
+	// false si el estímulo no aplica en el ejercicio.
+	InForce bool `json:"in_force"`
+	// El fundamento legal de la deducción adicional.
+	LegalBasis string `json:"legal_basis"`
+	// El campo del formulario del SAT.
+	SATField string `json:"sat_field"`
+}
+
+// AnnualReturnTaxIncentivesLifCredits: Estímulos de la LIF (art. 20, apartado A) acreditados contra el ISR causado del ejercicio.
+type AnnualReturnTaxIncentivesLifCredits struct {
+	// Lo acreditado contra el ISR del ejercicio.
+	Applied float64 `json:"applied"`
+	// Lo que no alcanzó y se pierde.
+	Lost float64 `json:"lost"`
+	// Cada estímulo de la LIF capturado.
+	Rows []AnnualReturnTaxIncentivesLifCreditsRow `json:"rows"`
+}
+
+// AnnualReturnTaxIncentivesLifCreditsRow: AnnualReturnTaxIncentivesLifCreditsRow.
+type AnnualReturnTaxIncentivesLifCreditsRow struct {
+	// El archivo .key en base64 (puede traer el prefijo data:).
+	//
+	// Valores: diesel_machinery, diesel_transport, tolls, fossil_fuels, mining_duty.
+	Key string `json:"key"`
+	// Concepto del pago (ConceptoPago), c_TipoContribuyenteSujetoRetencion.
+	Concept string `json:"concept"`
+	// Base del impuesto retenido (BaseRet).
+	Base float64 `json:"base"`
+	// Importe.
+	Amount float64 `json:"amount"`
+	// Lo acreditado contra el ISR causado del año.
+	Applied float64 `json:"applied"`
+	// Lo que no alcanzó contra el ISR causado y se pierde.
+	Lost float64 `json:"lost"`
+	// El fundamento legal del estímulo.
+	LegalBasis string `json:"legal_basis"`
+	// El campo del formulario del SAT.
+	SATField string `json:"sat_field"`
+}
+
+// AnnualReturnTaxIncentivesTaxCredits: Créditos fiscales del Título VII de la LISR acreditados contra el ISR del ejercicio.
+type AnnualReturnTaxIncentivesTaxCredits struct {
+	// Lo acreditado contra el ISR del ejercicio.
+	Applied float64 `json:"applied"`
+	// Cada crédito fiscal del Título VII capturado.
+	Rows []AnnualReturnTaxIncentivesTaxCreditsRow `json:"rows"`
+}
+
+// AnnualReturnTaxIncentivesTaxCreditsRow: AnnualReturnTaxIncentivesTaxCreditsRow.
+type AnnualReturnTaxIncentivesTaxCreditsRow struct {
+	// El artículo de la LISR: 189 (cine), 190 (teatro, artes, música, obras literarias), 202 (investigación y desarrollo de tecnología), 203 (deporte de alto rendimiento) o 204 (equipos de alimentación para vehículos eléctricos).
+	//
+	// Valores: 189, 190, 202, 203, 204.
+	Article string `json:"article"`
+	// Año (Ejercicio).
+	Year int64 `json:"year"`
+	// Importe.
+	Amount float64 `json:"amount"`
+	// Lo acreditado de este crédito en el ejercicio.
+	Applied float64 `json:"applied"`
+	// Lo que pasa al año siguiente.
+	Remaining float64 `json:"remaining"`
+	// El último ejercicio en que se puede aplicar.
+	LastYear int64 `json:"last_year"`
+	// true si ya pasaron los diez ejercicios siguientes al de su otorgamiento.
+	Expired bool `json:"expired"`
+	// El fundamento legal del crédito fiscal.
+	LegalBasis string `json:"legal_basis"`
+	// El campo del formulario del SAT.
+	SATField string `json:"sat_field"`
 }
 
 // AnswerCancellationRequestParams: los campos de «Aceptar o rechazar una solicitud de cancelación».
@@ -1081,6 +1277,8 @@ type ApproveExpenseReportParams struct {
 type ApprovePortalSupplierRequirementParams struct {
 	// El motivo: obligatorio al rechazar (el proveedor lo ve y le llega por correo).
 	Note *string `json:"note,omitempty"`
+	// El revision de lo que revisó (de GET /v1/portal_suppliers/{id}/requirements): si el proveedor subió otro archivo después, no se decide y contesta 409 supplier_requirement_changed. Sin él, se decide lo que haya.
+	Revision *string `json:"revision,omitempty"`
 }
 
 // ApprovePurchaseOrderParams: los campos de «Aprobar una orden de compra».
@@ -5617,7 +5815,7 @@ type CreateDirectPurchaseParamsLine struct {
 	Product string `json:"product"`
 	// Cuánto, en la unidad del producto.
 	Quantity float64 `json:"quantity"`
-	// Precio por unidad antes de impuestos, en la moneda de la orden.
+	// Precio por unidad antes de impuestos, en la moneda de la orden. Sin el permiso inventario:costos (de la llave o de la persona) no se toma: cuenta el precio que la línea ya tenía, o el del catálogo del proveedor, y lo mismo con su IVA, IEPS y descuento.
 	UnitPrice float64 `json:"unit_price"`
 	// Tasa de IVA: 0.16, 0.08, 0 o exempt. Por omisión, la del producto.
 	//
@@ -7219,7 +7417,7 @@ type CreatePurchaseOrderParams struct {
 	Note *string `json:"note,omitempty"`
 	// ISO 4217 (MXN, USD…). Por omisión, la del proveedor o MXN.
 	Currency *string `json:"currency,omitempty"`
-	// Pesos por unidad de la moneda. Por omisión, el del día.
+	// Pesos por unidad de la moneda. Por omisión, el del día. Sin el permiso inventario:costos no se toma: cuenta el que la orden ya tenía o el oficial del día.
 	ExchangeRate *float64 `json:"exchange_rate,omitempty"`
 	// Un descuento a toda la orden, en % (o discount_amount).
 	DiscountPercent *float64 `json:"discount_percent,omitempty"`
@@ -7241,7 +7439,7 @@ type CreatePurchaseOrderParamsLine struct {
 	Product string `json:"product"`
 	// Cuánto, en la unidad del producto.
 	Quantity float64 `json:"quantity"`
-	// Precio por unidad antes de impuestos, en la moneda de la orden.
+	// Precio por unidad antes de impuestos, en la moneda de la orden. Sin el permiso inventario:costos (de la llave o de la persona) no se toma: cuenta el precio que la línea ya tenía, o el del catálogo del proveedor, y lo mismo con su IVA, IEPS y descuento.
 	UnitPrice float64 `json:"unit_price"`
 	// Tasa de IVA: 0.16, 0.08, 0 o exempt. Por omisión, la del producto.
 	//
@@ -9923,6 +10121,8 @@ type DecidePortalSupplierParams struct {
 	Decision string `json:"decision"`
 	// El motivo: obligatorio al rechazar o suspender (el proveedor lo ve).
 	Note *string `json:"note,omitempty"`
+	// Con approve: el documents.revision del proveedor que revisó. Aprobar el alta aprueba los documentos que esperan revisión: si el proveedor subió otro archivo (o cambió una respuesta) después, no se aprueba y contesta 409 supplier_requirement_changed. Sin él, se aprueba lo que haya.
+	Revision *string `json:"revision,omitempty"`
 }
 
 // DecideSupplierInvoiceEarlyPaymentParams: los campos de «Responder un pronto pago».
@@ -12631,6 +12831,12 @@ type GetIepsCustomersParams struct {
 	Issuer *string `json:"issuer,omitempty"`
 }
 
+// GetIndividualAnnualReturnParams: los campos de «Calcular la declaración anual de una persona física».
+type GetIndividualAnnualReturnParams struct {
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+}
+
 // GetInflationAdjustmentParams: los campos de «Calcular el ajuste anual por inflación».
 type GetInflationAdjustmentParams struct {
 	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
@@ -12687,6 +12893,14 @@ type GetInvoicePdfParams struct {
 type GetInvoiceXmlParams struct {
 	// Con un UUID en vez del id, el emisor (iss_…) si la cuenta tiene varios.
 	Issuer *string `json:"issuer,omitempty"`
+}
+
+// GetNonprofitAnnualReturnParams: los campos de «Calcular la declaración anual de una persona moral con fines no lucrativos».
+type GetNonprofitAnnualReturnParams struct {
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+	// El último mes, de 1 a 12, para estimar el año en curso. Por omisión 12 en un año pasado y el mes actual en el año en curso.
+	ThroughMonth *int64 `json:"through_month,omitempty"`
 }
 
 // GetOnlinePaymentSettingsParams: los campos de «Ver los cobros en línea».
@@ -12797,6 +13011,14 @@ type GetRepseProfileParams struct {
 type GetRepseReturnParams struct {
 	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
 	Issuer *string `json:"issuer,omitempty"`
+}
+
+// GetResicoAnnualReturnParams: los campos de «Calcular la declaración anual de una persona moral del RESICO».
+type GetResicoAnnualReturnParams struct {
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+	// El último mes, de 1 a 12, para estimar el año en curso. Por omisión 12 en un año pasado y el mes actual en el año en curso.
+	ThroughMonth *int64 `json:"through_month,omitempty"`
 }
 
 // GetRetentionParams: los campos de «Ver una constancia».
@@ -13729,6 +13951,668 @@ type IncomeUpTo4m struct {
 	DecidesYear int64 `json:"decides_year"`
 	// La respuesta, o null (borrada).
 	UpTo4m *bool `json:"up_to_4m,omitempty"`
+}
+
+// IndividualAnnualReturn: El borrador de la declaración anual de una persona física, con de dónde sale cada cifra.
+type IndividualAnnualReturn struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor.
+	Issuer string `json:"issuer"`
+	// El ejercicio.
+	Year int64 `json:"year"`
+	// El régimen de ISR de sus pagos provisionales en Impuestos.
+	//
+	// Valores: business_activity, rental, resico.
+	Regime *string `json:"regime,omitempty"`
+	// Los regímenes de su constancia de situación fiscal.
+	TaxSystems []string `json:"tax_systems"`
+	// true si está obligado a presentarla (artículo 98, fracción III, y 150).
+	MustFile bool `json:"must_file"`
+	// Por qué está obligado.
+	FilingReasons []string `json:"filing_reasons"`
+	// true si la regla 3.17.11 de la RMF lo releva: un patrón, intereses de hasta 20,000 y sin ISR a cargo.
+	RelievedFromFiling bool `json:"relieved_from_filing"`
+	// Los capítulos de ingresos.
+	Chapters []IndividualAnnualReturnChapter `json:"chapters"`
+	// Todos los ingresos, exentos incluidos: la base del tope de 15% del artículo 151.
+	TotalIncome float64 `json:"total_income"`
+	// Los ingresos acumulables, después de restar las pérdidas por intereses y por enajenación y las deducciones de arrendamiento mayores a sus ingresos (artículo 195 del Reglamento).
+	TaxableIncome float64 `json:"taxable_income"`
+	// La base gravable después de deducciones personales.
+	TaxBase float64 `json:"tax_base"`
+	// Las deducciones personales del artículo 151.
+	PersonalDeductions IndividualAnnualReturnPersonalDeductions `json:"personal_deductions"`
+	// La tarifa del artículo 152 sobre la base.
+	TariffTax float64 `json:"tariff_tax"`
+	// ISR de la parte no acumulable de una venta (art. 120).
+	NonCumulativeTax float64 `json:"non_cumulative_tax"`
+	// ISR de la separación no acumulable (art. 95).
+	SeparationTax float64 `json:"separation_tax"`
+	// ISR del retiro anticipado de un PPR (art. 142).
+	RetirementWithdrawalTax float64 `json:"retirement_withdrawal_tax"`
+	// El crédito de la región fronteriza.
+	BorderCredit float64 `json:"border_credit"`
+	// El ISR del ejercicio.
+	Tax float64 `json:"tax"`
+	// Lo que se acredita contra el ISR del ejercicio.
+	Credits IndividualAnnualReturnCredits `json:"credits"`
+	// El ISR a cargo del artículo 152. El ISR definitivo de stock_exchange.tax y transport_facility.balance_due se paga aparte en la misma declaración.
+	BalanceDue float64 `json:"balance_due"`
+	// A favor: solo hasta el ISR pagado o retenido (artículo 152).
+	BalanceInFavor float64 `json:"balance_in_favor"`
+	// Las parcialidades de la regla 3.17.3 de la RMF, si las pidió.
+	Installments *IndividualAnnualReturnInstallments `json:"installments,omitempty"`
+	// Acciones vendidas en bolsa o mercado reconocido (art. 129), si las capturó o hay constancia.
+	StockExchange *IndividualAnnualReturnStockExchange `json:"stock_exchange,omitempty"`
+	// Facilidad administrativa de autotransporte terrestre (RFA 2026 reglas 2.2, 3.3 y 4.2): deducción de hasta 8% sin comprobante e ISR definitivo del 16%.
+	TransportFacility *IndividualAnnualReturnTransportFacility `json:"transport_facility,omitempty"`
+	// El cálculo anual del artículo 113-F (annual_required dice si es obligatoria).
+	Resico *IndividualAnnualReturnResico `json:"resico,omitempty"`
+	// La determinación del impuesto, como el formulario del SAT.
+	Summary []IndividualAnnualReturnSummaryItem `json:"summary"`
+	// Avisos que no impidieron timbrar (por ejemplo, el XML se guardará después).
+	Warnings []IndividualAnnualReturnWarning `json:"warnings"`
+	// Contra la precarga del SAT.
+	SATPrefill []IndividualAnnualReturnSATPrefillItem `json:"sat_prefill"`
+	// computed.
+	Computed IndividualAnnualReturnCapture `json:"computed"`
+	// captured.
+	Captured IndividualAnnualReturnCapture `json:"captured"`
+}
+
+// IndividualAnnualReturnCapture: Las cifras de la declaración anual de una persona física, por capítulo: lo que calculó Fiscalisto o lo capturado con POST.
+type IndividualAnnualReturnCapture struct {
+	// Sueldos y salarios (capítulo I).
+	Salaries *IndividualAnnualReturnCaptureSalaries `json:"salaries,omitempty"`
+	// Actividad empresarial y profesional (capítulo II, sección I).
+	BusinessActivity *IndividualAnnualReturnCaptureBusinessActivity `json:"business_activity,omitempty"`
+	// Arrendamiento (capítulo III).
+	Rental *IndividualAnnualReturnCaptureRental `json:"rental,omitempty"`
+	// Plataformas tecnológicas (capítulo II, sección III).
+	Platforms *IndividualAnnualReturnCapturePlatforms `json:"platforms,omitempty"`
+	// Intereses (capítulo VI).
+	Interest *IndividualAnnualReturnCaptureInterest `json:"interest,omitempty"`
+	// Dividendos (capítulo VIII).
+	Dividends *IndividualAnnualReturnCaptureDividends `json:"dividends,omitempty"`
+	// Pérdidas por venta de inmuebles o acciones de los tres años anteriores por aplicar (art. 122).
+	PriorAssetSaleLosses *IndividualAnnualReturnCapturePriorAssetSaleLosses `json:"prior_asset_sale_losses,omitempty"`
+	// Acciones vendidas en bolsa o mercado reconocido (art. 129): 10% definitivo que se declara con la anual.
+	StockExchange *IndividualAnnualReturnCaptureStockExchange `json:"stock_exchange,omitempty"`
+	// Régimen simplificado de confianza (capítulo II, sección IV).
+	Resico *IndividualAnnualReturnCaptureResico `json:"resico,omitempty"`
+	// Deducciones personales (artículo 151).
+	PersonalDeductions *IndividualAnnualReturnCapturePersonalDeductions `json:"personal_deductions,omitempty"`
+	// Adquisición de bienes (capítulo V, artículos 130 a 132): donaciones no exentas, tesoros, prescripción, diferencia de avalúo mayor al 10% o mejoras a beneficio del propietario.
+	AssetAcquisition *IndividualAnnualReturnCaptureAssetAcquisition `json:"asset_acquisition,omitempty"`
+	// Demás ingresos (capítulo IX, artículos 141 a 146).
+	OtherIncome *IndividualAnnualReturnCaptureOtherIncome `json:"other_income,omitempty"`
+	// Ventas de bienes: inmuebles, acciones fuera de bolsa (capítulo IV).
+	AssetSales []IndividualAnnualReturnCaptureAssetSale `json:"asset_sales,omitempty"`
+	// Ingresos del extranjero por país: el ISR pagado allá se acredita hasta el impuesto mexicano sobre ese ingreso (artículo 5).
+	ForeignIncome []IndividualAnnualReturnCaptureForeignIncomeItem `json:"foreign_income,omitempty"`
+	// Ingresos acumulables del año anterior, antes de deducciones personales, para el tope de donativos (7%; 4% a gobierno; artículo 151, fracción III). Sin él se toma el borrador del año anterior y, si no tiene ingresos, los donativos no se deducen.
+	PriorYearTaxableIncome *float64 `json:"prior_year_taxable_income,omitempty"`
+	// Obsoleto: ISR pagado en el extranjero sin su ingreso; no se acredita. Use foreign_income.
+	ForeignTaxPaid *float64 `json:"foreign_tax_paid,omitempty"`
+	// ISR extranjero de los diez años anteriores, dentro de su límite, aún sin acreditar, actualizado (art. 5).
+	PriorForeignTaxPending *float64 `json:"prior_foreign_tax_pending,omitempty"`
+	// Préstamos, donativos y premios recibidos en el año; si pasan de $600,000 se informan en la anual (artículo 90).
+	LoansGiftsPrizes *float64 `json:"loans_gifts_prizes,omitempty"`
+	// Otros ingresos exentos (cuentan en el tope de 15%).
+	OtherExemptIncome *float64 `json:"other_exempt_income,omitempty"`
+	// Ingresos con pago definitivo.
+	OtherFinalTaxIncome *float64 `json:"other_final_tax_income,omitempty"`
+	// Pagar el ISR a cargo en parcialidades (regla 3.17.3 de la RMF), de 2 a 6.
+	Installments *int64 `json:"installments,omitempty"`
+}
+
+// IndividualAnnualReturnCaptureAssetAcquisition: Adquisición de bienes (capítulo V, artículos 130 a 132): donaciones no exentas, tesoros, prescripción, diferencia de avalúo mayor al 10% o mejoras a beneficio del propietario.
+type IndividualAnnualReturnCaptureAssetAcquisition struct {
+	// Ingreso gravado por adquisición de bienes (artículo 130). En donaciones, solo la parte no exenta del artículo 93 fracción XXIII: el excedente sobre 3 UMA anuales de las que no vienen del cónyuge ni de ascendientes o descendientes en línea recta, o las de descendientes cuyos bienes se vendieron o donaron a otro descendiente.
+	Income *float64 `json:"income,omitempty"`
+	// Deducciones anuales del artículo 131 (contribuciones salvo ISR, gastos notariales, gastos de juicio, avalúo y comisiones).
+	Deductions *float64 `json:"deductions,omitempty"`
+	// Pago provisional del 20% enterado directamente dentro de los 15 días (artículo 132, primer párrafo).
+	ProvisionalPayments *float64 `json:"provisional_payments,omitempty"`
+	// ISR del 20% retenido y enterado por notario o fedatario público (artículo 132, segundo párrafo).
+	Withheld *float64 `json:"withheld,omitempty"`
+	// Tipo de adquisición conforme al artículo 130 (opcional, para avisos específicos).
+	//
+	// Valores: donation, treasure, prescription, appraisal_difference, lease_improvements.
+	Kind *string `json:"kind,omitempty"`
+}
+
+// IndividualAnnualReturnCaptureAssetSale: IndividualAnnualReturnCaptureAssetSale.
+type IndividualAnnualReturnCaptureAssetSale struct {
+	// Descripción.
+	Description string `json:"description"`
+	// real_estate (inmueble), shares (acciones, partes sociales o certificados de aportación patrimonial) u other. Una pérdida solo se resta si es real_estate o shares (artículo 122); sin asset_type no se toma.
+	//
+	// Valores: real_estate, shares, other.
+	AssetType *string `json:"asset_type,omitempty"`
+	// El ingreso por la venta.
+	SalePrice float64 `json:"sale_price"`
+	// Precio menos las deducciones del artículo 121 (costo actualizado, mejoras, gastos notariales, impuestos y derechos, avalúo y comisiones); negativo si fue pérdida (artículo 122, solo inmuebles o acciones).
+	Gain float64 `json:"gain"`
+	// Años completos que tuvo el bien, para el artículo 120.
+	YearsHeld int64 `json:"years_held"`
+	// El pago provisional que hizo el notario (artículo 126), con el 5% que enteró a la entidad federativa (artículo 127): ese 5% se acredita contra él.
+	ProvisionalPayment float64 `json:"provisional_payment"`
+	// Tasa promedio de los últimos cinco ejercicios, incluido el de la venta, en decimal (0.2135 = 21.35%) (artículo 120, fracción III, inciso b).
+	AverageRate *float64 `json:"average_rate,omitempty"`
+	// Enajenación en parcialidades (artículo 120, último párrafo; artículo 203 del Reglamento). El ISR de la parte no acumulable solo se difiere con term_months mayor a 18 y tax_interest_guaranteed.
+	InstallmentSale *bool `json:"installment_sale,omitempty"`
+	// Monto efectivamente cobrado en este año de la venta a plazos (proporciona el ISR no acumulable a enterar en el año).
+	CollectedInYear *float64 `json:"collected_in_year,omitempty"`
+	// Año en que ocurrió la venta a plazos; si es anterior a este ejercicio, solo se entera la parte proporcional del ISR no acumulable diferido.
+	SaleYear *int64 `json:"sale_year,omitempty"`
+	// Para parcialidades cobradas de una venta de años anteriores: el ISR no acumulable total determinado en el año de la venta.
+	TotalNonAccumulableTax *float64 `json:"total_non_accumulable_tax,omitempty"`
+	// Garantizó el interés fiscal y renovó la garantía anual conforme al artículo 203, fracción IV, del Reglamento.
+	TaxInterestGuaranteed *bool `json:"tax_interest_guaranteed,omitempty"`
+	// Plazo pactado para cobrar el precio, en meses. El ISR de la parte no acumulable solo se difiere a los años de cobro si el plazo es mayor a 18 meses y se garantizó el interés fiscal; si no, se paga completo en el año de la venta (artículo 120, último párrafo).
+	TermMonths *int64 `json:"term_months,omitempty"`
+}
+
+// IndividualAnnualReturnCaptureBusinessActivity: Actividad empresarial y profesional (capítulo II, sección I).
+type IndividualAnnualReturnCaptureBusinessActivity struct {
+	// Ingresos cobrados.
+	Income *float64 `json:"income,omitempty"`
+	// Deducciones pagadas e inversiones.
+	Deductions *float64 `json:"deductions,omitempty"`
+	// PTU pagada en el año.
+	ProfitSharingPaid *float64 `json:"profit_sharing_paid,omitempty"`
+	// Pérdidas de ejercicios anteriores por amortizar.
+	PriorLosses *float64 `json:"prior_losses,omitempty"`
+	// Pagos provisionales hechos.
+	ProvisionalPayments *float64 `json:"provisional_payments,omitempty"`
+	// ISR que le retuvieron.
+	Withheld *float64 `json:"withheld,omitempty"`
+	// Parte no deducible de las prestaciones exentas (artículo 28, fracción XXX).
+	NondeductibleExemptBenefits *float64 `json:"nondeductible_exempt_benefits,omitempty"`
+	// Porcentaje de los ingresos en la región fronteriza.
+	BorderRegionPercent *float64 `json:"border_region_percent,omitempty"`
+	// Región fronteriza norte o sur; sin ella se toma del código postal fiscal.
+	//
+	// Valores: norte, sur.
+	BorderRegion *string `json:"border_region,omitempty"`
+	// Gastos sin documentación con requisitos fiscales (excluyendo combustibles) para dedicados exclusivamente al autotransporte terrestre: deducible hasta 8% de los ingresos propios, tope $1,000,000 y sin generar pérdida (RFA 2026 reglas 2.2, 3.3 y 4.2).
+	TransportUnreceiptedExpenses *float64 `json:"transport_unreceipted_expenses,omitempty"`
+	// Pagos provisionales efectuados a la tasa del 16% por la facilidad de autotransporte (RFA 2026 reglas 2.2, 3.3 y 4.2, fr. IV).
+	TransportProvisional16 *float64 `json:"transport_provisional_16,omitempty"`
+}
+
+// IndividualAnnualReturnCaptureDividends: Dividendos (capítulo VIII).
+type IndividualAnnualReturnCaptureDividends struct {
+	// Dividendos de sociedades residentes en México, antes del 10% adicional que le retuvieron (artículo 140, segundo párrafo).
+	Amount *float64 `json:"amount,omitempty"`
+	// ISR que pagó la sociedad, que se acumula y se acredita (artículo 140).
+	CorporateTaxCredit *float64 `json:"corporate_tax_credit,omitempty"`
+	// Tiene la constancia y el CFDI de los dividendos; sin ellos no se acredita el ISR de la sociedad (artículo 140). Si no se envía, se toma como que no.
+	HasCertificate *bool `json:"has_certificate,omitempty"`
+	// Dividendos de sociedades del extranjero, antes del impuesto retenido allá (artículo 142, fracción V). El impuesto extranjero se acredita en foreign_income.
+	ForeignDividends *float64 `json:"foreign_dividends,omitempty"`
+}
+
+// IndividualAnnualReturnCaptureForeignIncomeItem: IndividualAnnualReturnCaptureForeignIncomeItem.
+type IndividualAnnualReturnCaptureForeignIncomeItem struct {
+	// País o territorio.
+	Country string `json:"country"`
+	// Ingreso de fuente extranjera de ese país, con el impuesto extranjero incluido y sus deducciones restadas; súmelo también en su capítulo.
+	Income float64 `json:"income"`
+	// Impuesto sobre la renta pagado en ese país.
+	Tax float64 `json:"tax"`
+}
+
+// IndividualAnnualReturnCaptureInterest: Intereses (capítulo VI).
+type IndividualAnnualReturnCaptureInterest struct {
+	// Intereses nominales.
+	Nominal *float64 `json:"nominal,omitempty"`
+	// Intereses reales.
+	Real *float64 `json:"real,omitempty"`
+	// Intereses exentos por cuentas bancarias de ahorro/nómina o inversiones en SOFIPO/cooperativas con saldo promedio diario de hasta 5 UMA anuales (artículo 93, fracción XX; artículo 96 del Reglamento).
+	Exempt *float64 `json:"exempt,omitempty"`
+	// Pérdida por intereses del año.
+	Loss *float64 `json:"loss,omitempty"`
+	// ISR retenido.
+	Withheld *float64 `json:"withheld,omitempty"`
+	// Pérdidas por intereses de los 5 años anteriores.
+	PriorLosses *float64 `json:"prior_losses,omitempty"`
+}
+
+// IndividualAnnualReturnCaptureOtherIncome: Demás ingresos (capítulo IX, artículos 141 a 146).
+type IndividualAnnualReturnCaptureOtherIncome struct {
+	// Ingresos.
+	Income *float64 `json:"income,omitempty"`
+	// ISR retenido.
+	Withheld *float64 `json:"withheld,omitempty"`
+	// Pagos provisionales.
+	ProvisionalPayments *float64 `json:"provisional_payments,omitempty"`
+	// Retiro de un plan personal de retiro antes de los 65 años o sin invalidez: aportaciones deducidas, actualizadas, más intereses reales, actualizados (artículo 142, fracción XVIII).
+	RetirementPlanWithdrawal *float64 `json:"retirement_plan_withdrawal,omitempty"`
+	// Años desde que abrió el plan hasta el retiro: el retiro se divide entre ellos (máximo cinco) y esa parte se acumula; con más de cinco, todo paga a la tasa promedio.
+	RetirementPlanYears *int64 `json:"retirement_plan_years,omitempty"`
+	// Con más de cinco años: la tasa promedio de los cinco ejercicios anteriores, en decimal (0.2135 = 21.35%).
+	RetirementPlanAverageRate *float64 `json:"retirement_plan_average_rate,omitempty"`
+	// Retiros de cuentas personales especiales para el ahorro, seguros o fondos de inversión del artículo 185: se acumulan en el año (fracción II).
+	SavingsAccountWithdrawal *float64 `json:"savings_account_withdrawal,omitempty"`
+	// La tasa del año de los depósitos, en decimal: el ISR del retiro no puede ser mayor (artículo 185, fracción II).
+	SavingsAccountDepositRate *float64 `json:"savings_account_deposit_rate,omitempty"`
+	// Ingresos netos (después de la retención a la tasa máxima del artículo 152) como condómino o fideicomisario de inmueble destinado a hospedaje administrado por un tercero, si opta por acumularlos: se multiplican por 1.4286 y se acredita esa tasa máxima sobre la base acumulada (artículo 142, fracción XIII; artículo 145, noveno y décimo párrafos).
+	LodgingTrustNet *float64 `json:"lodging_trust_net,omitempty"`
+}
+
+// IndividualAnnualReturnCapturePersonalDeductions: Deducciones personales (artículo 151).
+type IndividualAnnualReturnCapturePersonalDeductions struct {
+	// Honorarios médicos, dentales y hospitalarios.
+	Medical *float64 `json:"medical,omitempty"`
+	// Gastos por incapacidad o discapacidad: fuera del tope solo con disability_certified.
+	DisabilityMedical *float64 `json:"disability_medical,omitempty"`
+	// Tiene el certificado público (50% o más) y cada CFDI relaciona el gasto (art. 151 fr. I).
+	DisabilityCertified *bool `json:"disability_certified,omitempty"`
+	// Lentes ópticos graduados.
+	Eyeglasses *float64 `json:"eyeglasses,omitempty"`
+	// Personas con lentes (2,500 por cada una).
+	EyeglassesPeople *int64 `json:"eyeglasses_people,omitempty"`
+	// Gastos funerales.
+	Funeral *float64 `json:"funeral,omitempty"`
+	// Donativos.
+	Donations *float64 `json:"donations,omitempty"`
+	// De ellos, a gobierno.
+	GovernmentDonations *float64 `json:"government_donations,omitempty"`
+	// Intereses reales del crédito hipotecario.
+	MortgageInterest *float64 `json:"mortgage_interest,omitempty"`
+	// Aportaciones complementarias de retiro.
+	RetirementContributions *float64 `json:"retirement_contributions,omitempty"`
+	// Primas de seguros de gastos médicos.
+	HealthInsurance *float64 `json:"health_insurance,omitempty"`
+	// Transporte escolar obligatorio.
+	SchoolTransport *float64 `json:"school_transport,omitempty"`
+	// Impuesto local sobre sueldos y salarios, si su tasa no pasa de 5% (artículo 151, fracción VIII).
+	LocalPayrollTax *float64 `json:"local_payroll_tax,omitempty"`
+	// Depósitos en cuentas personales de ahorro (artículo 185).
+	Savings185 *float64 `json:"savings_185,omitempty"`
+	// Colegiaturas por nivel escolar, con su tope por alumno.
+	Tuition []IndividualAnnualReturnCapturePersonalDeductionsTuitionItem `json:"tuition,omitempty"`
+}
+
+// IndividualAnnualReturnCapturePersonalDeductionsTuitionItem: IndividualAnnualReturnCapturePersonalDeductionsTuitionItem.
+type IndividualAnnualReturnCapturePersonalDeductionsTuitionItem struct {
+	// Nivel educativo (nivelEducativo).
+	//
+	// Valores: preschool, primary, secondary, technical, high_school.
+	Level string `json:"level"`
+	// Importe.
+	Amount float64 `json:"amount"`
+	// Nombre del alumno. Si un alumno cursó dos niveles en el año, use el mismo nombre en ambos: aplica el tope mayor.
+	Student *string `json:"student,omitempty"`
+}
+
+// IndividualAnnualReturnCapturePlatforms: Plataformas tecnológicas (capítulo II, sección III).
+type IndividualAnnualReturnCapturePlatforms struct {
+	// Ingresos sin IVA.
+	Income *float64 `json:"income,omitempty"`
+	// ISR que retuvo la plataforma.
+	Withheld *float64 `json:"withheld,omitempty"`
+	// Optó por pagos definitivos (artículo 113-B).
+	FinalWithholding *bool `json:"final_withholding,omitempty"`
+	// Deducciones, si acumula los ingresos.
+	Deductions *float64 `json:"deductions,omitempty"`
+}
+
+// IndividualAnnualReturnCapturePriorAssetSaleLosses: Pérdidas por venta de inmuebles o acciones de los tres años anteriores por aplicar (art. 122).
+type IndividualAnnualReturnCapturePriorAssetSaleLosses struct {
+	// Partes (pérdida ÷ años) aún no restadas, actualizadas salvo las de inmuebles.
+	PendingParts *float64 `json:"pending_parts,omitempty"`
+	// Crédito (resto × tasa de ese año) aún no acreditado.
+	PendingCredit *float64 `json:"pending_credit,omitempty"`
+	// Pérdidas por venta desglosadas por año de origen (artículo 122): se aplican de la más antigua a la más reciente y vencen exactamente al tercer año.
+	ByYear []IndividualAnnualReturnCapturePriorAssetSaleLossesByYearItem `json:"by_year,omitempty"`
+}
+
+// IndividualAnnualReturnCapturePriorAssetSaleLossesByYearItem: IndividualAnnualReturnCapturePriorAssetSaleLossesByYearItem.
+type IndividualAnnualReturnCapturePriorAssetSaleLossesByYearItem struct {
+	// Año calendario en que ocurrió la pérdida (vigente solo en los tres años siguientes, artículo 122).
+	Year int64 `json:"year"`
+	// real_estate (inmueble; no se actualiza) o shares (acciones; sí se actualiza, artículo 121 último párrafo).
+	//
+	// Valores: real_estate, shares.
+	AssetType *string `json:"asset_type,omitempty"`
+	// Partes (pérdida ÷ años) de ese año aún no restadas.
+	PendingParts float64 `json:"pending_parts"`
+	// Crédito en pesos (resto × tasa de ese año) aún no acreditado.
+	PendingCredit float64 `json:"pending_credit"`
+}
+
+// IndividualAnnualReturnCaptureRental: Arrendamiento (capítulo III).
+type IndividualAnnualReturnCaptureRental struct {
+	// Rentas cobradas.
+	Income *float64 `json:"income,omitempty"`
+	// flat_35 (35% de los ingresos) o actual (gastos con CFDI); la anual puede cambiarla (RLISR artículo 196).
+	//
+	// Valores: flat_35, actual.
+	DeductionMethod *string `json:"deduction_method,omitempty"`
+	// Gastos con CFDI pagados.
+	ActualExpenses *float64 `json:"actual_expenses,omitempty"`
+	// Impuesto predial pagado.
+	PropertyTax *float64 `json:"property_tax,omitempty"`
+	// Pagos provisionales hechos.
+	ProvisionalPayments *float64 `json:"provisional_payments,omitempty"`
+	// ISR que le retuvieron.
+	Withheld *float64 `json:"withheld,omitempty"`
+	// Desglose por inmueble (artículos 114 a 116; Reglamento artículos 196 y 199). Si se envía, reemplaza los totales del capítulo.
+	Properties []IndividualAnnualReturnCaptureRentalProperty `json:"properties,omitempty"`
+	// Arrendamiento a través de fideicomiso y FIBRAs (artículos 117, 187 y 188; constancia clave 17).
+	Trust *IndividualAnnualReturnCaptureRentalTrust `json:"trust,omitempty"`
+}
+
+// IndividualAnnualReturnCaptureRentalProperty: IndividualAnnualReturnCaptureRentalProperty.
+type IndividualAnnualReturnCaptureRentalProperty struct {
+	// Nombre o dirección del inmueble.
+	Description string `json:"description"`
+	// Número de cuenta predial (artículo 199 del Reglamento).
+	PropertyTaxAccount *string `json:"property_tax_account,omitempty"`
+	// Rentas cobradas del inmueble completo en el año: con co_ownership_percent se aplica su porcentaje.
+	Income float64 `json:"income"`
+	// Si se omite usa la opción del capítulo; mezclar flat_35 y actual entre inmuebles genera error (artículo 196 del Reglamento).
+	//
+	// Valores: flat_35, actual.
+	DeductionMethod *string `json:"deduction_method,omitempty"`
+	// Gastos reales con CFDI del inmueble completo (artículo 115, fr. I a VI, sin predial), o renta pagada al arrendador si es subarrendamiento; con co_ownership_percent se aplica su porcentaje.
+	ActualExpenses *float64 `json:"actual_expenses,omitempty"`
+	// Impuesto predial pagado del inmueble completo (no aplica en subarrendamiento); con co_ownership_percent se aplica su porcentaje.
+	PropertyTax *float64 `json:"property_tax,omitempty"`
+	// Subarrendamiento: solo se deduce la renta que paga al arrendador (artículo 115, tercer párrafo).
+	Sublease *bool `json:"sublease,omitempty"`
+	// Porcentaje de copropiedad que le corresponde (0 a 100; por omisión 100).
+	CoOwnershipPercent *float64 `json:"co_ownership_percent,omitempty"`
+	// Sus propios pagos provisionales por este inmueble (artículo 116): no se les aplica co_ownership_percent.
+	ProvisionalPayments *float64 `json:"provisional_payments,omitempty"`
+	// ISR retenido (10%) por personas morales sobre las rentas del inmueble completo, como lo muestra el CFDI del representante común (artículo 92); con co_ownership_percent se aplica su porcentaje.
+	Withheld *float64 `json:"withheld,omitempty"`
+}
+
+// IndividualAnnualReturnCaptureRentalTrust: Arrendamiento a través de fideicomiso y FIBRAs (artículos 117, 187 y 188; constancia clave 17).
+type IndividualAnnualReturnCaptureRentalTrust struct {
+	// Rendimientos de arrendamiento en fideicomiso de la constancia fiduciaria (artículo 117).
+	Income *float64 `json:"income,omitempty"`
+	// Deducciones correspondientes que reporta la constancia fiduciaria (se usan con deducción real).
+	Deductions *float64 `json:"deductions,omitempty"`
+	// Pagos provisionales cuatrimestrales del 10% efectuados por la fiduciaria en mayo, septiembre y enero (artículo 117, segundo párrafo).
+	ProvisionalPayments *float64 `json:"provisional_payments,omitempty"`
+	// ISR retenido por la fiduciaria (incluido el 30% de FIBRAs).
+	Withheld *float64 `json:"withheld,omitempty"`
+	// Resultado fiscal distribuido por FIBRAs (artículos 187 y 188; ya viene neto, sin deducción del 35%).
+	FibraDistributions *float64 `json:"fibra_distributions,omitempty"`
+}
+
+// IndividualAnnualReturnCaptureResico: Régimen simplificado de confianza (capítulo II, sección IV).
+type IndividualAnnualReturnCaptureResico struct {
+	// Ingresos cobrados.
+	Income *float64 `json:"income,omitempty"`
+	// Pagos mensuales.
+	MonthlyPayments *float64 `json:"monthly_payments,omitempty"`
+	// ISR retenido.
+	Withheld *float64 `json:"withheld,omitempty"`
+	// Actividades agrícolas, ganaderas, silvícolas o pesqueras.
+	PrimarySector *bool `json:"primary_sector,omitempty"`
+	// Mes (2 a 12) a partir del cual dejó RESICO y pasó a actividad empresarial o arrendamiento (artículo 113-E, tercer párrafo; artículo 113-I; regla 3.13.5 de la RMF).
+	ExitMonth *int64 `json:"exit_month,omitempty"`
+	// Al salir de RESICO a mitad de año: true deja definitivos los pagos de los meses en RESICO y la anual cubre desde exit_month (regla 3.13.5, fr. I, solo si el ejercicio anterior tributó en RESICO); false recalcula todo el año desde enero acreditando lo pagado en RESICO (fr. II). Por omisión: hasta 2026, true solo si Impuestos › ISR del año anterior dice RESICO; desde 2027, true (artículo 113-E, tercer párrafo).
+	PriorMonthsFinal *bool `json:"prior_months_final,omitempty"`
+}
+
+// IndividualAnnualReturnCaptureSalaries: Sueldos y salarios (capítulo I).
+type IndividualAnnualReturnCaptureSalaries struct {
+	// Ingresos gravados.
+	Taxable *float64 `json:"taxable,omitempty"`
+	// Ingresos exentos.
+	Exempt *float64 `json:"exempt,omitempty"`
+	// ISR retenido.
+	Withheld *float64 `json:"withheld,omitempty"`
+	// Número de patrones.
+	Employers *int64 `json:"employers,omitempty"`
+	// Dos o más patrones a la vez.
+	SimultaneousEmployers *bool `json:"simultaneous_employers,omitempty"`
+	// Dejó de trabajar antes del 31 de diciembre.
+	StoppedWorking *bool `json:"stopped_working,omitempty"`
+	// Recibió indemnización o pago por separación.
+	Severance *bool `json:"severance,omitempty"`
+	// Del pago por separación o retiro gravado, lo que pasa del último sueldo mensual ordinario: no se acumula y paga a la tasa del año (artículo 95).
+	SeveranceNonAccumulable *float64 `json:"severance_non_accumulable,omitempty"`
+	// Subsidio para el empleo causado que dicen sus recibos de nómina: no es ingreso y se acredita contra el ISR del ejercicio sin pasar de él (decreto del subsidio para el empleo, artículo Tercero).
+	EmploymentSubsidy *float64 `json:"employment_subsidy,omitempty"`
+	// Le pagó alguien que no retiene.
+	UnwithheldIncome *bool `json:"unwithheld_income,omitempty"`
+	// Le avisó a su patrón que presentaría su anual.
+	ToldEmployer *bool `json:"told_employer,omitempty"`
+}
+
+// IndividualAnnualReturnCaptureStockExchange: Acciones vendidas en bolsa o mercado reconocido (art. 129): 10% definitivo que se declara con la anual.
+type IndividualAnnualReturnCaptureStockExchange struct {
+	// La ganancia del año que dicen las constancias del intermediario.
+	Gain *float64 `json:"gain,omitempty"`
+	// La pérdida del año que dicen esas constancias.
+	Loss *float64 `json:"loss,omitempty"`
+	// Pérdidas en bolsa de los diez años anteriores, actualizadas, que aún no ha restado: solo se restan de estas ganancias.
+	PriorLosses *float64 `json:"prior_losses,omitempty"`
+}
+
+// IndividualAnnualReturnChapter: IndividualAnnualReturnChapter.
+type IndividualAnnualReturnChapter struct {
+	// El capítulo de la ley (título IV, capítulos I a IX).
+	//
+	// Valores: salaries, business_activity, rental, platforms, interest, dividends, asset_sales, asset_acquisition, other_income.
+	Chapter string `json:"chapter"`
+	// El nombre del capítulo, en español.
+	Title string `json:"title"`
+	// Lo que acumula a la base.
+	TaxableAmount float64 `json:"taxable_amount"`
+	// Sus renglones.
+	Lines []IndividualAnnualReturnChapterLine `json:"lines"`
+	// De dónde sale cada cifra.
+	Sources []IndividualAnnualReturnChapterSource `json:"sources"`
+}
+
+// IndividualAnnualReturnChapterLine: IndividualAnnualReturnChapterLine.
+type IndividualAnnualReturnChapterLine struct {
+	// La clave estable del renglón.
+	Key string `json:"key"`
+	// Concepto del pago (ConceptoPago), c_TipoContribuyenteSujetoRetencion.
+	Concept string `json:"concept"`
+	// Importe.
+	Amount float64 `json:"amount"`
+	// El artículo de la ley o regla.
+	LegalBasis string `json:"legal_basis"`
+	// Dónde va en el formulario de la declaración anual del SAT.
+	SATField *string `json:"sat_field,omitempty"`
+}
+
+// IndividualAnnualReturnChapterSource: IndividualAnnualReturnChapterSource.
+type IndividualAnnualReturnChapterSource struct {
+	// Descripción.
+	Description string `json:"description"`
+	// Importe.
+	Amount float64 `json:"amount"`
+	// La pantalla de la app que lo muestra (ruta relativa).
+	AppPath *string `json:"app_path,omitempty"`
+}
+
+// IndividualAnnualReturnCredits: Lo que se acredita contra el ISR del ejercicio.
+type IndividualAnnualReturnCredits struct {
+	// El ISR que pagó la sociedad por los dividendos (artículo 140).
+	DividendTax float64 `json:"dividend_tax"`
+	// El ISR del extranjero que se acredita en el año, hasta su límite (artículo 5).
+	ForeignTax float64 `json:"foreign_tax"`
+	// El subsidio para el empleo causado que se acredita, hasta el ISR del ejercicio; no se devuelve.
+	EmploymentSubsidy float64 `json:"employment_subsidy"`
+	// Los pagos provisionales del año.
+	ProvisionalPayments float64 `json:"provisional_payments"`
+	// Las retenciones del año.
+	Withholdings float64 `json:"withholdings"`
+}
+
+// IndividualAnnualReturnInstallments: IndividualAnnualReturnInstallments.
+type IndividualAnnualReturnInstallments struct {
+	// De 1 a 6 parcialidades.
+	Count int64 `json:"count"`
+	// La primera, que se paga con la declaración.
+	First float64 `json:"first"`
+	// Cada una de las siguientes, antes de actualización y recargos.
+	EachFollowing float64 `json:"each_following"`
+	// El factor de la regla 3.17.3.
+	Factor float64 `json:"factor"`
+}
+
+// IndividualAnnualReturnPersonalDeductions: Las deducciones personales del artículo 151.
+type IndividualAnnualReturnPersonalDeductions struct {
+	// Lo menor de 5 UMA anuales o 15% del total de ingresos.
+	Cap float64 `json:"cap"`
+	// Las deducciones sujetas al tope general.
+	SubjectToCap float64 `json:"subject_to_cap"`
+	// Lo que sí se deduce de ellas.
+	WithinCap float64 `json:"within_cap"`
+	// Lo que pasó del tope y no se deduce.
+	OverCap float64 `json:"over_cap"`
+	// Retiro, colegiaturas, incapacidad y artículo 185: con sus propios topes.
+	OutsideCap float64 `json:"outside_cap"`
+	// Total en la moneda del comprobante (Total).
+	Total float64 `json:"total"`
+	// De dónde sale cada cifra.
+	Sources []IndividualAnnualReturnPersonalDeductionsSource `json:"sources"`
+}
+
+// IndividualAnnualReturnPersonalDeductionsSource: IndividualAnnualReturnPersonalDeductionsSource.
+type IndividualAnnualReturnPersonalDeductionsSource struct {
+	// Descripción.
+	Description string `json:"description"`
+	// Importe.
+	Amount float64 `json:"amount"`
+	// La pantalla de la app que lo muestra (ruta relativa).
+	AppPath *string `json:"app_path,omitempty"`
+}
+
+// IndividualAnnualReturnResico: IndividualAnnualReturnResico.
+type IndividualAnnualReturnResico struct {
+	// Los ingresos cobrados del año.
+	Income float64 `json:"income"`
+	// La tasa de la tabla del artículo 113-F.
+	Rate float64 `json:"rate"`
+	// El ISR anual de RESICO.
+	Tax float64 `json:"tax"`
+	// Los pagos mensuales.
+	MonthlyPayments float64 `json:"monthly_payments"`
+	// Total retenido (MontoTotRet).
+	Withheld float64 `json:"withheld"`
+	// El ISR a cargo.
+	BalanceDue float64 `json:"balance_due"`
+	// El ISR a favor.
+	BalanceInFavor float64 `json:"balance_in_favor"`
+	// true si pasó del límite del artículo 113-E: desde el mes siguiente tributa en otro régimen y balance_due y balance_in_favor son 0.
+	OverCap bool `json:"over_cap"`
+	// true si la anual del artículo 113-F es obligatoria: en 2022 y 2023, y después de 2026 si la RMF no repite la regla 3.13.7.
+	AnnualRequired bool `json:"annual_required"`
+	// Mes (2 a 12) a partir del cual dejó RESICO durante el año, o null si siguió en RESICO (artículo 113-E, tercer párrafo; artículo 113-I).
+	ExitMonth *int64 `json:"exit_month,omitempty"`
+	// Al salir de RESICO: true si los pagos de los meses en RESICO quedan definitivos (regla 3.13.5, fr. I; ley desde 2027); false si se recalcula el año completo acreditando lo pagado (fr. II).
+	PriorMonthsFinal bool `json:"prior_months_final"`
+	// De dónde sale cada cifra.
+	Sources []IndividualAnnualReturnResicoSource `json:"sources"`
+}
+
+// IndividualAnnualReturnResicoSource: IndividualAnnualReturnResicoSource.
+type IndividualAnnualReturnResicoSource struct {
+	// Descripción.
+	Description string `json:"description"`
+	// Importe.
+	Amount float64 `json:"amount"`
+	// La pantalla de la app que lo muestra (ruta relativa).
+	AppPath *string `json:"app_path,omitempty"`
+}
+
+// IndividualAnnualReturnSATPrefillItem: IndividualAnnualReturnSATPrefillItem.
+type IndividualAnnualReturnSATPrefillItem struct {
+	// Concepto del pago (ConceptoPago), c_TipoContribuyenteSujetoRetencion.
+	Concept string `json:"concept"`
+	// La cifra de Fiscalisto.
+	Fiscalisto float64 `json:"fiscalisto"`
+	// La cifra de la precarga del SAT.
+	SAT float64 `json:"sat"`
+	// Fiscalisto menos el SAT.
+	Difference float64 `json:"difference"`
+}
+
+// IndividualAnnualReturnStockExchange: IndividualAnnualReturnStockExchange.
+type IndividualAnnualReturnStockExchange struct {
+	// La ganancia neta del año en bolsa.
+	Gain float64 `json:"gain"`
+	// La pérdida neta del año en bolsa.
+	LossOfYear float64 `json:"loss_of_year"`
+	// Las pérdidas de los diez años anteriores que se restaron.
+	PriorLossesApplied float64 `json:"prior_losses_applied"`
+	// La ganancia sobre la que se paga.
+	Base float64 `json:"base"`
+	// El ISR del 10%, definitivo; se paga junto con la anual, aparte de balance_due.
+	Tax float64 `json:"tax"`
+	// La pérdida que queda para los siguientes años.
+	LossesToCarry float64 `json:"losses_to_carry"`
+	// De dónde sale cada cifra.
+	Sources []IndividualAnnualReturnStockExchangeSource `json:"sources"`
+}
+
+// IndividualAnnualReturnStockExchangeSource: IndividualAnnualReturnStockExchangeSource.
+type IndividualAnnualReturnStockExchangeSource struct {
+	// Descripción.
+	Description string `json:"description"`
+	// Importe.
+	Amount float64 `json:"amount"`
+	// La pantalla de la app que lo muestra (ruta relativa).
+	AppPath *string `json:"app_path,omitempty"`
+}
+
+// IndividualAnnualReturnSummaryItem: IndividualAnnualReturnSummaryItem.
+type IndividualAnnualReturnSummaryItem struct {
+	// La clave estable del renglón.
+	Key string `json:"key"`
+	// Concepto del pago (ConceptoPago), c_TipoContribuyenteSujetoRetencion.
+	Concept string `json:"concept"`
+	// Importe.
+	Amount float64 `json:"amount"`
+	// El artículo de la ley o regla.
+	LegalBasis string `json:"legal_basis"`
+	// Dónde va en el formulario de la declaración anual del SAT.
+	SATField *string `json:"sat_field,omitempty"`
+}
+
+// IndividualAnnualReturnTransportFacility: IndividualAnnualReturnTransportFacility.
+type IndividualAnnualReturnTransportFacility struct {
+	// Gastos sin comprobante registrados (sin combustibles).
+	Expenses float64 `json:"expenses"`
+	// Tope legal: el menor entre 8% de los ingresos propios y $1,000,000.
+	Cap float64 `json:"cap"`
+	// Monto deducido en actividad empresarial (topado a ingresos menos deducciones autorizadas).
+	Deducted float64 `json:"deducted"`
+	// ISR anual definitivo del 16% sobre lo deducido; no es acreditable ni deducible (RFA 2026 reglas 2.2, 3.3 y 4.2, fr. III).
+	Tax float64 `json:"tax"`
+	// Pagos provisionales del 16% hechos por este mismo concepto (fr. IV).
+	ProvisionalPayments float64 `json:"provisional_payments"`
+	// Diferencia a cargo del ISR del 16%: se paga con la anual, aparte de balance_due.
+	BalanceDue float64 `json:"balance_due"`
+	// Diferencia a favor del ISR del 16%.
+	BalanceInFavor float64 `json:"balance_in_favor"`
+}
+
+// IndividualAnnualReturnWarning: IndividualAnnualReturnWarning.
+type IndividualAnnualReturnWarning struct {
+	// Nivel educativo (nivelEducativo).
+	//
+	// Valores: error, warning, info.
+	Level string `json:"level"`
+	// Qué pasó y cómo corregirlo, para una persona.
+	Message string `json:"message"`
 }
 
 // InflationAccounts: Cómo cuentan las cuentas en el ajuste anual por inflación, después del cambio.
@@ -19293,6 +20177,266 @@ type NetToGrossPeriod struct {
 	End string `json:"end"`
 }
 
+// NonprofitAnnualReturn: El papel de trabajo de la declaración anual de una persona moral con fines no lucrativos (régimen 603, LISR Título III, artículos 79 a 89).
+type NonprofitAnnualReturn struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor.
+	Issuer string `json:"issuer"`
+	// El ejercicio.
+	Year int64 `json:"year"`
+	// Último mes incluido en el cálculo (12 en ejercicios cerrados).
+	ThroughMonth int64 `json:"through_month"`
+	// true cuando through_month es menor a 12 (ejercicio en curso).
+	Estimated bool `json:"estimated"`
+	// true si es donataria autorizada (artículo 82: límite del 10% en actividades distintas y transparencia en mayo).
+	AuthorizedDonee bool `json:"authorized_donee"`
+	// true si Datos fiscales tiene el número de oficio de donataria autorizada (aunque falte su fecha).
+	AuthorizedDoneeInProfile bool `json:"authorized_donee_in_profile"`
+	// Fracción del artículo 79 de la LISR (I a XXVI) o investment_fund para fondos de inversión, o null si aún no se confirma.
+	//
+	// Valores: I, II, III, IV, V, VI, VII, VIII, IX, X, XI, XII, XIII, XIV, XV, XVI, XVII, XVIII, XIX, XX, XXI, XXII, XXIII, XXIV, XXV, XXVI, investment_fund.
+	Art79Fraction *string `json:"art79_fraction,omitempty"`
+	// Origen de ingresos y erogaciones: cfdi (flujo de efectivo de CFDI y nómina) o books (contabilidad).
+	//
+	// Valores: cfdi, books.
+	Source string `json:"source"`
+	// true si está sujeta al remanente distribuible ficto del artículo 79, penúltimo párrafo.
+	SubjectToDeemedSurplus bool `json:"subject_to_deemed_surplus"`
+	// Plazos legales de presentación y pago (AAAA-MM-DD).
+	Deadlines NonprofitAnnualReturnDeadlines `json:"deadlines"`
+	// Cifras detectadas en Fiscalisto antes de ajustes capturados.
+	Sources NonprofitAnnualReturnSources `json:"sources"`
+	// Declaración anual informativa de ingresos y erogaciones y remanente distribuible ordinario (artículos 80 y 86).
+	Informative NonprofitAnnualReturnInformative `json:"informative"`
+	// Remanente distribuible ficto e ISR definitivo del 35% (artículo 79, penúltimo y último párrafos).
+	DeemedSurplus NonprofitAnnualReturnDeemedSurplus `json:"deemed_surplus"`
+	// Actividades distintas al objeto autorizado o con terceros e ISR del Título II (artículo 80, sexto a octavo párrafos).
+	UnrelatedActivities NonprofitAnnualReturnUnrelatedActivities `json:"unrelated_activities"`
+	// Retenciones a terceros detectadas en el periodo (artículo 86, fracción V).
+	ThirdPartyWithholdings NonprofitAnnualReturnThirdPartyWithholdings `json:"third_party_withholdings"`
+	// Total de ISR a cargo de la persona moral (remanente ficto más ISR neto del Título II).
+	TotalIncomeTaxDue float64 `json:"total_income_tax_due"`
+	// Datos capturados por el usuario para este ejercicio.
+	Captured NonprofitAnnualReturnCaptured `json:"captured"`
+	// Avisos fiscales: plazos, remanente ficto, límite del 10%/5%/50%, retenciones, PTU y transparencia.
+	Warnings []string `json:"warnings"`
+}
+
+// NonprofitAnnualReturnCaptured: Datos capturados por el usuario para este ejercicio.
+type NonprofitAnnualReturnCaptured struct {
+	// true si es donataria autorizada (artículo 82: límite del 10% en actividades distintas y declaración de transparencia en mayo). Sin este campo se toma de Datos fiscales.
+	AuthorizedDonee *bool `json:"authorized_donee,omitempty"`
+	// Fracción del artículo 79 de la LISR (I a XXVI) o investment_fund para fondos de inversión. Define si está sujeta al remanente ficto (artículo 79, penúltimo párrafo), si debe la informativa del 15 de febrero (artículo 86, tercer párrafo) y si aplica la regla 3.10.2.7 de la RMF 2026.
+	//
+	// Valores: I, II, III, IV, V, VI, VII, VIII, IX, X, XI, XII, XIII, XIV, XV, XVI, XVII, XVIII, XIX, XX, XXI, XXII, XXIII, XXIV, XXV, XXVI, investment_fund.
+	Art79Fraction *string `json:"art79_fraction,omitempty"`
+	// true para tomar ingresos y erogaciones de la contabilidad (balanza) en lugar del flujo de efectivo de CFDI y nómina (artículo 80, segundo párrafo).
+	UseBooks *bool `json:"use_books,omitempty"`
+	// false si la organización no está comprendida en el artículo 79, penúltimo párrafo (por ejemplo sindicatos, cámaras o colegios, fracciones I a IV). Las donatarias autorizadas siempre lo están.
+	SubjectToDeemedSurplus *bool `json:"subject_to_deemed_surplus,omitempty"`
+	// Ingresos obtenidos en el ejercicio sin CFDI (cuotas, apoyos, intereses).
+	OtherIncome *float64 `json:"other_income,omitempty"`
+	// Erogaciones efectuadas en el ejercicio sin CFDI o no reflejadas en nómina.
+	OtherExpenses *float64 `json:"other_expenses,omitempty"`
+	// Ingresos exentos del artículo 93 o con impuesto definitivo excluidos del remanente distribuible (artículo 80, primer párrafo).
+	ExemptIncomeArt93 *float64 `json:"exempt_income_art93,omitempty"`
+	// Remanente distribuible entregado en efectivo o en bienes a los integrantes (artículo 80, tercer párrafo; prohibido para donatarias, artículo 82, fracción IV).
+	DistributedSurplus *float64 `json:"distributed_surplus,omitempty"`
+	// Omisiones de ingresos para el remanente distribuible ficto (artículo 79, penúltimo párrafo).
+	OmittedIncome *float64 `json:"omitted_income,omitempty"`
+	// Compras no realizadas e indebidamente registradas (artículo 79, penúltimo párrafo).
+	UnmadePurchases *float64 `json:"unmade_purchases,omitempty"`
+	// Erogaciones no deducibles conforme al Título IV (artículo 79, penúltimo párrafo). Sin este campo se usan las detectadas en los CFDI pagados.
+	NonDeductibleExpenses *float64 `json:"non_deductible_expenses,omitempty"`
+	// Préstamos a socios o integrantes, cónyuges, ascendientes o descendientes en línea recta (artículo 79, penúltimo párrafo, salvo SOCAP fracción XIII).
+	MemberLoans *float64 `json:"member_loans,omitempty"`
+	// Ingresos por actividades distintas al objeto autorizado (donatarias, límite 10%) o ventas/servicios a terceros (demás no lucrativas, límite 5%; artículo 80, sexto y séptimo párrafos).
+	UnrelatedIncome *float64 `json:"unrelated_income,omitempty"`
+	// Deducciones estrictamente indispensables atribuibles a esas actividades conforme al Título II y artículo 137 del Reglamento de la LISR.
+	UnrelatedDeductions *float64 `json:"unrelated_deductions,omitempty"`
+	// Pagos provisionales o retenciones acreditables contra el ISR del Título II del artículo 80.
+	TitleIiProvisionalPayments *float64 `json:"title_ii_provisional_payments,omitempty"`
+}
+
+// NonprofitAnnualReturnDeadlines: Plazos legales de presentación y pago (AAAA-MM-DD).
+type NonprofitAnnualReturnDeadlines struct {
+	// Plazo de la declaración anual informativa de ingresos y erogaciones (15 de febrero, artículo 86, fracción III y tercer párrafo; CFF artículo 12), o null si la fracción confirmada no está obligada y el remanente distribuible es 0.
+	InformativeReturn *string `json:"informative_return,omitempty"`
+	// Plazo del entero definitivo del ISR del 35% por remanente distribuible ficto (último día de febrero, artículo 79, último párrafo; CFF artículo 12).
+	DeemedSurplusTax string `json:"deemed_surplus_tax"`
+	// Plazo de la declaración del ISR del Título II por actividades distintas sobre el límite (31 de marzo, artículos 9 y 80; CFF artículo 12).
+	TitleIiTax string `json:"title_ii_tax"`
+	// Plazo de la declaración informativa de transparencia para donatarias autorizadas (mayo del año siguiente, artículo 82, fracción VI; la regla de la RMF de ese año, en la RMF 2026 la 3.10.1.12), o null si no es donataria.
+	TransparencyReport *string `json:"transparency_report,omitempty"`
+}
+
+// NonprofitAnnualReturnDeemedSurplus: Remanente distribuible ficto e ISR definitivo del 35% (artículo 79, penúltimo y último párrafos).
+type NonprofitAnnualReturnDeemedSurplus struct {
+	// true si aplica el remanente distribuible ficto (artículo 79, penúltimo párrafo).
+	Applies bool `json:"applies"`
+	// true cuando no es donataria autorizada y aún no se confirma la fracción del artículo 79 ni subject_to_deemed_surplus.
+	Estimated bool `json:"estimated"`
+	// Omisiones de ingresos.
+	OmittedIncome float64 `json:"omitted_income"`
+	// Compras no realizadas e indebidamente registradas.
+	UnmadePurchases float64 `json:"unmade_purchases"`
+	// Erogaciones no deducibles conforme al Título IV usadas en el cálculo.
+	NonDeductibleExpenses float64 `json:"non_deductible_expenses"`
+	// Origen de non_deductible_expenses: cfdi, books o captured.
+	//
+	// Valores: cfdi, books, captured.
+	NonDeductibleExpensesSource string `json:"non_deductible_expenses_source"`
+	// Préstamos a socios, integrantes o familiares en línea recta.
+	MemberLoans float64 `json:"member_loans"`
+	// Total de remanente distribuible ficto.
+	Total float64 `json:"total"`
+	// Tasa máxima de la tarifa del artículo 152 (0.35).
+	Rate float64 `json:"rate"`
+	// ISR definitivo a cargo de la persona moral sobre el remanente ficto (35%).
+	IncomeTax float64 `json:"income_tax"`
+	// Fecha límite de pago (AAAA-MM-DD, último día de febrero).
+	DueOn string `json:"due_on"`
+	// Desglose renglón por renglón del remanente distribuible ficto.
+	Lines []NonprofitAnnualReturnDeemedSurplusLine `json:"lines"`
+}
+
+// NonprofitAnnualReturnDeemedSurplusLine: NonprofitAnnualReturnDeemedSurplusLine.
+type NonprofitAnnualReturnDeemedSurplusLine struct {
+	// El archivo .key en base64 (puede traer el prefijo data:).
+	//
+	// Valores: total_income, total_expenses, difference, exempt_income_art93, authorized_deductions, distributable_surplus, omitted_income, unmade_purchases, non_deductible_expenses, member_loans, deemed_surplus, deemed_surplus_tax.
+	Key string `json:"key"`
+	// Concepto del pago (ConceptoPago), c_TipoContribuyenteSujetoRetencion.
+	Concept string `json:"concept"`
+	// Lo que se resta va negativo.
+	Amount float64 `json:"amount"`
+	// El artículo de la Ley del ISR.
+	LegalBasis string `json:"legal_basis"`
+}
+
+// NonprofitAnnualReturnInformative: Declaración anual informativa de ingresos y erogaciones y remanente distribuible ordinario (artículos 80 y 86).
+type NonprofitAnnualReturnInformative struct {
+	// true si la organización debe presentar la declaración del 15 de febrero (fracciones V a XIX y XXV del artículo 79, donatarias autorizadas, fondos de inversión o cuando determine remanente distribuible; artículo 86, segundo y tercer párrafos).
+	Required bool `json:"required"`
+	// true cuando no es donataria autorizada y aún no se captura la fracción del artículo 79.
+	ToConfirm bool `json:"to_confirm"`
+	// Ingresos obtenidos totales del ejercicio.
+	TotalIncome float64 `json:"total_income"`
+	// Erogaciones efectuadas totales del ejercicio.
+	TotalExpenses float64 `json:"total_expenses"`
+	// Diferencia entre ingresos obtenidos y erogaciones efectuadas.
+	Difference float64 `json:"difference"`
+	// Ingresos exentos del artículo 93 o con impuesto definitivo (artículo 80, primer párrafo).
+	ExemptIncomeArt93 float64 `json:"exempt_income_art93"`
+	// Deducciones autorizadas (erogaciones menos no deducibles).
+	AuthorizedDeductions float64 `json:"authorized_deductions"`
+	// Remanente distribuible ordinario del ejercicio (artículo 80, primer párrafo).
+	DistributableSurplus float64 `json:"distributable_surplus"`
+	// Remanente distribuible entregado en efectivo o en bienes a integrantes (artículo 80, tercer párrafo).
+	DistributedSurplus float64 `json:"distributed_surplus"`
+	// Renglones de la declaración anual informativa y remanente ordinario.
+	Lines []NonprofitAnnualReturnInformativeLine `json:"lines"`
+}
+
+// NonprofitAnnualReturnInformativeLine: NonprofitAnnualReturnInformativeLine.
+type NonprofitAnnualReturnInformativeLine struct {
+	// El archivo .key en base64 (puede traer el prefijo data:).
+	//
+	// Valores: total_income, total_expenses, difference, exempt_income_art93, authorized_deductions, distributable_surplus, omitted_income, unmade_purchases, non_deductible_expenses, member_loans, deemed_surplus, deemed_surplus_tax.
+	Key string `json:"key"`
+	// Concepto del pago (ConceptoPago), c_TipoContribuyenteSujetoRetencion.
+	Concept string `json:"concept"`
+	// Lo que se resta va negativo.
+	Amount float64 `json:"amount"`
+	// El artículo de la Ley del ISR.
+	LegalBasis string `json:"legal_basis"`
+}
+
+// NonprofitAnnualReturnSources: Cifras detectadas en Fiscalisto antes de ajustes capturados.
+type NonprofitAnnualReturnSources struct {
+	// Ingresos cobrados en CFDI emitidos (sin IVA ni IEPS).
+	CFDIIncome float64 `json:"cfdi_income"`
+	// Recibos de donativo emitidos con complemento Donatarias cobrados en el periodo.
+	CFDIDonations float64 `json:"cfdi_donations"`
+	// Erogaciones pagadas en CFDI recibidos (sin IVA).
+	CFDIExpenses float64 `json:"cfdi_expenses"`
+	// Nómina efectivamente pagada según recibos timbrados.
+	PayrollPaid float64 `json:"payroll_paid"`
+	// Remuneraciones exentas en nómina (reglas 3.10.1.20 y 3.10.2.7 de la RMF 2026).
+	ExemptPayroll float64 `json:"exempt_payroll"`
+	// Erogaciones no deducibles conforme al Título IV detectadas en CFDI pagados, con su IVA (efectivo > $2,000, S01, 69-B, gastos personales, bares y restaurantes al 100%, automóviles y donativos otorgados; artículos 147 y 148, fracción VIII, segundo párrafo). No incluye los CFDI marcados como movimiento de fondos o divisas ni los marcados «Requiere revisión».
+	CFDINonDeductibleExpenses float64 `json:"cfdi_non_deductible_expenses"`
+	// IVA trasladado en las erogaciones no deducibles detectadas, incluido en cfdi_non_deductible_expenses (artículo 148, fracción VIII, segundo párrafo). No se resta de las deducciones autorizadas porque cfdi_expenses es sin IVA.
+	CFDINonDeductibleVat float64 `json:"cfdi_non_deductible_vat"`
+	// CFDI pagados marcados «Requiere revisión» (sin IVA): quedan fuera del remanente ficto y de las deducciones autorizadas hasta que se clasifiquen.
+	CFDIPendingReview float64 `json:"cfdi_pending_review"`
+	// Número de CFDI pagados marcados «Requiere revisión».
+	CFDIPendingReviewCount int64 `json:"cfdi_pending_review_count"`
+	// IVA trasladado en CFDI pagados (referencia para el artículo 148, fracción VIII).
+	CFDIVatPaid float64 `json:"cfdi_vat_paid"`
+	// true si la organización tiene resultados en contabilidad.
+	HasBooks bool `json:"has_books"`
+	// Ingresos contables en balanza (cuentas 4, 702 y 704).
+	BookIncome float64 `json:"book_income"`
+	// Erogaciones contables en balanza (cuentas 5, 6, 701 y 703).
+	BookExpenses float64 `json:"book_expenses"`
+	// Gastos no deducibles registrados en cuentas 601.83 y 612 de la balanza.
+	BookNonDeductibleExpenses float64 `json:"book_non_deductible_expenses"`
+}
+
+// NonprofitAnnualReturnThirdPartyWithholdings: Retenciones a terceros detectadas en el periodo (artículo 86, fracción V).
+type NonprofitAnnualReturnThirdPartyWithholdings struct {
+	// ISR retenido en nómina (artículo 86, fracción V y 99).
+	PayrollISR float64 `json:"payroll_isr"`
+	// ISR retenido en CFDI recibidos por pagos a terceros.
+	CFDIISR float64 `json:"cfdi_isr"`
+	// IVA retenido en CFDI recibidos (LIVA artículo 1-A).
+	CFDIVat float64 `json:"cfdi_vat"`
+}
+
+// NonprofitAnnualReturnUnrelatedActivities: Actividades distintas al objeto autorizado o con terceros e ISR del Título II (artículo 80, sexto a octavo párrafos).
+type NonprofitAnnualReturnUnrelatedActivities struct {
+	// Límite legal: 0.10 para donatarias autorizadas, 0.05 para las demás.
+	LimitRate float64 `json:"limit_rate"`
+	// Importe del límite sobre los ingresos totales.
+	LimitAmount float64 `json:"limit_amount"`
+	// Ingresos capturados por actividades distintas o con terceros.
+	Income float64 `json:"income"`
+	// Proporción sobre ingresos totales (0 a 1), o null si ingresos son 0.
+	Share *float64 `json:"share,omitempty"`
+	// true cuando los ingresos no relacionados exceden el límite.
+	ExceedsLimit bool `json:"exceeds_limit"`
+	// Excedente sobre el límite del 10% o 5%.
+	Excess float64 `json:"excess"`
+	// Ingresos gravables del Título II: solo el excedente en donatarias (artículo 80, séptimo párrafo) o el total no relacionado en las demás (sexto párrafo).
+	TaxableIncomeBase float64 `json:"taxable_income_base"`
+	// Deducciones estrictamente indispensables atribuibles a toda la actividad distinta (RLISR artículo 137).
+	Deductions float64 `json:"deductions"`
+	// Deducciones aplicadas al cálculo del ISR del Título II: en donatarias, prorrateadas a la proporción del excedente sobre el 10%; en las demás, el total cuando exceden el 5% (artículo 80, sexto y séptimo párrafos; RLISR artículo 137).
+	ApplicableDeductions float64 `json:"applicable_deductions"`
+	// Utilidad fiscal gravable conforme al Título II.
+	TaxProfit float64 `json:"tax_profit"`
+	// Tasa del ISR del Título II (0.30, artículo 9).
+	Rate float64 `json:"rate"`
+	// ISR causado del Título II (30%).
+	IncomeTax float64 `json:"income_tax"`
+	// Pagos provisionales o retenciones acreditables contra este ISR.
+	ProvisionalPayments float64 `json:"provisional_payments"`
+	// ISR neto del Título II: positivo a cargo, negativo a favor.
+	Balance float64 `json:"balance"`
+	// Fecha límite de la declaración del Título II (31 de marzo).
+	DueOn string `json:"due_on"`
+	// true en donatarias cuando los ingresos por actividades distintas superan el 50% del total (pérdida de autorización, artículo 80 último párrafo y 82-Quáter).
+	RevocationRisk bool `json:"revocation_risk"`
+	// 0.50 para donatarias autorizadas, null para las demás.
+	RevocationLimitRate *float64 `json:"revocation_limit_rate,omitempty"`
+	// 50% de ingresos totales para donatarias autorizadas, o null.
+	RevocationLimitAmount *float64 `json:"revocation_limit_amount,omitempty"`
+}
+
 // OnlinePaymentRules: Dónde, para qué facturas y con qué procesador aparece «Pagar en línea».
 type OnlinePaymentRules struct {
 	// Tarjeta con Stripe.
@@ -21307,6 +22451,8 @@ type PortalSupplierDocuments struct {
 	Expired int64 `json:"expired"`
 	// Cuántos vencen en los próximos 7 días.
 	Expiring int64 `json:"expiring"`
+	// Lo que subió en su alta, tal como está ahora: mándelo como revision al aprobar su alta (POST /v1/portal_suppliers/{id}/decision) para no aprobar un documento que cambió después de revisarlo. null si no ha subido nada.
+	Revision *string `json:"revision,omitempty"`
 }
 
 // PortalSupplierList: Una página de la lista.
@@ -21347,6 +22493,8 @@ type PortalSupplierRequirement struct {
 	SubmittedAt *string `json:"submitted_at,omitempty"`
 	// Cuándo se revisó.
 	ReviewedAt *string `json:"reviewed_at,omitempty"`
+	// Lo que subió, tal como está ahora: mándelo como revision al aprobarlo o rechazarlo para que no se decida un archivo que cambió después de revisarlo. null si no ha subido nada.
+	Revision *string `json:"revision,omitempty"`
 }
 
 // PortalSupplierRequirementList: Una página de la lista.
@@ -23693,6 +24841,8 @@ type RejectPortalSupplierBankAccountParams struct {
 type RejectPortalSupplierRequirementParams struct {
 	// El motivo: obligatorio al rechazar (el proveedor lo ve y le llega por correo).
 	Note *string `json:"note,omitempty"`
+	// El revision de lo que revisó (de GET /v1/portal_suppliers/{id}/requirements): si el proveedor subió otro archivo después, no se decide y contesta 409 supplier_requirement_changed. Sin él, se decide lo que haya.
+	Revision *string `json:"revision,omitempty"`
 }
 
 // RejectPurchaseOrderParams: los campos de «Rechazar una orden de compra».
@@ -24211,6 +25361,64 @@ type ResendEventParams struct {
 type ResetTestDataParams struct {
 	// true (por omisión) para dejarle a cada emisor de pruebas 2 clientes y 3 productos de ejemplo. false para dejarlo vacío.
 	Seed *bool `json:"seed,omitempty"`
+}
+
+// ResicoAnnualReturn: El borrador de la declaración anual de una persona moral del RESICO (artículos 206 a 215 de la Ley del ISR).
+type ResicoAnnualReturn struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor.
+	Issuer string `json:"issuer"`
+	// El ejercicio.
+	Year int64 `json:"year"`
+	// Hasta qué mes van las cifras: 12 en un año cerrado; en el año en curso, el mes actual o el de through_month.
+	ThroughMonth int64 `json:"through_month"`
+	// true si el ejercicio no está completo (through_month menor a 12): es una estimación de enero a ese mes, no la anual.
+	Estimated bool `json:"estimated"`
+	// Los ingresos cobrados en el año, sin IVA (artículo 207).
+	Income float64 `json:"income"`
+	// Las deducciones autorizadas pagadas en el año, las inversiones con los porcientos del artículo 209 (artículos 208 a 210).
+	Deductions float64 `json:"deductions"`
+	// La PTU pagada en el año (artículos 9 y 211).
+	ProfitSharingPaid float64 `json:"profit_sharing_paid"`
+	// La utilidad fiscal: ingresos menos deducciones menos la PTU pagada, no menos de cero (artículo 212).
+	TaxProfit float64 `json:"tax_profit"`
+	// La pérdida fiscal del año: solo cuando las deducciones pasan los ingresos, más la PTU pagada (artículo 212). Se resta, actualizada, de la utilidad de los diez años siguientes (artículo 57).
+	Loss float64 `json:"loss"`
+	// Las pérdidas de años anteriores aplicadas, las capturadas en Impuestos › ISR (artículos 57 y 212).
+	PriorLossesApplied float64 `json:"prior_losses_applied"`
+	// El resultado fiscal: utilidad fiscal menos pérdidas aplicadas.
+	TaxResult float64 `json:"tax_result"`
+	// El ISR del ejercicio: 30% del resultado fiscal (artículos 9 y 212).
+	IncomeTax float64 `json:"income_tax"`
+	// Los pagos provisionales del año efectivamente pagados (artículo 212, fracción I).
+	ProvisionalPayments float64 `json:"provisional_payments"`
+	// El ISR que le retuvieron por intereses (artículos 54 y 211).
+	Withholdings float64 `json:"withholdings"`
+	// El ISR del ejercicio menos pagos provisionales y retenciones: positivo a cargo, negativo a favor.
+	Balance float64 `json:"balance"`
+	// La renta gravable para la PTU: ingresos menos deducciones, sin restar la PTU pagada ni las pérdidas, y menos la nómina exenta no deducible por la fracción XXX del artículo 28 (artículos 9 y 212).
+	ProfitSharingBase float64 `json:"profit_sharing_base"`
+	// El cálculo renglón por renglón.
+	Lines []ResicoAnnualReturnLine `json:"lines"`
+	// Avisos: pérdidas que quedan, la pérdida del año, la base de la PTU.
+	Warnings []string `json:"warnings"`
+}
+
+// ResicoAnnualReturnLine: ResicoAnnualReturnLine.
+type ResicoAnnualReturnLine struct {
+	// El archivo .key en base64 (puede traer el prefijo data:).
+	//
+	// Valores: income, deductions, profit_sharing, tax_profit, prior_losses_applied, tax_result, income_tax, provisional_payments, withholdings.
+	Key string `json:"key"`
+	// Concepto del pago (ConceptoPago), c_TipoContribuyenteSujetoRetencion.
+	Concept string `json:"concept"`
+	// Lo que se resta va negativo.
+	Amount float64 `json:"amount"`
+	// El artículo de la Ley del ISR.
+	LegalBasis string `json:"legal_basis"`
 }
 
 // ResolveAttendanceRequestParams: los campos de «Aprobar o rechazar una corrección».
@@ -26639,6 +27847,8 @@ type SaveAnnualReturnParams struct {
 	FromMonth *int64 `json:"from_month,omitempty"`
 	// La CUFIN y la CUCA (artículos 77 y 78): saldos iniciales y movimientos del año. Sin este campo se quedan los guardados.
 	TaxAccounts *SaveAnnualReturnParamsTaxAccounts `json:"tax_accounts,omitempty"`
+	// Los estímulos fiscales del año, capturados por usted (Fiscalisto no decide si cumple los requisitos). Sin este campo se quedan los guardados.
+	TaxIncentives *SaveAnnualReturnParamsTaxIncentives `json:"tax_incentives,omitempty"`
 }
 
 // SaveAnnualReturnParamsItem: SaveAnnualReturnParamsItem.
@@ -26731,6 +27941,68 @@ type SaveAnnualReturnParamsTaxAccountsPendingDividendTaxItem struct {
 	Amount float64 `json:"amount"`
 }
 
+// SaveAnnualReturnParamsTaxIncentives: Los estímulos fiscales del año, capturados por usted (Fiscalisto no decide si cumple los requisitos). Sin este campo se quedan los guardados.
+type SaveAnnualReturnParamsTaxIncentives struct {
+	// Salario base de retención (artículo 96) pagado a trabajadores con discapacidad del 80% o más o invidentes, con certificado del IMSS: se deduce 25% adicional (LISR art. 186, primer y segundo párrafos).
+	DisabledWorkersWages *float64 `json:"disabled_workers_wages,omitempty"`
+	// Salario base de retención (artículo 96) pagado a trabajadores de 65 años o más: se deduce 25% adicional (LISR art. 186, tercer párrafo).
+	SeniorWorkersWages *float64 `json:"senior_workers_wages,omitempty"`
+	// Plan México: gastos de capacitación. Se deduce 25% de lo que pasa del promedio de los tres ejercicios anteriores (Decreto DOF 21-01-2025, artículo Cuarto, en 2025 y 2026; LISR, Artículo Tercero transitorio, apartado A, fr. I, inciso e), de 2027 a 2030).
+	Training *SaveAnnualReturnParamsTaxIncentivesTraining `json:"training,omitempty"`
+	// Plan México: gastos de innovación, con la misma regla que training.
+	Innovation *SaveAnnualReturnParamsTaxIncentivesInnovation `json:"innovation,omitempty"`
+	// Solo 2026: costo de los libros, periódicos y revistas adquiridos; se deduce 8% adicional (LIF 2026 art. 20, apartado A, fr. VIII).
+	BooksCost *float64 `json:"books_cost,omitempty"`
+	// Estímulos de la LIF que se acreditan solo contra el ISR causado del ejercicio; lo que no alcance se pierde.
+	Lif *SaveAnnualReturnParamsTaxIncentivesLif `json:"lif,omitempty"`
+	// Créditos fiscales del Título VII de la LISR contra el ISR del ejercicio; lo que no alcance pasa a los diez ejercicios siguientes.
+	Credits []SaveAnnualReturnParamsTaxIncentivesCredit `json:"credits,omitempty"`
+	// El ISR causado del año anterior: los créditos de los artículos 189, 190 y 203 no pasan del 10% de él. Sin él, esos créditos quedan pendientes.
+	PriorYearIncomeTax *float64 `json:"prior_year_income_tax,omitempty"`
+}
+
+// SaveAnnualReturnParamsTaxIncentivesCredit: SaveAnnualReturnParamsTaxIncentivesCredit.
+type SaveAnnualReturnParamsTaxIncentivesCredit struct {
+	// El artículo de la LISR: 189 (cine), 190 (teatro, artes, música, obras literarias), 202 (investigación y desarrollo de tecnología), 203 (deporte de alto rendimiento) o 204 (equipos de alimentación para vehículos eléctricos).
+	//
+	// Valores: 189, 190, 202, 203, 204.
+	Article string `json:"article"`
+	// El ejercicio en que se determinó el crédito.
+	Year int64 `json:"year"`
+	// El monto autorizado, o lo que quedó por aplicar al cierre del año anterior.
+	Amount float64 `json:"amount"`
+}
+
+// SaveAnnualReturnParamsTaxIncentivesInnovation: SaveAnnualReturnParamsTaxIncentivesInnovation.
+type SaveAnnualReturnParamsTaxIncentivesInnovation struct {
+	// Lo gastado en el año.
+	YearAmount float64 `json:"year_amount"`
+	// Lo gastado en cada uno de los tres ejercicios anteriores, del más antiguo al más reciente (0 si no hubo gasto: también se promedia).
+	PriorYears []json.RawMessage `json:"prior_years"`
+}
+
+// SaveAnnualReturnParamsTaxIncentivesLif: Estímulos de la LIF que se acreditan solo contra el ISR causado del ejercicio; lo que no alcance se pierde.
+type SaveAnnualReturnParamsTaxIncentivesLif struct {
+	// Estímulo de diésel en maquinaria (LIF art. 20, apartado A, fr. I y II).
+	DieselMachinery *float64 `json:"diesel_machinery,omitempty"`
+	// Estímulo de diésel en transporte (fr. IV).
+	DieselTransport *float64 `json:"diesel_transport,omitempty"`
+	// Peajes pagados sin IVA (fr. V): se acredita el 50% (regla 9.1.8 de la RMF).
+	Tolls *float64 `json:"tolls,omitempty"`
+	// Estímulo de combustibles fósiles que no se queman (fr. VI).
+	FossilFuels *float64 `json:"fossil_fuels,omitempty"`
+	// Derecho especial sobre minería pagado (fr. VII).
+	MiningDuty *float64 `json:"mining_duty,omitempty"`
+}
+
+// SaveAnnualReturnParamsTaxIncentivesTraining: SaveAnnualReturnParamsTaxIncentivesTraining.
+type SaveAnnualReturnParamsTaxIncentivesTraining struct {
+	// Lo gastado en el año.
+	YearAmount float64 `json:"year_amount"`
+	// Lo gastado en cada uno de los tres ejercicios anteriores, del más antiguo al más reciente (0 si no hubo gasto: también se promedia).
+	PriorYears []json.RawMessage `json:"prior_years"`
+}
+
 // SaveBookDepreciationRateParams: los campos de «Fijar la tasa de depreciación contable».
 type SaveBookDepreciationRateParams struct {
 	// El emisor (iss_…). Por omisión, su único emisor.
@@ -26767,6 +28039,386 @@ type SaveBudgetParamsLine struct {
 	Months []float64 `json:"months"`
 }
 
+// SaveIndividualAnnualReturnParams: los campos de «Capturar o corregir datos de la declaración anual de una persona física».
+type SaveIndividualAnnualReturnParams struct {
+	// Sueldos y salarios (capítulo I).
+	Salaries *SaveIndividualAnnualReturnParamsSalaries `json:"salaries,omitempty"`
+	// Actividad empresarial y profesional (capítulo II, sección I).
+	BusinessActivity *SaveIndividualAnnualReturnParamsBusinessActivity `json:"business_activity,omitempty"`
+	// Arrendamiento (capítulo III).
+	Rental *SaveIndividualAnnualReturnParamsRental `json:"rental,omitempty"`
+	// Plataformas tecnológicas (capítulo II, sección III).
+	Platforms *SaveIndividualAnnualReturnParamsPlatforms `json:"platforms,omitempty"`
+	// Intereses (capítulo VI).
+	Interest *SaveIndividualAnnualReturnParamsInterest `json:"interest,omitempty"`
+	// Dividendos (capítulo VIII).
+	Dividends *SaveIndividualAnnualReturnParamsDividends `json:"dividends,omitempty"`
+	// Pérdidas por venta de inmuebles o acciones de los tres años anteriores por aplicar (art. 122).
+	PriorAssetSaleLosses *SaveIndividualAnnualReturnParamsPriorAssetSaleLosses `json:"prior_asset_sale_losses,omitempty"`
+	// Acciones vendidas en bolsa o mercado reconocido (art. 129): 10% definitivo que se declara con la anual.
+	StockExchange *SaveIndividualAnnualReturnParamsStockExchange `json:"stock_exchange,omitempty"`
+	// Régimen simplificado de confianza (capítulo II, sección IV).
+	Resico *SaveIndividualAnnualReturnParamsResico `json:"resico,omitempty"`
+	// Deducciones personales (artículo 151).
+	PersonalDeductions *SaveIndividualAnnualReturnParamsPersonalDeductions `json:"personal_deductions,omitempty"`
+	// Adquisición de bienes (capítulo V, artículos 130 a 132): donaciones no exentas, tesoros, prescripción, diferencia de avalúo mayor al 10% o mejoras a beneficio del propietario.
+	AssetAcquisition *SaveIndividualAnnualReturnParamsAssetAcquisition `json:"asset_acquisition,omitempty"`
+	// Demás ingresos (capítulo IX, artículos 141 a 146).
+	OtherIncome *SaveIndividualAnnualReturnParamsOtherIncome `json:"other_income,omitempty"`
+	// Ventas de bienes: inmuebles, acciones fuera de bolsa (capítulo IV).
+	AssetSales []SaveIndividualAnnualReturnParamsAssetSale `json:"asset_sales,omitempty"`
+	// Ingresos del extranjero por país: el ISR pagado allá se acredita hasta el impuesto mexicano sobre ese ingreso (artículo 5).
+	ForeignIncome []SaveIndividualAnnualReturnParamsForeignIncomeItem `json:"foreign_income,omitempty"`
+	// Ingresos acumulables del año anterior, antes de deducciones personales, para el tope de donativos (7%; 4% a gobierno; artículo 151, fracción III). Sin él se toma el borrador del año anterior y, si no tiene ingresos, los donativos no se deducen.
+	PriorYearTaxableIncome *float64 `json:"prior_year_taxable_income,omitempty"`
+	// Obsoleto: ISR pagado en el extranjero sin su ingreso; no se acredita. Use foreign_income.
+	ForeignTaxPaid *float64 `json:"foreign_tax_paid,omitempty"`
+	// ISR extranjero de los diez años anteriores, dentro de su límite, aún sin acreditar, actualizado (art. 5).
+	PriorForeignTaxPending *float64 `json:"prior_foreign_tax_pending,omitempty"`
+	// Préstamos, donativos y premios recibidos en el año; si pasan de $600,000 se informan en la anual (artículo 90).
+	LoansGiftsPrizes *float64 `json:"loans_gifts_prizes,omitempty"`
+	// Otros ingresos exentos (cuentan en el tope de 15%).
+	OtherExemptIncome *float64 `json:"other_exempt_income,omitempty"`
+	// Ingresos con pago definitivo.
+	OtherFinalTaxIncome *float64 `json:"other_final_tax_income,omitempty"`
+	// Pagar el ISR a cargo en parcialidades (regla 3.17.3 de la RMF), de 2 a 6.
+	Installments *int64 `json:"installments,omitempty"`
+	// El emisor; por omisión, el de la llave.
+	Issuer *string `json:"issuer,omitempty"`
+}
+
+// SaveIndividualAnnualReturnParamsAssetAcquisition: Adquisición de bienes (capítulo V, artículos 130 a 132): donaciones no exentas, tesoros, prescripción, diferencia de avalúo mayor al 10% o mejoras a beneficio del propietario.
+type SaveIndividualAnnualReturnParamsAssetAcquisition struct {
+	// Ingreso gravado por adquisición de bienes (artículo 130). En donaciones, solo la parte no exenta del artículo 93 fracción XXIII: el excedente sobre 3 UMA anuales de las que no vienen del cónyuge ni de ascendientes o descendientes en línea recta, o las de descendientes cuyos bienes se vendieron o donaron a otro descendiente.
+	Income *float64 `json:"income,omitempty"`
+	// Deducciones anuales del artículo 131 (contribuciones salvo ISR, gastos notariales, gastos de juicio, avalúo y comisiones).
+	Deductions *float64 `json:"deductions,omitempty"`
+	// Pago provisional del 20% enterado directamente dentro de los 15 días (artículo 132, primer párrafo).
+	ProvisionalPayments *float64 `json:"provisional_payments,omitempty"`
+	// ISR del 20% retenido y enterado por notario o fedatario público (artículo 132, segundo párrafo).
+	Withheld *float64 `json:"withheld,omitempty"`
+	// Tipo de adquisición conforme al artículo 130 (opcional, para avisos específicos).
+	//
+	// Valores: donation, treasure, prescription, appraisal_difference, lease_improvements.
+	Kind *string `json:"kind,omitempty"`
+}
+
+// SaveIndividualAnnualReturnParamsAssetSale: SaveIndividualAnnualReturnParamsAssetSale.
+type SaveIndividualAnnualReturnParamsAssetSale struct {
+	// Descripción.
+	Description string `json:"description"`
+	// real_estate (inmueble), shares (acciones, partes sociales o certificados de aportación patrimonial) u other. Una pérdida solo se resta si es real_estate o shares (artículo 122); sin asset_type no se toma.
+	//
+	// Valores: real_estate, shares, other.
+	AssetType *string `json:"asset_type,omitempty"`
+	// El ingreso por la venta.
+	SalePrice float64 `json:"sale_price"`
+	// Precio menos las deducciones del artículo 121 (costo actualizado, mejoras, gastos notariales, impuestos y derechos, avalúo y comisiones); negativo si fue pérdida (artículo 122, solo inmuebles o acciones).
+	Gain float64 `json:"gain"`
+	// Años completos que tuvo el bien, para el artículo 120.
+	YearsHeld int64 `json:"years_held"`
+	// El pago provisional que hizo el notario (artículo 126), con el 5% que enteró a la entidad federativa (artículo 127): ese 5% se acredita contra él.
+	ProvisionalPayment float64 `json:"provisional_payment"`
+	// Tasa promedio de los últimos cinco ejercicios, incluido el de la venta, en decimal (0.2135 = 21.35%) (artículo 120, fracción III, inciso b).
+	AverageRate *float64 `json:"average_rate,omitempty"`
+	// Enajenación en parcialidades (artículo 120, último párrafo; artículo 203 del Reglamento). El ISR de la parte no acumulable solo se difiere con term_months mayor a 18 y tax_interest_guaranteed.
+	InstallmentSale *bool `json:"installment_sale,omitempty"`
+	// Monto efectivamente cobrado en este año de la venta a plazos (proporciona el ISR no acumulable a enterar en el año).
+	CollectedInYear *float64 `json:"collected_in_year,omitempty"`
+	// Año en que ocurrió la venta a plazos; si es anterior a este ejercicio, solo se entera la parte proporcional del ISR no acumulable diferido.
+	SaleYear *int64 `json:"sale_year,omitempty"`
+	// Para parcialidades cobradas de una venta de años anteriores: el ISR no acumulable total determinado en el año de la venta.
+	TotalNonAccumulableTax *float64 `json:"total_non_accumulable_tax,omitempty"`
+	// Garantizó el interés fiscal y renovó la garantía anual conforme al artículo 203, fracción IV, del Reglamento.
+	TaxInterestGuaranteed *bool `json:"tax_interest_guaranteed,omitempty"`
+	// Plazo pactado para cobrar el precio, en meses. El ISR de la parte no acumulable solo se difiere a los años de cobro si el plazo es mayor a 18 meses y se garantizó el interés fiscal; si no, se paga completo en el año de la venta (artículo 120, último párrafo).
+	TermMonths *int64 `json:"term_months,omitempty"`
+}
+
+// SaveIndividualAnnualReturnParamsBusinessActivity: Actividad empresarial y profesional (capítulo II, sección I).
+type SaveIndividualAnnualReturnParamsBusinessActivity struct {
+	// Ingresos cobrados.
+	Income *float64 `json:"income,omitempty"`
+	// Deducciones pagadas e inversiones.
+	Deductions *float64 `json:"deductions,omitempty"`
+	// PTU pagada en el año.
+	ProfitSharingPaid *float64 `json:"profit_sharing_paid,omitempty"`
+	// Pérdidas de ejercicios anteriores por amortizar.
+	PriorLosses *float64 `json:"prior_losses,omitempty"`
+	// Pagos provisionales hechos.
+	ProvisionalPayments *float64 `json:"provisional_payments,omitempty"`
+	// ISR que le retuvieron.
+	Withheld *float64 `json:"withheld,omitempty"`
+	// Parte no deducible de las prestaciones exentas (artículo 28, fracción XXX).
+	NondeductibleExemptBenefits *float64 `json:"nondeductible_exempt_benefits,omitempty"`
+	// Porcentaje de los ingresos en la región fronteriza.
+	BorderRegionPercent *float64 `json:"border_region_percent,omitempty"`
+	// Región fronteriza norte o sur; sin ella se toma del código postal fiscal.
+	//
+	// Valores: norte, sur.
+	BorderRegion *string `json:"border_region,omitempty"`
+	// Gastos sin documentación con requisitos fiscales (excluyendo combustibles) para dedicados exclusivamente al autotransporte terrestre: deducible hasta 8% de los ingresos propios, tope $1,000,000 y sin generar pérdida (RFA 2026 reglas 2.2, 3.3 y 4.2).
+	TransportUnreceiptedExpenses *float64 `json:"transport_unreceipted_expenses,omitempty"`
+	// Pagos provisionales efectuados a la tasa del 16% por la facilidad de autotransporte (RFA 2026 reglas 2.2, 3.3 y 4.2, fr. IV).
+	TransportProvisional16 *float64 `json:"transport_provisional_16,omitempty"`
+}
+
+// SaveIndividualAnnualReturnParamsDividends: Dividendos (capítulo VIII).
+type SaveIndividualAnnualReturnParamsDividends struct {
+	// Dividendos de sociedades residentes en México, antes del 10% adicional que le retuvieron (artículo 140, segundo párrafo).
+	Amount *float64 `json:"amount,omitempty"`
+	// ISR que pagó la sociedad, que se acumula y se acredita (artículo 140).
+	CorporateTaxCredit *float64 `json:"corporate_tax_credit,omitempty"`
+	// Tiene la constancia y el CFDI de los dividendos; sin ellos no se acredita el ISR de la sociedad (artículo 140). Si no se envía, se toma como que no.
+	HasCertificate *bool `json:"has_certificate,omitempty"`
+	// Dividendos de sociedades del extranjero, antes del impuesto retenido allá (artículo 142, fracción V). El impuesto extranjero se acredita en foreign_income.
+	ForeignDividends *float64 `json:"foreign_dividends,omitempty"`
+}
+
+// SaveIndividualAnnualReturnParamsForeignIncomeItem: SaveIndividualAnnualReturnParamsForeignIncomeItem.
+type SaveIndividualAnnualReturnParamsForeignIncomeItem struct {
+	// País o territorio.
+	Country string `json:"country"`
+	// Ingreso de fuente extranjera de ese país, con el impuesto extranjero incluido y sus deducciones restadas; súmelo también en su capítulo.
+	Income float64 `json:"income"`
+	// Impuesto sobre la renta pagado en ese país.
+	Tax float64 `json:"tax"`
+}
+
+// SaveIndividualAnnualReturnParamsInterest: Intereses (capítulo VI).
+type SaveIndividualAnnualReturnParamsInterest struct {
+	// Intereses nominales.
+	Nominal *float64 `json:"nominal,omitempty"`
+	// Intereses reales.
+	Real *float64 `json:"real,omitempty"`
+	// Intereses exentos por cuentas bancarias de ahorro/nómina o inversiones en SOFIPO/cooperativas con saldo promedio diario de hasta 5 UMA anuales (artículo 93, fracción XX; artículo 96 del Reglamento).
+	Exempt *float64 `json:"exempt,omitempty"`
+	// Pérdida por intereses del año.
+	Loss *float64 `json:"loss,omitempty"`
+	// ISR retenido.
+	Withheld *float64 `json:"withheld,omitempty"`
+	// Pérdidas por intereses de los 5 años anteriores.
+	PriorLosses *float64 `json:"prior_losses,omitempty"`
+}
+
+// SaveIndividualAnnualReturnParamsOtherIncome: Demás ingresos (capítulo IX, artículos 141 a 146).
+type SaveIndividualAnnualReturnParamsOtherIncome struct {
+	// Ingresos.
+	Income *float64 `json:"income,omitempty"`
+	// ISR retenido.
+	Withheld *float64 `json:"withheld,omitempty"`
+	// Pagos provisionales.
+	ProvisionalPayments *float64 `json:"provisional_payments,omitempty"`
+	// Retiro de un plan personal de retiro antes de los 65 años o sin invalidez: aportaciones deducidas, actualizadas, más intereses reales, actualizados (artículo 142, fracción XVIII).
+	RetirementPlanWithdrawal *float64 `json:"retirement_plan_withdrawal,omitempty"`
+	// Años desde que abrió el plan hasta el retiro: el retiro se divide entre ellos (máximo cinco) y esa parte se acumula; con más de cinco, todo paga a la tasa promedio.
+	RetirementPlanYears *int64 `json:"retirement_plan_years,omitempty"`
+	// Con más de cinco años: la tasa promedio de los cinco ejercicios anteriores, en decimal (0.2135 = 21.35%).
+	RetirementPlanAverageRate *float64 `json:"retirement_plan_average_rate,omitempty"`
+	// Retiros de cuentas personales especiales para el ahorro, seguros o fondos de inversión del artículo 185: se acumulan en el año (fracción II).
+	SavingsAccountWithdrawal *float64 `json:"savings_account_withdrawal,omitempty"`
+	// La tasa del año de los depósitos, en decimal: el ISR del retiro no puede ser mayor (artículo 185, fracción II).
+	SavingsAccountDepositRate *float64 `json:"savings_account_deposit_rate,omitempty"`
+	// Ingresos netos (después de la retención a la tasa máxima del artículo 152) como condómino o fideicomisario de inmueble destinado a hospedaje administrado por un tercero, si opta por acumularlos: se multiplican por 1.4286 y se acredita esa tasa máxima sobre la base acumulada (artículo 142, fracción XIII; artículo 145, noveno y décimo párrafos).
+	LodgingTrustNet *float64 `json:"lodging_trust_net,omitempty"`
+}
+
+// SaveIndividualAnnualReturnParamsPersonalDeductions: Deducciones personales (artículo 151).
+type SaveIndividualAnnualReturnParamsPersonalDeductions struct {
+	// Honorarios médicos, dentales y hospitalarios.
+	Medical *float64 `json:"medical,omitempty"`
+	// Gastos por incapacidad o discapacidad: fuera del tope solo con disability_certified.
+	DisabilityMedical *float64 `json:"disability_medical,omitempty"`
+	// Tiene el certificado público (50% o más) y cada CFDI relaciona el gasto (art. 151 fr. I).
+	DisabilityCertified *bool `json:"disability_certified,omitempty"`
+	// Lentes ópticos graduados.
+	Eyeglasses *float64 `json:"eyeglasses,omitempty"`
+	// Personas con lentes (2,500 por cada una).
+	EyeglassesPeople *int64 `json:"eyeglasses_people,omitempty"`
+	// Gastos funerales.
+	Funeral *float64 `json:"funeral,omitempty"`
+	// Donativos.
+	Donations *float64 `json:"donations,omitempty"`
+	// De ellos, a gobierno.
+	GovernmentDonations *float64 `json:"government_donations,omitempty"`
+	// Intereses reales del crédito hipotecario.
+	MortgageInterest *float64 `json:"mortgage_interest,omitempty"`
+	// Aportaciones complementarias de retiro.
+	RetirementContributions *float64 `json:"retirement_contributions,omitempty"`
+	// Primas de seguros de gastos médicos.
+	HealthInsurance *float64 `json:"health_insurance,omitempty"`
+	// Transporte escolar obligatorio.
+	SchoolTransport *float64 `json:"school_transport,omitempty"`
+	// Impuesto local sobre sueldos y salarios, si su tasa no pasa de 5% (artículo 151, fracción VIII).
+	LocalPayrollTax *float64 `json:"local_payroll_tax,omitempty"`
+	// Depósitos en cuentas personales de ahorro (artículo 185).
+	Savings185 *float64 `json:"savings_185,omitempty"`
+	// Colegiaturas por nivel escolar, con su tope por alumno.
+	Tuition []SaveIndividualAnnualReturnParamsPersonalDeductionsTuitionItem `json:"tuition,omitempty"`
+}
+
+// SaveIndividualAnnualReturnParamsPersonalDeductionsTuitionItem: SaveIndividualAnnualReturnParamsPersonalDeductionsTuitionItem.
+type SaveIndividualAnnualReturnParamsPersonalDeductionsTuitionItem struct {
+	// Nivel educativo (nivelEducativo).
+	//
+	// Valores: preschool, primary, secondary, technical, high_school.
+	Level string `json:"level"`
+	// Importe.
+	Amount float64 `json:"amount"`
+	// Nombre del alumno. Si un alumno cursó dos niveles en el año, use el mismo nombre en ambos: aplica el tope mayor.
+	Student *string `json:"student,omitempty"`
+}
+
+// SaveIndividualAnnualReturnParamsPlatforms: Plataformas tecnológicas (capítulo II, sección III).
+type SaveIndividualAnnualReturnParamsPlatforms struct {
+	// Ingresos sin IVA.
+	Income *float64 `json:"income,omitempty"`
+	// ISR que retuvo la plataforma.
+	Withheld *float64 `json:"withheld,omitempty"`
+	// Optó por pagos definitivos (artículo 113-B).
+	FinalWithholding *bool `json:"final_withholding,omitempty"`
+	// Deducciones, si acumula los ingresos.
+	Deductions *float64 `json:"deductions,omitempty"`
+}
+
+// SaveIndividualAnnualReturnParamsPriorAssetSaleLosses: Pérdidas por venta de inmuebles o acciones de los tres años anteriores por aplicar (art. 122).
+type SaveIndividualAnnualReturnParamsPriorAssetSaleLosses struct {
+	// Partes (pérdida ÷ años) aún no restadas, actualizadas salvo las de inmuebles.
+	PendingParts *float64 `json:"pending_parts,omitempty"`
+	// Crédito (resto × tasa de ese año) aún no acreditado.
+	PendingCredit *float64 `json:"pending_credit,omitempty"`
+	// Pérdidas por venta desglosadas por año de origen (artículo 122): se aplican de la más antigua a la más reciente y vencen exactamente al tercer año.
+	ByYear []SaveIndividualAnnualReturnParamsPriorAssetSaleLossesByYearItem `json:"by_year,omitempty"`
+}
+
+// SaveIndividualAnnualReturnParamsPriorAssetSaleLossesByYearItem: SaveIndividualAnnualReturnParamsPriorAssetSaleLossesByYearItem.
+type SaveIndividualAnnualReturnParamsPriorAssetSaleLossesByYearItem struct {
+	// Año calendario en que ocurrió la pérdida (vigente solo en los tres años siguientes, artículo 122).
+	Year int64 `json:"year"`
+	// real_estate (inmueble; no se actualiza) o shares (acciones; sí se actualiza, artículo 121 último párrafo).
+	//
+	// Valores: real_estate, shares.
+	AssetType *string `json:"asset_type,omitempty"`
+	// Partes (pérdida ÷ años) de ese año aún no restadas.
+	PendingParts float64 `json:"pending_parts"`
+	// Crédito en pesos (resto × tasa de ese año) aún no acreditado.
+	PendingCredit float64 `json:"pending_credit"`
+}
+
+// SaveIndividualAnnualReturnParamsRental: Arrendamiento (capítulo III).
+type SaveIndividualAnnualReturnParamsRental struct {
+	// Rentas cobradas.
+	Income *float64 `json:"income,omitempty"`
+	// flat_35 (35% de los ingresos) o actual (gastos con CFDI); la anual puede cambiarla (RLISR artículo 196).
+	//
+	// Valores: flat_35, actual.
+	DeductionMethod *string `json:"deduction_method,omitempty"`
+	// Gastos con CFDI pagados.
+	ActualExpenses *float64 `json:"actual_expenses,omitempty"`
+	// Impuesto predial pagado.
+	PropertyTax *float64 `json:"property_tax,omitempty"`
+	// Pagos provisionales hechos.
+	ProvisionalPayments *float64 `json:"provisional_payments,omitempty"`
+	// ISR que le retuvieron.
+	Withheld *float64 `json:"withheld,omitempty"`
+	// Desglose por inmueble (artículos 114 a 116; Reglamento artículos 196 y 199). Si se envía, reemplaza los totales del capítulo.
+	Properties []SaveIndividualAnnualReturnParamsRentalProperty `json:"properties,omitempty"`
+	// Arrendamiento a través de fideicomiso y FIBRAs (artículos 117, 187 y 188; constancia clave 17).
+	Trust *SaveIndividualAnnualReturnParamsRentalTrust `json:"trust,omitempty"`
+}
+
+// SaveIndividualAnnualReturnParamsRentalProperty: SaveIndividualAnnualReturnParamsRentalProperty.
+type SaveIndividualAnnualReturnParamsRentalProperty struct {
+	// Nombre o dirección del inmueble.
+	Description string `json:"description"`
+	// Número de cuenta predial (artículo 199 del Reglamento).
+	PropertyTaxAccount *string `json:"property_tax_account,omitempty"`
+	// Rentas cobradas del inmueble completo en el año: con co_ownership_percent se aplica su porcentaje.
+	Income float64 `json:"income"`
+	// Si se omite usa la opción del capítulo; mezclar flat_35 y actual entre inmuebles genera error (artículo 196 del Reglamento).
+	//
+	// Valores: flat_35, actual.
+	DeductionMethod *string `json:"deduction_method,omitempty"`
+	// Gastos reales con CFDI del inmueble completo (artículo 115, fr. I a VI, sin predial), o renta pagada al arrendador si es subarrendamiento; con co_ownership_percent se aplica su porcentaje.
+	ActualExpenses *float64 `json:"actual_expenses,omitempty"`
+	// Impuesto predial pagado del inmueble completo (no aplica en subarrendamiento); con co_ownership_percent se aplica su porcentaje.
+	PropertyTax *float64 `json:"property_tax,omitempty"`
+	// Subarrendamiento: solo se deduce la renta que paga al arrendador (artículo 115, tercer párrafo).
+	Sublease *bool `json:"sublease,omitempty"`
+	// Porcentaje de copropiedad que le corresponde (0 a 100; por omisión 100).
+	CoOwnershipPercent *float64 `json:"co_ownership_percent,omitempty"`
+	// Sus propios pagos provisionales por este inmueble (artículo 116): no se les aplica co_ownership_percent.
+	ProvisionalPayments *float64 `json:"provisional_payments,omitempty"`
+	// ISR retenido (10%) por personas morales sobre las rentas del inmueble completo, como lo muestra el CFDI del representante común (artículo 92); con co_ownership_percent se aplica su porcentaje.
+	Withheld *float64 `json:"withheld,omitempty"`
+}
+
+// SaveIndividualAnnualReturnParamsRentalTrust: Arrendamiento a través de fideicomiso y FIBRAs (artículos 117, 187 y 188; constancia clave 17).
+type SaveIndividualAnnualReturnParamsRentalTrust struct {
+	// Rendimientos de arrendamiento en fideicomiso de la constancia fiduciaria (artículo 117).
+	Income *float64 `json:"income,omitempty"`
+	// Deducciones correspondientes que reporta la constancia fiduciaria (se usan con deducción real).
+	Deductions *float64 `json:"deductions,omitempty"`
+	// Pagos provisionales cuatrimestrales del 10% efectuados por la fiduciaria en mayo, septiembre y enero (artículo 117, segundo párrafo).
+	ProvisionalPayments *float64 `json:"provisional_payments,omitempty"`
+	// ISR retenido por la fiduciaria (incluido el 30% de FIBRAs).
+	Withheld *float64 `json:"withheld,omitempty"`
+	// Resultado fiscal distribuido por FIBRAs (artículos 187 y 188; ya viene neto, sin deducción del 35%).
+	FibraDistributions *float64 `json:"fibra_distributions,omitempty"`
+}
+
+// SaveIndividualAnnualReturnParamsResico: Régimen simplificado de confianza (capítulo II, sección IV).
+type SaveIndividualAnnualReturnParamsResico struct {
+	// Ingresos cobrados.
+	Income *float64 `json:"income,omitempty"`
+	// Pagos mensuales.
+	MonthlyPayments *float64 `json:"monthly_payments,omitempty"`
+	// ISR retenido.
+	Withheld *float64 `json:"withheld,omitempty"`
+	// Actividades agrícolas, ganaderas, silvícolas o pesqueras.
+	PrimarySector *bool `json:"primary_sector,omitempty"`
+	// Mes (2 a 12) a partir del cual dejó RESICO y pasó a actividad empresarial o arrendamiento (artículo 113-E, tercer párrafo; artículo 113-I; regla 3.13.5 de la RMF).
+	ExitMonth *int64 `json:"exit_month,omitempty"`
+	// Al salir de RESICO a mitad de año: true deja definitivos los pagos de los meses en RESICO y la anual cubre desde exit_month (regla 3.13.5, fr. I, solo si el ejercicio anterior tributó en RESICO); false recalcula todo el año desde enero acreditando lo pagado en RESICO (fr. II). Por omisión: hasta 2026, true solo si Impuestos › ISR del año anterior dice RESICO; desde 2027, true (artículo 113-E, tercer párrafo).
+	PriorMonthsFinal *bool `json:"prior_months_final,omitempty"`
+}
+
+// SaveIndividualAnnualReturnParamsSalaries: Sueldos y salarios (capítulo I).
+type SaveIndividualAnnualReturnParamsSalaries struct {
+	// Ingresos gravados.
+	Taxable *float64 `json:"taxable,omitempty"`
+	// Ingresos exentos.
+	Exempt *float64 `json:"exempt,omitempty"`
+	// ISR retenido.
+	Withheld *float64 `json:"withheld,omitempty"`
+	// Número de patrones.
+	Employers *int64 `json:"employers,omitempty"`
+	// Dos o más patrones a la vez.
+	SimultaneousEmployers *bool `json:"simultaneous_employers,omitempty"`
+	// Dejó de trabajar antes del 31 de diciembre.
+	StoppedWorking *bool `json:"stopped_working,omitempty"`
+	// Recibió indemnización o pago por separación.
+	Severance *bool `json:"severance,omitempty"`
+	// Del pago por separación o retiro gravado, lo que pasa del último sueldo mensual ordinario: no se acumula y paga a la tasa del año (artículo 95).
+	SeveranceNonAccumulable *float64 `json:"severance_non_accumulable,omitempty"`
+	// Subsidio para el empleo causado que dicen sus recibos de nómina: no es ingreso y se acredita contra el ISR del ejercicio sin pasar de él (decreto del subsidio para el empleo, artículo Tercero).
+	EmploymentSubsidy *float64 `json:"employment_subsidy,omitempty"`
+	// Le pagó alguien que no retiene.
+	UnwithheldIncome *bool `json:"unwithheld_income,omitempty"`
+	// Le avisó a su patrón que presentaría su anual.
+	ToldEmployer *bool `json:"told_employer,omitempty"`
+}
+
+// SaveIndividualAnnualReturnParamsStockExchange: Acciones vendidas en bolsa o mercado reconocido (art. 129): 10% definitivo que se declara con la anual.
+type SaveIndividualAnnualReturnParamsStockExchange struct {
+	// La ganancia del año que dicen las constancias del intermediario.
+	Gain *float64 `json:"gain,omitempty"`
+	// La pérdida del año que dicen esas constancias.
+	Loss *float64 `json:"loss,omitempty"`
+	// Pérdidas en bolsa de los diez años anteriores, actualizadas, que aún no ha restado: solo se restan de estas ganancias.
+	PriorLosses *float64 `json:"prior_losses,omitempty"`
+}
+
 // SaveInflationAccountsParams: los campos de «Cambiar cómo cuenta una cuenta en el ajuste por inflación».
 type SaveInflationAccountsParams struct {
 	// El emisor (iss_…). Por omisión, su único emisor.
@@ -26783,6 +28435,44 @@ type SaveInflationAccountsParamsAccount struct {
 	//
 	// Valores: credit, debt, none.
 	Treatment *string `json:"treatment,omitempty"`
+}
+
+// SaveNonprofitAnnualReturnParams: los campos de «Capturar datos de la declaración anual de una persona moral no lucrativa».
+type SaveNonprofitAnnualReturnParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// true si es donataria autorizada (artículo 82: límite del 10% en actividades distintas y declaración de transparencia en mayo). Sin este campo se toma de Datos fiscales (número de oficio) o de la fracción, si es una que solo comprende donatarias (X, XI, XII, XVII, XIX o XX del artículo 79).
+	AuthorizedDonee *bool `json:"authorized_donee,omitempty"`
+	// Fracción del artículo 79 de la LISR (I a XXVI) o investment_fund para fondos de inversión. Define si está sujeta al remanente ficto (artículo 79, penúltimo párrafo), si debe la informativa del 15 de febrero (artículo 86, tercer párrafo) y si aplica la regla 3.10.2.7 de la RMF 2026.
+	//
+	// Valores: I, II, III, IV, V, VI, VII, VIII, IX, X, XI, XII, XIII, XIV, XV, XVI, XVII, XVIII, XIX, XX, XXI, XXII, XXIII, XXIV, XXV, XXVI, investment_fund.
+	Art79Fraction *string `json:"art79_fraction,omitempty"`
+	// true para tomar ingresos y erogaciones de la contabilidad (balanza) en lugar del flujo de efectivo de CFDI y nómina (artículo 80, segundo párrafo).
+	UseBooks *bool `json:"use_books,omitempty"`
+	// false si la organización no está comprendida en el artículo 79, penúltimo párrafo (por ejemplo sindicatos, cámaras o colegios, fracciones I a IV). Las donatarias autorizadas siempre lo están.
+	SubjectToDeemedSurplus *bool `json:"subject_to_deemed_surplus,omitempty"`
+	// Ingresos obtenidos en el ejercicio sin CFDI (cuotas, apoyos, intereses).
+	OtherIncome *float64 `json:"other_income,omitempty"`
+	// Erogaciones efectuadas en el ejercicio sin CFDI o no reflejadas en nómina.
+	OtherExpenses *float64 `json:"other_expenses,omitempty"`
+	// Ingresos exentos del artículo 93 o con impuesto definitivo excluidos del remanente distribuible (artículo 80, primer párrafo).
+	ExemptIncomeArt93 *float64 `json:"exempt_income_art93,omitempty"`
+	// Remanente distribuible entregado en efectivo o en bienes a los integrantes (artículo 80, tercer párrafo; prohibido para donatarias, artículo 82, fracción IV).
+	DistributedSurplus *float64 `json:"distributed_surplus,omitempty"`
+	// Omisiones de ingresos para el remanente distribuible ficto (artículo 79, penúltimo párrafo).
+	OmittedIncome *float64 `json:"omitted_income,omitempty"`
+	// Compras no realizadas e indebidamente registradas (artículo 79, penúltimo párrafo).
+	UnmadePurchases *float64 `json:"unmade_purchases,omitempty"`
+	// Erogaciones no deducibles conforme al Título IV (artículo 79, penúltimo párrafo). Sin este campo se usan las detectadas en los CFDI pagados.
+	NonDeductibleExpenses *float64 `json:"non_deductible_expenses,omitempty"`
+	// Préstamos a socios o integrantes, cónyuges, ascendientes o descendientes en línea recta (artículo 79, penúltimo párrafo, salvo SOCAP fracción XIII).
+	MemberLoans *float64 `json:"member_loans,omitempty"`
+	// Ingresos por actividades distintas al objeto autorizado (donatarias, límite 10%) o ventas/servicios a terceros (demás no lucrativas, límite 5%; artículo 80, sexto y séptimo párrafos).
+	UnrelatedIncome *float64 `json:"unrelated_income,omitempty"`
+	// Deducciones estrictamente indispensables atribuibles a esas actividades conforme al Título II y artículo 137 del Reglamento de la LISR.
+	UnrelatedDeductions *float64 `json:"unrelated_deductions,omitempty"`
+	// Pagos provisionales o retenciones acreditables contra el ISR del Título II del artículo 80.
+	TitleIiProvisionalPayments *float64 `json:"title_ii_provisional_payments,omitempty"`
 }
 
 // SavePaymentPlanTemplateParams: los campos de «Guardar un plan de pagos de la empresa».
@@ -32091,7 +33781,7 @@ type UpdatePurchaseOrderParams struct {
 	Note *string `json:"note,omitempty"`
 	// ISO 4217 (MXN, USD…). Por omisión, la del proveedor o MXN.
 	Currency *string `json:"currency,omitempty"`
-	// Pesos por unidad de la moneda. Por omisión, el del día.
+	// Pesos por unidad de la moneda. Por omisión, el del día. Sin el permiso inventario:costos no se toma: cuenta el que la orden ya tenía o el oficial del día.
 	ExchangeRate *float64 `json:"exchange_rate,omitempty"`
 	// Un descuento a toda la orden, en % (o discount_amount).
 	DiscountPercent *float64 `json:"discount_percent,omitempty"`
@@ -32115,7 +33805,7 @@ type UpdatePurchaseOrderParamsLine struct {
 	Product string `json:"product"`
 	// Cuánto, en la unidad del producto.
 	Quantity float64 `json:"quantity"`
-	// Precio por unidad antes de impuestos, en la moneda de la orden.
+	// Precio por unidad antes de impuestos, en la moneda de la orden. Sin el permiso inventario:costos (de la llave o de la persona) no se toma: cuenta el precio que la línea ya tenía, o el del catálogo del proveedor, y lo mismo con su IVA, IEPS y descuento.
 	UnitPrice float64 `json:"unit_price"`
 	// Tasa de IVA: 0.16, 0.08, 0 o exempt. Por omisión, la del producto.
 	//

@@ -5335,6 +5335,46 @@
 		"java": "annualReturns.carryForward",
 		"ruby": "annual_returns.carry_forward"
 	},
+	"GET /v1/accounting/resico_annual_returns/{year}": {
+		"python": "resico_annual_returns.get",
+		"php": "resicoAnnualReturns->get",
+		"dotnet": "ResicoAnnualReturns.GetAsync",
+		"go": "ResicoAnnualReturns.Get",
+		"java": "resicoAnnualReturns.get",
+		"ruby": "resico_annual_returns.get"
+	},
+	"GET /v1/accounting/nonprofit_annual_returns/{year}": {
+		"python": "nonprofit_annual_returns.get",
+		"php": "nonprofitAnnualReturns->get",
+		"dotnet": "NonprofitAnnualReturns.GetAsync",
+		"go": "NonprofitAnnualReturns.Get",
+		"java": "nonprofitAnnualReturns.get",
+		"ruby": "nonprofit_annual_returns.get"
+	},
+	"POST /v1/accounting/nonprofit_annual_returns/{year}": {
+		"python": "nonprofit_annual_returns.save",
+		"php": "nonprofitAnnualReturns->save",
+		"dotnet": "NonprofitAnnualReturns.SaveAsync",
+		"go": "NonprofitAnnualReturns.Save",
+		"java": "nonprofitAnnualReturns.save",
+		"ruby": "nonprofit_annual_returns.save"
+	},
+	"GET /v1/accounting/individual_annual_returns/{year}": {
+		"python": "individual_annual_returns.get",
+		"php": "individualAnnualReturns->get",
+		"dotnet": "IndividualAnnualReturns.GetAsync",
+		"go": "IndividualAnnualReturns.Get",
+		"java": "individualAnnualReturns.get",
+		"ruby": "individual_annual_returns.get"
+	},
+	"POST /v1/accounting/individual_annual_returns/{year}": {
+		"python": "individual_annual_returns.save",
+		"php": "individualAnnualReturns->save",
+		"dotnet": "IndividualAnnualReturns.SaveAsync",
+		"go": "IndividualAnnualReturns.Save",
+		"java": "individualAnnualReturns.save",
+		"ruby": "individual_annual_returns.save"
+	},
 	"GET /v1/accounting/depreciation_reconciliations/{year}": {
 		"python": "depreciation_reconciliations.get",
 		"php": "depreciationReconciliations->get",
