@@ -58,6 +58,8 @@ type services struct {
 	Advances *AdvancesService
 	// Retenciones.
 	Retentions *RetentionsService
+	// Retenciones.
+	RetentionBatches *RetentionBatchesService
 	// Nómina.
 	Employees *EmployeesService
 	// Nómina.
@@ -374,6 +376,7 @@ func (s *services) init(c *Client) {
 	s.CreditNotes = &CreditNotesService{c}
 	s.Advances = &AdvancesService{c}
 	s.Retentions = &RetentionsService{c}
+	s.RetentionBatches = &RetentionBatchesService{c}
 	s.Employees = &EmployeesService{c}
 	s.EmployeeNoticeSettings = &EmployeeNoticeSettingsService{c}
 	s.VacationRequests = &VacationRequestsService{c}
@@ -2123,7 +2126,7 @@ type RetentionsService struct{ c *Client }
 
 // Create: Timbrar una constancia de retenciones
 //
-// Timbra una constancia de retenciones e información de pagos (Retenciones 2.0) con los folios RET1, RET2… del emisor. Una vez por Idempotency-Key; con send_email y email la manda al receptor al timbrarla.
+// Timbra una constancia de retenciones e información de pagos (Retenciones 2.0) con los folios RET1, RET2… del emisor. Una vez por Idempotency-Key; con send_email y email la manda al receptor al timbrarla. En pruebas (fk_test_), cuenta una vez por intento contra el tope diario (repetir con la misma Idempotency-Key tras un fallo previo o mientras sigue pendiente no vuelve a contar; tras un rechazo del PAC o SAT inicia un intento nuevo). Si se satura el ritmo de timbrado del emisor, responde 429 stamp_rate_limit con Retry-After.
 //
 // POST /v1/retentions
 //
@@ -2215,6 +2218,55 @@ func (s *RetentionsService) Send(ctx context.Context, id string, params *SendRet
 func (s *RetentionsService) Cancel(ctx context.Context, id string, params *CancelRetentionParams, opts ...RequestOption) (*Retention, error) {
 	out := new(Retention)
 	if err := s.c.do(ctx, "POST", "/v1/retentions/"+url.PathEscape(id)+"/cancel", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// RetentionBatchesService: Retenciones (client.RetentionBatches).
+type RetentionBatchesService struct{ c *Client }
+
+// Create: Timbrar muchas constancias (lote)
+//
+// Muchas constancias de un emisor en una solicitud: hasta 1,000 (o las de los límites de su cuenta, GET /v1/account limits.retention_batch_items), timbradas en segundo plano al ritmo de lotes de retenciones por emisor de su cuenta (GET /v1/account limits.retention_batch_stamps_per_issuer), sin el límite de una sola solicitud. Cada una es el cuerpo de POST /v1/retentions sin issuer ni replaces, con su reference opcional; con send_email y email se manda al receptor como con POST /v1/retentions. Todo lo que se puede revisar antes se revisa antes: si algo falla, no se timbra ninguna y el error dice cuál (param retentions.3.recipient.tax_id). Lo que solo se sabe al timbrar (el SAT que rechaza un RFC) queda en esa constancia, con su error. Responde 202; cada constancia manda retention.stamped o retention.failed, y el lote retention_batch.completed.
+//
+// POST /v1/retention_batches
+//
+// https://fiscalisto.com/docs/api/referencia/retenciones/create-retention-batch
+func (s *RetentionBatchesService) Create(ctx context.Context, params *CreateRetentionBatchParams, opts ...RequestOption) (*RetentionBatch, error) {
+	out := new(RetentionBatch)
+	if err := s.c.do(ctx, "POST", "/v1/retention_batches", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// List: Listar lotes de constancias
+//
+// Los lotes de constancias del emisor, los más recientes primero, con cuántas se timbraron y cuántas no.
+//
+// GET /v1/retention_batches
+//
+// https://fiscalisto.com/docs/api/referencia/retenciones/list-retention-batches
+func (s *RetentionBatchesService) List(ctx context.Context, params *ListRetentionBatchesParams, opts ...RequestOption) (*Page[RetentionBatch], error) {
+	return list[RetentionBatch](ctx, s.c, "/v1/retention_batches", params, "", opts)
+}
+
+// ListAutoPaging: Listar lotes de constancias, todos, página por página: for x, err := range …
+func (s *RetentionBatchesService) ListAutoPaging(ctx context.Context, params *ListRetentionBatchesParams, opts ...RequestOption) iter.Seq2[RetentionBatch, error] {
+	return listAll[RetentionBatch](ctx, s.c, "/v1/retention_batches", params, opts)
+}
+
+// Get: Ver un lote de constancias
+//
+// Con cada constancia: timbrada (su ret_… y UUID) o por qué no (error.code y error.message).
+//
+// GET /v1/retention_batches/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/retenciones/get-retention-batch
+func (s *RetentionBatchesService) Get(ctx context.Context, id string, opts ...RequestOption) (*RetentionBatch, error) {
+	out := new(RetentionBatch)
+	if err := s.c.do(ctx, "GET", "/v1/retention_batches/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -11057,6 +11109,21 @@ type ResicoAnnualReturnsService struct{ c *Client }
 func (s *ResicoAnnualReturnsService) Get(ctx context.Context, year string, params *GetResicoAnnualReturnParams, opts ...RequestOption) (*ResicoAnnualReturn, error) {
 	out := new(ResicoAnnualReturn)
 	if err := s.c.do(ctx, "GET", "/v1/accounting/resico_annual_returns/"+url.PathEscape(year), nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Save: Capturar acreditamientos de la declaración anual de una persona moral del RESICO
+//
+// Guarda los acreditamientos del artículo 212, fracción II de la Ley del ISR para una persona moral del RESICO (régimen 626): ISR acreditable pagado por dividendos fuera de CUFIN (artículo 10) e ISR acreditable pagado en el extranjero (artículo 5). Se acreditan hasta el ISR causado del ejercicio sin generar saldo a favor. Contesta el papel de trabajo recalculado.
+//
+// POST /v1/accounting/resico_annual_returns/{year}
+//
+// https://fiscalisto.com/docs/api/referencia/contabilidad/save-resico-annual-return
+func (s *ResicoAnnualReturnsService) Save(ctx context.Context, year string, params *SaveResicoAnnualReturnParams, opts ...RequestOption) (*ResicoAnnualReturn, error) {
+	out := new(ResicoAnnualReturn)
+	if err := s.c.do(ctx, "POST", "/v1/accounting/resico_annual_returns/"+url.PathEscape(year), params, nil, true, out, opts); err != nil {
 		return nil, err
 	}
 	return out, nil

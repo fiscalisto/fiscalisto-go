@@ -671,6 +671,30 @@
 		"java": "retentions.list",
 		"ruby": "retentions.list"
 	},
+	"POST /v1/retention_batches": {
+		"python": "retention_batches.create",
+		"php": "retentionBatches->create",
+		"dotnet": "RetentionBatches.CreateAsync",
+		"go": "RetentionBatches.Create",
+		"java": "retentionBatches.create",
+		"ruby": "retention_batches.create"
+	},
+	"GET /v1/retention_batches": {
+		"python": "retention_batches.list",
+		"php": "retentionBatches->list",
+		"dotnet": "RetentionBatches.ListAsync",
+		"go": "RetentionBatches.List",
+		"java": "retentionBatches.list",
+		"ruby": "retention_batches.list"
+	},
+	"GET /v1/retention_batches/{id}": {
+		"python": "retention_batches.get",
+		"php": "retentionBatches->get",
+		"dotnet": "RetentionBatches.GetAsync",
+		"go": "RetentionBatches.Get",
+		"java": "retentionBatches.get",
+		"ruby": "retention_batches.get"
+	},
 	"GET /v1/retentions/{id}": {
 		"python": "retentions.get",
 		"php": "retentions->get",
@@ -5342,6 +5366,14 @@
 		"go": "ResicoAnnualReturns.Get",
 		"java": "resicoAnnualReturns.get",
 		"ruby": "resico_annual_returns.get"
+	},
+	"POST /v1/accounting/resico_annual_returns/{year}": {
+		"python": "resico_annual_returns.save",
+		"php": "resicoAnnualReturns->save",
+		"dotnet": "ResicoAnnualReturns.SaveAsync",
+		"go": "ResicoAnnualReturns.Save",
+		"java": "resicoAnnualReturns.save",
+		"ruby": "resico_annual_returns.save"
 	},
 	"GET /v1/accounting/nonprofit_annual_returns/{year}": {
 		"python": "nonprofit_annual_returns.get",
