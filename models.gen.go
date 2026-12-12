@@ -111,12 +111,16 @@ type AccountLimits struct {
 	WindowSeconds int64 `json:"window_seconds"`
 	// Solicitudes que acepta la cuenta en este modo cada window_seconds (RateLimit-Limit): 100, o más si Fiscalisto se lo subió a su cuenta (solo producción).
 	Requests int64 `json:"requests"`
-	// Comprobantes individuales que timbra o cancela cada emisor cada window_seconds en este modo (stamp_rate_limit al pasarlos): 20 en producción, o más si Fiscalisto se lo subió a su cuenta; 5 en pruebas. Los lotes de constancias de retenciones usan retention_batch_stamps_per_issuer.
+	// Comprobantes individuales que timbra o cancela cada emisor cada window_seconds en este modo (stamp_rate_limit al pasarlos): 20 en producción, o más si Fiscalisto se lo subió a su cuenta (hasta 500); 5 en pruebas. Los lotes de constancias de retenciones usan retention_batch_stamps_per_issuer.
 	StampsPerIssuer int64 `json:"stamps_per_issuer"`
-	// Ritmo de timbrado de lotes de constancias de retenciones (POST /v1/retention_batches) por emisor cada window_seconds en este modo: 20 por omisión, o más si Fiscalisto lo subió para su cuenta (hasta 500 en producción y 1,000 en pruebas).
+	// Ritmo de timbrado de lotes de constancias de retenciones (POST /v1/retention_batches) por emisor cada window_seconds en este modo: 20 por omisión, o más si Fiscalisto lo subió para su cuenta: hasta 1,000 en pruebas; en producción pasan de 500 (hasta 1,000) solo las partes del lote con timbres apartados, las demás van a lo más a 500.
 	RetentionBatchStampsPerIssuer int64 `json:"retention_batch_stamps_per_issuer"`
 	// Constancias por lote en POST /v1/retention_batches: 1,000, o más si Fiscalisto se lo subió a su cuenta.
 	RetentionBatchItems int64 `json:"retention_batch_items"`
+	// true cuando los lotes de retenciones solo emiten retention_batch.completed al terminar y omiten retention.stamped y retention.failed por constancia (cuentas de alto volumen). retention.canceled y POST /v1/retentions siempre emiten sus eventos.
+	RetentionBatchOnlyEvents bool `json:"retention_batch_only_events"`
+	// Días que se conservan los eventos, entregas de webhooks y registros de solicitudes de esta cuenta: 30 por omisión, o 7 en cuentas de alto volumen.
+	EventRetentionDays int64 `json:"event_retention_days"`
 	// Comprobantes que la cuenta timbra en pruebas por día de la Ciudad de México: 1,000, o más si Fiscalisto se lo subió.
 	TestStampsPerDay int64 `json:"test_stamps_per_day"`
 }
@@ -13491,6 +13495,12 @@ type GetResicoAnnualReturnParams struct {
 	ThroughMonth *int64 `json:"through_month,omitempty"`
 }
 
+// GetRetentionBatchParams: los campos de «Ver un lote de constancias».
+type GetRetentionBatchParams struct {
+	// false omite el arreglo retentions y devuelve solo los totales al momento, útil para consultar el avance de lotes grandes. Por omisión true.
+	IncludeRetentions *bool `json:"include_retentions,omitempty"`
+}
+
 // GetRetentionParams: los campos de «Ver una constancia».
 type GetRetentionParams struct {
 	// Con un UUID en vez del id, el emisor (iss_…) si la cuenta tiene varios.
@@ -21135,6 +21145,208 @@ type OrgChartPeopleItem struct {
 	Title *string `json:"title,omitempty"`
 }
 
+// PartnerClient: Un cliente que llegó con su liga o su código: solo su alias, nunca su nombre, RFC ni correo.
+type PartnerClient struct {
+	// El id de la atribución (pat_…): identifica al cliente en esta API sin revelar quién es.
+	ID string `json:"id"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El alias del cliente (CLI-4821 · María L.): nunca su nombre completo, RFC ni correo.
+	Alias string `json:"alias"`
+	// pending_first_payment (aún no paga), locked (pagó y genera comisión) o disqualified (descalificado).
+	//
+	// Valores: pending_first_payment, locked, disqualified.
+	Status string `json:"status"`
+	// Cómo llegó: link (su liga), code_signup (su código al registrarse), code_checkout (su código al pagar) o manual_operator (lo asignó Fiscalisto).
+	//
+	// Valores: link, code_signup, code_checkout, manual_operator.
+	Source string `json:"source"`
+	// El porcentaje de comisión de este cliente, fijado en su primer pago, en puntos base (2500 = 25 %).
+	RateBps int64 `json:"rate_bps"`
+	// Cuándo llegó con su liga o su código, ISO 8601.
+	AttributedAt string `json:"attributed_at"`
+	// Cuándo hizo su primer pago, o null si aún no paga.
+	FirstPaidAt *string `json:"first_paid_at,omitempty"`
+	// Hasta cuándo genera comisión, o null si aún no paga.
+	WindowEndsAt *string `json:"window_ends_at,omitempty"`
+	// Lo que le ha generado, neto de reversas, en centavos.
+	CommissionCents int64 `json:"commission_cents"`
+	// De eso, lo que ya se le pagó, en centavos.
+	PaidCommissionCents int64 `json:"paid_commission_cents"`
+}
+
+// PartnerClientList: Una página de la lista.
+type PartnerClientList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []PartnerClient `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// PartnerLedgerEntry: Un movimiento del estado de cuenta del socio: una comisión, su reversa o un ajuste. Sus montos nunca cambian.
+type PartnerLedgerEntry struct {
+	// El id del movimiento (ple_…).
+	ID string `json:"id"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// commission (comisión de un pago), refund_reversal (reembolso), credit_note_reversal (nota de crédito), credit_note_reinstatement (nota de crédito cancelada), dispute_clawback (contracargo perdido), disqualification_reversal (cliente descalificado) o manual_adjustment (ajuste de Fiscalisto).
+	//
+	// Valores: commission, refund_reversal, credit_note_reversal, credit_note_reinstatement, dispute_clawback, disqualification_reversal, manual_adjustment.
+	Type string `json:"type"`
+	// Qué fue, en palabras.
+	Description string `json:"description"`
+	// held (en garantía), dispute_frozen (congelado por un contracargo), payable (disponible), in_payout (en proceso de pago) o paid (pagado).
+	//
+	// Valores: held, dispute_frozen, payable, in_payout, paid.
+	State string `json:"state"`
+	// El cliente del movimiento (su id pat_… y su alias), o null en un ajuste sin cliente.
+	Client *PartnerLedgerEntryClient `json:"client,omitempty"`
+	// El número de la factura de Fiscalisto que pagó el cliente, o null.
+	InvoiceNumber *string `json:"invoice_number,omitempty"`
+	// Lo que pagó el cliente por esta línea, IVA incluido, en centavos; negativo si se devolvió.
+	GrossPaidCents int64 `json:"gross_paid_cents"`
+	// El IVA de ese pago, en centavos.
+	IVACents int64 `json:"iva_cents"`
+	// La base de la comisión: lo pagado sin IVA y sin lo que no comisiona (timbres sueltos), en centavos.
+	EligibleBaseCents int64 `json:"eligible_base_cents"`
+	// El porcentaje aplicado, en puntos base (2500 = 25 %).
+	RateBps int64 `json:"rate_bps"`
+	// La comisión en centavos, sin IVA: positiva si la ganó, negativa si se revirtió.
+	CommissionCents int64 `json:"commission_cents"`
+	// Cuándo se movió el dinero (el pago, el reembolso o el ajuste), ISO 8601.
+	PaidAt string `json:"paid_at"`
+	// Desde cuándo queda disponible, o null si no tiene garantía.
+	HoldUntil *string `json:"hold_until,omitempty"`
+	// Cuándo salió de garantía, o null.
+	ReleasedAt *string `json:"released_at,omitempty"`
+	// Por qué, en una reversa o un ajuste; null en una comisión.
+	Reason *string `json:"reason,omitempty"`
+}
+
+// PartnerLedgerEntryClient: PartnerLedgerEntryClient.
+type PartnerLedgerEntryClient struct {
+	// El id de la atribución (pat_…), el de GET /v1/partner/clients.
+	ID string `json:"id"`
+	// El alias del cliente.
+	Alias string `json:"alias"`
+}
+
+// PartnerLedgerEntryList: Una página de la lista.
+type PartnerLedgerEntryList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []PartnerLedgerEntry `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// PartnerPayout: Un pago mensual de comisiones al socio, por SPEI.
+type PartnerPayout struct {
+	// El id del pago (ppo_…).
+	ID string `json:"id"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El mes del corte, AAAA-MM.
+	PeriodMonth string `json:"period_month"`
+	// draft, awaiting_cfdi (espera su CFDI), cfdi_verified, approved, sending, paid, failed o canceled.
+	//
+	// Valores: draft, awaiting_cfdi, cfdi_verified, approved, sending, paid, failed, canceled.
+	Status string `json:"status"`
+	// Las comisiones del pago, sin IVA, en centavos.
+	SubtotalCents int64 `json:"subtotal_cents"`
+	// El IVA trasladado de su CFDI, en centavos.
+	IVACents int64 `json:"iva_cents"`
+	// El ISR retenido, en centavos (0 si no aplica).
+	ISRWithheldCents int64 `json:"isr_withheld_cents"`
+	// El IVA retenido, en centavos (0 si no aplica).
+	IVAWithheldCents int64 `json:"iva_withheld_cents"`
+	// Lo que se le transfiere: subtotal + IVA − retenciones, en centavos.
+	NetCents int64 `json:"net_cents"`
+	// Cómo se envía: manual_spei o fintoc_spei.
+	//
+	// Valores: manual_spei, fintoc_spei.
+	PaymentRail string `json:"payment_rail"`
+	// La clave de rastreo del SPEI (Banxico), o null hasta que se envía.
+	SpeiTrackingKey *string `json:"spei_tracking_key,omitempty"`
+	// Cuándo se pagó, o null.
+	PaidAt *string `json:"paid_at,omitempty"`
+	// Cuándo se preparó, ISO 8601.
+	CreatedAt string `json:"created_at"`
+}
+
+// PartnerPayoutList: Una página de la lista.
+type PartnerPayoutList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []PartnerPayout `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// PartnerSummary: El resumen de un socio comercial: sus comisiones por estado, sus clientes y sus condiciones.
+type PartnerSummary struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El estado del socio en el programa: onboarding (completando sus datos), active o paused (sin clientes nuevos; lo ganado se sigue pagando).
+	//
+	// Valores: onboarding, active, paused.
+	Status string `json:"status"`
+	// Sus comisiones por estado, en centavos de peso (IVA aparte). Suman total.
+	Balances PartnerSummaryBalances `json:"balances"`
+	// Cuántos clientes tiene, por estado.
+	Clients PartnerSummaryClients `json:"clients"`
+	// El próximo corte mensual (día 1 a las 04:00, hora de la Ciudad de México), ISO 8601.
+	NextCutAt string `json:"next_cut_at"`
+	// Cuándo se libera la próxima comisión en garantía, o null si no hay.
+	NextReleaseAt *string `json:"next_release_at,omitempty"`
+	// Su porcentaje de comisión para clientes nuevos, en puntos base (2500 = 25 %).
+	RateBps int64 `json:"rate_bps"`
+	// Los meses que cada cliente genera comisión desde su primer pago.
+	WindowMonths int64 `json:"window_months"`
+	// Los días de garantía antes de que una comisión quede disponible.
+	HoldDays int64 `json:"hold_days"`
+	// El pago mínimo en centavos: debajo de él, lo disponible pasa al siguiente corte.
+	MinPayoutCents int64 `json:"min_payout_cents"`
+}
+
+// PartnerSummaryBalances: Sus comisiones por estado, en centavos de peso (IVA aparte). Suman total.
+type PartnerSummaryBalances struct {
+	// En garantía: comisiones de pagos recientes que se liberan al cumplir los días de garantía.
+	HeldCents int64 `json:"held_cents"`
+	// Congeladas mientras el cliente tiene un contracargo abierto.
+	DisputeFrozenCents int64 `json:"dispute_frozen_cents"`
+	// Disponibles: entran en el próximo corte si suman el pago mínimo.
+	PayableCents int64 `json:"payable_cents"`
+	// En un pago que se está preparando o enviando.
+	InPayoutCents int64 `json:"in_payout_cents"`
+	// Ya pagadas.
+	PaidCents int64 `json:"paid_cents"`
+	// Todo lo ganado, neto de reversas: la suma de los cinco estados.
+	TotalCents int64 `json:"total_cents"`
+}
+
+// PartnerSummaryClients: Cuántos clientes tiene, por estado.
+type PartnerSummaryClients struct {
+	// Llegaron con su liga o código y aún no hacen su primer pago.
+	PendingFirstPayment int64 `json:"pending_first_payment"`
+	// Ya pagaron: generan comisión durante su ventana.
+	Locked int64 `json:"locked"`
+	// Descalificados (no generan comisión).
+	Disqualified int64 `json:"disqualified"`
+	// Todos sus clientes.
+	Total int64 `json:"total"`
+}
+
 // PausePayoutsParams: los campos de «Pausar todos los pagos».
 type PausePayoutsParams struct {
 	// La empresa (iss_…); sin él, la de la llave.
@@ -25161,7 +25373,7 @@ type ReceiveStockTransferParamsLine struct {
 
 // RecoverWebhookEndpointParams: los campos de «Recuperar eventos fallidos».
 type RecoverWebhookEndpointParams struct {
-	// Desde cuándo (ISO 8601, de los últimos 30 días): por ejemplo, cuando empezó a fallar su servidor (failing_since del webhook).
+	// Desde cuándo (ISO 8601, de los últimos 30 días, o 7 días en cuentas de alto volumen): por ejemplo, cuando empezó a fallar su servidor (failing_since del webhook).
 	Since string `json:"since"`
 }
 
@@ -26041,7 +26253,7 @@ type RetentionBatch struct {
 	CreatedAt *string `json:"created_at,omitempty"`
 	// Cuándo terminó.
 	CompletedAt *string `json:"completed_at,omitempty"`
-	// Cada constancia, en el orden en que las mandó (no viene en listas).
+	// Cada constancia, en el orden en que las mandó (no viene en listas ni con include_retentions=false).
 	Retentions []RetentionBatchRetention `json:"retentions,omitempty"`
 }
 

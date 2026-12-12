@@ -2259,14 +2259,14 @@ func (s *RetentionBatchesService) ListAutoPaging(ctx context.Context, params *Li
 
 // Get: Ver un lote de constancias
 //
-// Con cada constancia: timbrada (su ret_… y UUID) o por qué no (error.code y error.message).
+// Con cada constancia: timbrada (su ret_… y UUID) o por qué no (error.code y error.message). Con include_retentions=false devuelve solo los totales, sin el arreglo retentions.
 //
 // GET /v1/retention_batches/{id}
 //
 // https://fiscalisto.com/docs/api/referencia/retenciones/get-retention-batch
-func (s *RetentionBatchesService) Get(ctx context.Context, id string, opts ...RequestOption) (*RetentionBatch, error) {
+func (s *RetentionBatchesService) Get(ctx context.Context, id string, params *GetRetentionBatchParams, opts ...RequestOption) (*RetentionBatch, error) {
 	out := new(RetentionBatch)
-	if err := s.c.do(ctx, "GET", "/v1/retention_batches/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+	if err := s.c.do(ctx, "GET", "/v1/retention_batches/"+url.PathEscape(id), nil, params, false, out, opts); err != nil {
 		return nil, err
 	}
 	return out, nil
