@@ -122,6 +122,8 @@ const (
 	CodeEndpointLimit = "endpoint_limit"
 	// La póliza no cuadra o un renglón está mal: los cargos tienen que sumar lo mismo que los abonos, y cada renglón lleva un cargo o un abono, no los dos. El mensaje dice las sumas.
 	CodeEntryUnbalanced = "entry_unbalanced"
+	// El tipo de cambio (param: exchange_rate, o comercio_exterior.usd_rate) se aleja más de 10% del oficial para la fecha de la factura (el FIX publicado en el DOF, o el de Banxico). El error trae official_exchange_rate, official_exchange_rate_date, official_exchange_rate_source y currency: casi siempre es un tipo de cambio guardado de otra fecha. Mande el oficial y repita la solicitud. No se usó ningún timbre.
+	CodeExchangeRateImplausible = "exchange_rate_implausible"
 	// Un campo de expand[] no existe en la respuesta, no es el id de otro objeto, o se pidieron demasiados (hasta 10 campos, 4 niveles). Vea Expandir objetos.
 	CodeExpandInvalid = "expand_invalid"
 	// Viáticos y gastos no lo permite en ese momento: el mensaje dice por qué (un gasto con errores al enviarla, un reembolso antes de aprobarla, aprobar lo que usted mismo envió).
@@ -134,7 +136,7 @@ const (
 	CodeExportInProgress = "export_in_progress"
 	// La exportación aún se genera (status processing) o falló (failed). Consulte GET /v1/exports/{id}; si falló, pídala otra vez.
 	CodeExportNotReady = "export_not_ready"
-	// En producción, inventario avanzado, portal de proveedores, pedidos de venta y comprobación de gastos siguen el plan de la empresa, como en la app: vienen con Operaciones (se agrega a cualquier plan de pago; incluida en Corporativo). La contabilidad (/v1/accounting/…, salvo DIOT, cross_checks, vat_refund y fixed_assets) viene con Contabilidad (se agrega a Independiente, Emprendedor o Negocio; incluida en Despacho y Corporativo): sin ella, cambiar los libros responde este error, y leerlos solo funciona hasta el último mes en que la tuvo. Los módulos de RH (asistencia, portal del empleado, organigrama, REPSE, reclutamiento, capacitación, desempeño y clima) vienen con Nómina (se agrega a cualquier plan de pago a precio fijo; incluida en Corporativo; la nómina básica hasta 5 empleados activos viene en todos los planes de pago). En modo de pruebas están todos.
+	// En producción, inventario avanzado, portal de proveedores, pedidos de venta y comprobación de gastos siguen el plan de la empresa, como en la app: vienen con Operaciones (se agrega a cualquier plan de pago; incluida en Corporativo). La contabilidad (/v1/accounting/…, salvo DIOT, cross_checks, vat_refund y fixed_assets) viene con Contabilidad (se agrega a Independiente, Emprendedor o Negocio; incluida en Despacho y Corporativo): sin ella, cambiar los libros responde este error, y leerlos solo funciona hasta el último mes en que la tuvo. Los módulos de RH (asistencia, portal del empleado, organigrama, REPSE, reclutamiento, capacitación, desempeño y clima) y conectar el IDSE con un RFC de su empresa vienen con Nómina (se agrega a cualquier plan de pago a precio fijo; incluida en Corporativo). Los emisores que crea la API pagan su nómina por timbre, sin límite de empleados; los RFC de su empresa siguen su plan. Se agregan en Ajustes › Plan y pagos, y en el plan Gratis no hay módulos. En modo de pruebas están todos. Vea [Precios](/docs/api/precios).
 	CodeFeatureNotInPlan = "feature_not_in_plan"
 	// El hallazgo ya no aplica: lo que lo causó cambió (status resolved). No hay nada que revisar.
 	CodeFindingResolved = "finding_resolved"
@@ -164,7 +166,7 @@ const (
 	CodeInpcAdjustmentDecided = "inpc_adjustment_decided"
 	// La actualización por INPC no se pudo guardar o aplicar: el mes, el INPC base, el tope y el mínimo, o el factor no son válidos, o falta el INPC (mande factor). El mensaje dice cuál.
 	CodeInpcInvalid = "inpc_invalid"
-	// La cuenta no tiene timbres de producción: para timbrar, revisar RFC en las listas, consultar constancias, pedir descargas o traer declaraciones, opinión o buzón del SAT. Compre un paquete en Desarrolladores › Timbres y pagos. En pruebas nunca pasa. Para enterarse antes, escuche balance.low o active la recarga automática.
+	// La cuenta no tiene timbres de producción: para timbrar, revisar RFC en las listas, consultar constancias, pedir descargas o traer declaraciones, opinión o buzón del SAT, o enviar movimientos o pedir revisiones al IDSE. Compre un paquete en Desarrolladores › Timbres y pagos. En pruebas nunca pasa. Para enterarse antes, escuche balance.low o active la recarga automática. De dónde sale cada timbre: [Precios](/docs/api/precios).
 	CodeInsufficientBalance = "insufficient_balance"
 	// Algo falló de nuestro lado. Repita la solicitud con la misma Idempotency-Key: nunca se timbra dos veces. Si sigue, escríbanos con el request_id.
 	CodeInternalError = "internal_error"
@@ -400,4 +402,6 @@ const (
 	CodeTimeout = "timeout"
 	// Mande el cuerpo con Content-Type: application/json.
 	CodeUnsupportedContentType = "unsupported_content_type"
+	// La base de datos de la empresa no pudo atender en ese momento: está saturada (por ejemplo, mientras timbra lotes grandes) o se reinició, o la empresa ya está guardando tantos lotes nuevos como recibe a la vez (2) (503, con Retry-After). No es un error de su solicitud: espere los segundos de Retry-After y repítala con la misma Idempotency-Key; nunca se crea un lote ni una constancia dos veces.
+	CodeWorkspaceBusy = "workspace_busy"
 )

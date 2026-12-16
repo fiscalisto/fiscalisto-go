@@ -4177,6 +4177,10 @@ type CollectionReminder struct {
 	Whatsapp *string `json:"whatsapp,omitempty"`
 	// Lo que debe de las facturas que lista.
 	AmountDue float64 `json:"amount_due"`
+	// Saldo pendiente separado por moneda de las facturas que lista.
+	AmountsByCurrency map[string]any `json:"amounts_by_currency,omitempty"`
+	// Cuántas facturas en moneda extranjera no tienen tipo de cambio.
+	MissingFx *int64 `json:"missing_fx,omitempty"`
 	// El vencimiento más antiguo de las que lista.
 	DueDate *string `json:"due_date,omitempty"`
 	// Cuántos días va vencida la más antigua.
@@ -4185,9 +4189,9 @@ type CollectionReminder struct {
 	InvoiceCount int64 `json:"invoice_count"`
 	// Las facturas que lista (vacía en not_sent).
 	Invoices []CollectionReminderInvoice `json:"invoices"`
-	// Por qué no sale (o no salió): off no se le recuerda, paused en pausa, no_email sin correo, no_whatsapp sin WhatsApp (Solo WhatsApp), below_minimum debe menos del mínimo, recently se le escribió hace poco, whatsapp se le manda a mano por WhatsApp, no_mail el correo no estaba configurado, failed el envío falló. null: sale.
+	// Por qué no sale (o no salió): off no se le recuerda, paused en pausa, no_email sin correo, no_whatsapp sin WhatsApp (Solo WhatsApp), below_minimum debe menos del mínimo, missing_fx faltó tipo de cambio para validar el mínimo, recently se le escribió hace poco, whatsapp se le manda a mano por WhatsApp, no_mail el correo no estaba configurado, failed el envío falló. null: sale.
 	//
-	// Valores: off, paused, no_email, no_whatsapp, below_minimum, recently, whatsapp, no_mail, failed.
+	// Valores: off, paused, no_email, no_whatsapp, below_minimum, missing_fx, recently, whatsapp, no_mail, failed.
 	Reason *string `json:"reason,omitempty"`
 	// En pausa hasta este día, o null.
 	PausedUntil *string `json:"paused_until,omitempty"`
@@ -13731,6 +13735,8 @@ type IEPSCustomersQuarter struct {
 	Customers []IEPSCustomersQuarterCustomer `json:"customers"`
 	// El IEPS de todos, en pesos.
 	Total float64 `json:"total"`
+	// Facturas en moneda extranjera sin tipo de cambio que no se sumaron; revise su XML antes de presentar la relación.
+	MissingFx int64 `json:"missing_fx"`
 }
 
 // IEPSCustomersQuarterCustomer: IEPSCustomersQuarterCustomer.
@@ -27455,6 +27461,10 @@ type SATDeclaration struct {
 	Type string `json:"type"`
 	// En una complementaria, su tipo como lo dice el SAT («Modificación de Obligaciones», «Obligación no presentada», «Dejar sin efecto obligación»). Se liga con la que corrige por source, year, month y period.
 	ComplementaryType *string `json:"complementary_type,omitempty"`
+	// En las de dyp, la forma del servicio anterior en que el SAT la lista: provisional (provisional o definitiva de impuestos federales), other_concepts (otros conceptos), income_accumulation (opción de acumulación de ingresos de personas morales) o border_region (región fronteriza). null en monthly y annual.
+	//
+	// Valores: provisional, other_concepts, income_accumulation, border_region.
+	Form *string `json:"form,omitempty"`
 	// El número de operación que le dio el SAT.
 	OperationNumber string `json:"operation_number"`
 	// La línea de captura, si hubo algo a pagar.
@@ -27469,7 +27479,7 @@ type SATDeclaration struct {
 	VatDue *float64 `json:"vat_due,omitempty"`
 	// El total a pagar, según el acuse.
 	TotalDue *float64 `json:"total_due,omitempty"`
-	// Las cifras de la declaración por impuesto (tax), cada una con su texto como lo imprime el SAT (label) y su valor. Vacío en las de Declaraciones y pagos (su PDF trae dos columnas que no se leen con certeza) o si el PDF aún no llega.
+	// Las cifras de la declaración por impuesto (tax), cada una con su texto como lo imprime el SAT (label) y su valor. Vacío si el PDF aún no llega, o en una de Declaraciones y pagos con un formato de dos columnas que todavía no se lee con certeza.
 	Sections []SATDeclarationSection `json:"sections"`
 	// Lo que dice el acuse: cada concepto con su cantidad a cargo y a pagar, el total, la línea de captura y su vigencia. null si el acuse aún no llega.
 	Receipt *SATDeclarationReceipt `json:"receipt,omitempty"`
@@ -29972,7 +29982,7 @@ type StockAdjustment struct {
 	// Valores: applied, pending, rejected, reversed.
 	Status string `json:"status"`
 	// Lo que vale lo que movió, en pesos sin IVA.
-	Value float64 `json:"value"`
+	Value *float64 `json:"value,omitempty"`
 	// Lo que entró o salió de cada producto.
 	Lines []StockAdjustmentLine `json:"lines"`
 	// Cuándo se hizo.
@@ -30049,11 +30059,11 @@ type StockCountLine struct {
 	Product StringOr[Product] `json:"product"`
 	// El lote o número de serie, o null.
 	Lot *string `json:"lot,omitempty"`
-	// Lo que el sistema esperaba al empezar el conteo.
-	Expected float64 `json:"expected"`
+	// Lo que el sistema esperaba al empezar el conteo, o null en conteos ciegos.
+	Expected *float64 `json:"expected,omitempty"`
 	// Lo que se contó, o null si falta contarlo.
 	Counted *float64 `json:"counted,omitempty"`
-	// counted − expected, o null si falta contarlo.
+	// counted − expected, o null si falta contarlo o en conteos ciegos.
 	Difference *float64 `json:"difference,omitempty"`
 	// Cuándo se contó, o null.
 	CountedAt *string `json:"counted_at,omitempty"`
@@ -30102,7 +30112,7 @@ type StockLevel struct {
 	// on_hand menos reserved: lo que se puede vender.
 	Available float64 `json:"available"`
 	// Lo que valen esas existencias a su costo, en pesos sin IVA.
-	Value float64 `json:"value"`
+	Value *float64 `json:"value,omitempty"`
 	// value / on_hand: el costo por unidad, o null sin existencias.
 	AverageCost *float64 `json:"average_cost,omitempty"`
 }
@@ -30140,9 +30150,9 @@ type StockMovement struct {
 	// Cuánto entró (positivo) o salió (negativo).
 	Quantity float64 `json:"quantity"`
 	// El costo por unidad con que entró o salió, en pesos sin IVA.
-	UnitCost float64 `json:"unit_cost"`
+	UnitCost *float64 `json:"unit_cost,omitempty"`
 	// quantity × unit_cost: lo que cambió el valor del inventario.
-	Value float64 `json:"value"`
+	Value *float64 `json:"value,omitempty"`
 	// El lote o número de serie, o null.
 	Lot *string `json:"lot,omitempty"`
 	// Lo que lo causó: type invoice (id es el UUID del CFDI), adjustment (adj_…), production (mfo_…), receipt, transfer, count o ticket.
