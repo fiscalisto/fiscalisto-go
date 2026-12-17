@@ -239,7 +239,7 @@ type AdjustCashForecastParams struct {
 	Reset *bool `json:"reset,omitempty"`
 }
 
-// Advance: Un anticipo timbrado que aún no se aplica.
+// Advance: Un anticipo timbrado al que aún le queda algo por aplicar.
 type Advance struct {
 	// Qué tipo de objeto es («invoice», «customer»…).
 	Object string `json:"object"`
@@ -257,10 +257,14 @@ type Advance struct {
 	Amount float64 `json:"amount"`
 	// Total en la moneda del comprobante (Total).
 	Total float64 `json:"total"`
+	// Lo que le queda por aplicar, con IVA y en su moneda: el total menos las partes ya aplicadas en facturas vigentes.
+	Remaining float64 `json:"remaining"`
 	// Tasa de IVA trasladado: "0.16" (por omisión), "0.08" (región fronteriza), "0" o "exento". También como número (0.16, 16), con seis decimales ("0.160000") o en por ciento ("16%"); la respuesta la da como "0.16".
 	IVA string `json:"iva"`
 	// Moneda, clave ISO 4217 de c_Moneda (MXN, USD, EUR…). Por omisión MXN.
 	Currency string `json:"currency"`
+	// El tipo de cambio del anticipo (null en pesos): con él se pasa a pesos la parte que se aplica a una factura en otra moneda.
+	ExchangeRate *float64 `json:"exchange_rate,omitempty"`
 }
 
 // AdvanceCustomer: El cliente del anticipo: RFC y nombre.
@@ -1101,6 +1105,10 @@ type ApplyAdvanceParams struct {
 	//
 	// Valores: egreso, remanente.
 	Method *string `json:"method,omitempty"`
+	// Cuánto del anticipo aplicar, con IVA y en la moneda del anticipo; el resto queda abierto para otra factura. Por omisión, lo que le queda; con egreso, si no cabe en la factura, lo que cabe.
+	Amount *float64 `json:"amount,omitempty"`
+	// Tipo de cambio opcional (pesos por unidad de moneda extranjera, hasta 6 decimales) para convertir la parte del anticipo cuando una moneda es MXN y la otra es extranjera. Por omisión se usa el tipo de cambio histórico del anticipo y el exchange_rate de la factura; los CFDI siguen llevando el exchange_rate de la factura.
+	ConversionRate *float64 `json:"conversion_rate,omitempty"`
 	// Cómo se paga lo que falta del anticipo: ahora con su forma de pago, o después (PPD).
 	Remainder *ApplyAdvanceParamsRemainder `json:"remainder,omitempty"`
 	// Emisor (iss_…). Si la llave tiene un solo emisor o la cuenta tiene uno solo, puede omitirse.
@@ -1699,6 +1707,8 @@ type AttendancePerson struct {
 	RotationStart *string `json:"rotation_start,omitempty"`
 	// true si puede marcar fuera de su lugar (home office).
 	RemoteAllowed bool `json:"remote_allowed"`
+	// true si está exceptuado del registro electrónico obligatorio (STPS, DOF 16-12-2026, Disposición Quinta, fr. XV).
+	Exempt bool `json:"exempt"`
 	// Sus propias formas de checar, o null: las de su lugar.
 	Methods []string `json:"methods,omitempty"`
 	// Su propia foto al checar, o null: la de su lugar.
@@ -15543,6 +15553,32 @@ type InvoiceAdvanceApplication struct {
 	CreditNote *StringOr[Invoice] `json:"credit_note,omitempty"`
 	// Por qué no se timbró la nota de aplicación (repita con la misma Idempotency-Key).
 	CreditNoteError *string `json:"credit_note_error,omitempty"`
+	// La parte del anticipo que se aplicó, en la moneda del anticipo: antes de impuestos y con IVA.
+	Applied *InvoiceAdvanceApplicationApplied `json:"applied,omitempty"`
+	// Esa parte como se timbró, en la moneda de la factura (la nota de aplicación o el descuento del remanente). En otra moneda, se pasa a pesos con el tipo de cambio del anticipo y de pesos a la moneda de la factura con el de la factura, redondeando hacia abajo.
+	AppliedInInvoice *InvoiceAdvanceApplicationAppliedInInvoice `json:"applied_in_invoice,omitempty"`
+	// Lo que le queda al anticipo después de esta aplicación, en su moneda; 0 si ya se aplicó completo.
+	Remaining *float64 `json:"remaining,omitempty"`
+}
+
+// InvoiceAdvanceApplicationApplied: La parte del anticipo que se aplicó, en la moneda del anticipo: antes de impuestos y con IVA.
+type InvoiceAdvanceApplicationApplied struct {
+	// Importe.
+	Amount float64 `json:"amount"`
+	// Total en la moneda del comprobante (Total).
+	Total float64 `json:"total"`
+	// Moneda, clave ISO 4217 de c_Moneda (MXN, USD, EUR…). Por omisión MXN.
+	Currency string `json:"currency"`
+}
+
+// InvoiceAdvanceApplicationAppliedInInvoice: Esa parte como se timbró, en la moneda de la factura (la nota de aplicación o el descuento del remanente). En otra moneda, se pasa a pesos con el tipo de cambio del anticipo y de pesos a la moneda de la factura con el de la factura, redondeando hacia abajo.
+type InvoiceAdvanceApplicationAppliedInInvoice struct {
+	// Importe.
+	Amount float64 `json:"amount"`
+	// Total en la moneda del comprobante (Total).
+	Total float64 `json:"total"`
+	// Moneda, clave ISO 4217 de c_Moneda (MXN, USD, EUR…). Por omisión MXN.
+	Currency string `json:"currency"`
 }
 
 // InvoiceBatch: Un lote de hasta 1,000 facturas timbradas en segundo plano.
@@ -17739,6 +17775,8 @@ type IssuerBranding struct {
 	PDFColor *string `json:"pdf_color,omitempty"`
 	// Si el PDF de sus facturas de ingreso lleva «Cómo se paga» (PUE o PPD explicado al cliente) junto al total; true por omisión.
 	PDFPaymentNote bool `json:"pdf_payment_note"`
+	// Si el PDF de las facturas de la Matriz muestra el domicilio fiscal completo debajo del lugar de expedición; false por omisión.
+	PDFShowAddress bool `json:"pdf_show_address"`
 	// Dirección pública del logo; null si no tiene.
 	LogoURL *string `json:"logo_url,omitempty"`
 }
@@ -19321,7 +19359,7 @@ type ListReceivablesParams struct {
 	StartingAfter *string `json:"starting_after,omitempty"`
 	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
 	Issuer *string `json:"issuer,omitempty"`
-	// Solo este cliente: su RFC o su id (cus_…).
+	// El RFC incluye todos los nombres que lo comparten. Para elegir uno con RFC genérico, use su id de cliente (cus_…).
 	Customer *string `json:"customer,omitempty"`
 }
 
@@ -19707,6 +19745,14 @@ type ListSatInvoicesParams struct {
 	//
 	// Valores: pending, confirmed.
 	CashConfirmation *string `json:"cash_confirmation,omitempty"`
+	// Solo las PUE recibidas en efectivo que una persona confirmó (cash_confirmed_at) desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CashConfirmedAtGte *string `json:"cash_confirmed_at[gte],omitempty"`
+	// Solo las PUE recibidas en efectivo que una persona confirmó (cash_confirmed_at) después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CashConfirmedAtGt *string `json:"cash_confirmed_at[gt],omitempty"`
+	// Solo las PUE recibidas en efectivo que una persona confirmó (cash_confirmed_at) hasta, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CashConfirmedAtLte *string `json:"cash_confirmed_at[lte],omitempty"`
+	// Solo las PUE recibidas en efectivo que una persona confirmó (cash_confirmed_at) antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CashConfirmedAtLt *string `json:"cash_confirmed_at[lt],omitempty"`
 	// Igual que date[gte]; se conserva por compatibilidad.
 	//
 	// Deprecated: se conserva por compatibilidad.
@@ -21071,7 +21117,7 @@ type OnlinePaymentSettingsStripe struct {
 type OpenPosSessionParams struct {
 	// El emisor (iss_…). Por omisión, su único emisor.
 	Issuer *string `json:"issuer,omitempty"`
-	// La caja (GET /v1/pos/registers). Sin ella, la primera caja activa del emisor (se crea «Caja 1» si no tiene ninguna).
+	// La caja (GET /v1/pos/registers). Sin ella, la primera caja activa del emisor (o de las sucursales de quien creó la llave, si tiene restricción por sucursal; para llaves sin restricción se crea «Caja 1» si no tiene ninguna).
 	RegisterID *string `json:"register_id,omitempty"`
 	// El fondo inicial en efectivo, en pesos.
 	OpeningCash float64 `json:"opening_cash"`
@@ -25297,7 +25343,7 @@ type QuotePricesParamsItem struct {
 
 // Receivable: Lo que un cliente le debe a un emisor en una moneda, de sus facturas abiertas.
 type Receivable struct {
-	// El RFC y la moneda (RFC:MXN): para starting_after.
+	// Identificador por cliente y moneda. Con RFC genérico también distingue el nombre. Para paginar, pase el id completo en starting_after.
 	ID string `json:"id"`
 	// Qué tipo de objeto es («invoice», «customer»…).
 	Object string `json:"object"`
@@ -31715,6 +31761,8 @@ type UpdateAttendancePersonParams struct {
 	Rotation *UpdateAttendancePersonParamsRotation `json:"rotation,omitempty"`
 	// true: puede marcar fuera de su lugar (home office), con su ubicación.
 	RemoteAllowed *bool `json:"remote_allowed,omitempty"`
+	// true: exceptuado del registro electrónico obligatorio (STPS, DOF 16-12-2026, Disposición Quinta, fr. XV: confianza, dirección, gerencia, supervisión); no genera faltas si no marca.
+	Exempt *bool `json:"exempt,omitempty"`
 	// Sus propias formas de checar (kiosk_qr, printed_qr, kiosk_pin); null: las de su lugar. Marcar fuera sigue a remote_allowed.
 	Methods []string `json:"methods,omitempty"`
 	// Su propia foto al checar (off, optional, required); null: la de su lugar. Pedir foto necesita el aviso de privacidad aceptado.
@@ -31837,7 +31885,7 @@ type UpdateAttendanceSettingsParams struct {
 	GuardiaOvertime *bool `json:"guardia_overtime,omitempty"`
 	// true: cada empleado puede pedir desde su enlace una corrección (una marca que olvidó o que hizo mal), con su motivo; se aprueba o se rechaza con /v1/attendance/requests. Por omisión true.
 	CorrectionRequests *bool `json:"correction_requests,omitempty"`
-	// Hasta cuántos días atrás puede pedirla (1 a 31). Por omisión 7.
+	// Hasta cuántos días atrás puede pedirla (1 a 31). Por omisión 15 (Disposición Sexta STPS, DOF 16-12-2026).
 	CorrectionDays *int64 `json:"correction_days,omitempty"`
 }
 
@@ -34085,6 +34133,8 @@ type UpdateIssuerBrandingParams struct {
 	PDFColor *string `json:"pdf_color,omitempty"`
 	// Si el PDF de sus facturas de ingreso lleva «Cómo se paga» junto al total: una frase que explica al cliente si se paga en una sola exhibición (PUE) o en parcialidades (PPD). Por omisión true. El método y la forma de pago se imprimen siempre.
 	PDFPaymentNote *bool `json:"pdf_payment_note,omitempty"`
+	// Si el PDF de las facturas emitidas desde la Matriz muestra el domicilio fiscal completo debajo del lugar de expedición (calle, número, colonia, municipio y estado capturados en Datos fiscales). Por omisión false; el XML siempre lleva solo el código postal.
+	PDFShowAddress *bool `json:"pdf_show_address,omitempty"`
 }
 
 // UpdateIssuerParams: los campos de «Actualizar un emisor».
