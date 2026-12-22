@@ -15653,7 +15653,7 @@ type InvoiceBatchList struct {
 
 // InvoiceCancellation: InvoiceCancellation.
 type InvoiceCancellation struct {
-	// `pending`: el SAT tiene la solicitud (la termina en minutos, o espera la respuesta del receptor). `accepted`: cancelada. `rejected`: el receptor la rechazó. `lapsed`: el SAT nunca la registró; puede pedirse otra vez. `scheduled`: el SAT aún no la acepta (no registra el CFDI que la sustituye, o rechazó la firma un momento) y Fiscalisto la vuelve a pedir sola. `failed`: Fiscalisto dejó de intentarlo; pídala de nuevo con POST /v1/invoices/{id}/cancel.
+	// `pending`: el SAT tiene la solicitud (la termina en minutos, o espera la respuesta del receptor). `accepted`: cancelada. `rejected`: el receptor la rechazó. `lapsed`: el SAT nunca la registró; puede pedirse otra vez. `scheduled`: el SAT aún no la acepta (no registra el CFDI que la sustituye, o rechazó la firma un momento) y Fiscalisto la vuelve a pedir sola. `confirming`: Fiscalisto la mandó y el SAT aún no confirma que la tiene; Fiscalisto le pregunta solo, no la pida de nuevo. `failed`: Fiscalisto dejó de intentarlo; pídala de nuevo con POST /v1/invoices/{id}/cancel.
 	Status *string `json:"status,omitempty"`
 	// Motivo de cancelación (c_MotivoCancelacion): 01 con errores con relación (lleva substitution), 02 con errores sin relación (por omisión), 03 no se llevó a cabo, 04 solo en una factura global, cuando una venta incluida se facturó a nombre del cliente.
 	Motive *string `json:"motive,omitempty"`
@@ -17145,9 +17145,11 @@ type InvoiceNumberingSery struct {
 	//
 	// Valores: income, credit_note, payment, payroll.
 	Type *string `json:"type,omitempty"`
-	// El folio que tomará el siguiente CFDI de la serie.
-	NextFolio int64 `json:"next_folio"`
-	// El folio más alto ya emitido en la serie, o null.
+	// true: cada CFDI toma un folio al azar de 7 dígitos, que no dice cuántos emite; false: consecutivos.
+	RandomFolios bool `json:"random_folios"`
+	// El folio que tomará el siguiente CFDI de la serie; null con random_folios, porque se asigna al timbrar.
+	NextFolio *int64 `json:"next_folio,omitempty"`
+	// El folio más alto ya emitido en la serie, sin contar los tomados al azar, o null.
 	HighestIssued *int64 `json:"highest_issued,omitempty"`
 }
 
@@ -17637,13 +17639,13 @@ type InvoiceSubstitutes struct {
 	Canceled bool `json:"canceled"`
 	// Por qué no se pudo cancelar la sustituida (cancélela con POST /v1/invoices/{id}/cancel).
 	CancelError *string `json:"cancel_error,omitempty"`
-	// La cancelación de la anterior, igual que su `cancellation` en GET /v1/invoices/{id}: `accepted` si ya quedó cancelada, `pending` si el SAT la está terminando (o espera al receptor), `scheduled` si Fiscalisto la vuelve a pedir sola, `failed` si hay que pedirla de nuevo. El webhook de la anterior dice cuando cambia.
+	// La cancelación de la anterior, igual que su `cancellation` en GET /v1/invoices/{id}: `accepted` si ya quedó cancelada, `pending` si el SAT la está terminando (o espera al receptor), `scheduled` si Fiscalisto la vuelve a pedir sola, `confirming` si se mandó y el SAT aún no confirma que la tiene, `failed` si hay que pedirla de nuevo. El webhook de la anterior dice cuando cambia.
 	Cancellation *InvoiceSubstitutesCancellation `json:"cancellation,omitempty"`
 }
 
 // InvoiceSubstitutesCancellation: InvoiceSubstitutesCancellation.
 type InvoiceSubstitutesCancellation struct {
-	// `pending`: el SAT tiene la solicitud (la termina en minutos, o espera la respuesta del receptor). `accepted`: cancelada. `rejected`: el receptor la rechazó. `lapsed`: el SAT nunca la registró; puede pedirse otra vez. `scheduled`: el SAT aún no la acepta (no registra el CFDI que la sustituye, o rechazó la firma un momento) y Fiscalisto la vuelve a pedir sola. `failed`: Fiscalisto dejó de intentarlo; pídala de nuevo con POST /v1/invoices/{id}/cancel.
+	// `pending`: el SAT tiene la solicitud (la termina en minutos, o espera la respuesta del receptor). `accepted`: cancelada. `rejected`: el receptor la rechazó. `lapsed`: el SAT nunca la registró; puede pedirse otra vez. `scheduled`: el SAT aún no la acepta (no registra el CFDI que la sustituye, o rechazó la firma un momento) y Fiscalisto la vuelve a pedir sola. `confirming`: Fiscalisto la mandó y el SAT aún no confirma que la tiene; Fiscalisto le pregunta solo, no la pida de nuevo. `failed`: Fiscalisto dejó de intentarlo; pídala de nuevo con POST /v1/invoices/{id}/cancel.
 	Status *string `json:"status,omitempty"`
 	// Motivo de cancelación (c_MotivoCancelacion): 01 con errores con relación (lleva substitution), 02 con errores sin relación (por omisión), 03 no se llevó a cabo, 04 solo en una factura global, cuando una venta incluida se facturó a nombre del cliente.
 	Motive *string `json:"motive,omitempty"`
@@ -26361,7 +26363,7 @@ type RetentionBatchRetentionError struct {
 
 // RetentionCancellation: RetentionCancellation.
 type RetentionCancellation struct {
-	// pending (el SAT la tiene: la termina en minutos o espera la respuesta del cliente), accepted (cancelada), rejected (el cliente la rechazó), lapsed (venció; puede pedirla otra vez), scheduled (Fiscalisto la vuelve a pedir sola) o failed (Fiscalisto dejó de intentarlo; pídala de nuevo).
+	// pending (el SAT la tiene: la termina en minutos o espera la respuesta del cliente), accepted (cancelada), rejected (el cliente la rechazó), lapsed (venció; puede pedirla otra vez), scheduled (Fiscalisto la vuelve a pedir sola), confirming (se mandó y el SAT aún no confirma que la tiene) o failed (Fiscalisto dejó de intentarlo; pídala de nuevo).
 	Status string `json:"status"`
 	// Motivo de cancelación (c_MotivoCancelacion): 01 con errores con relación (lleva substitution), 02 con errores sin relación (por omisión), 03 no se llevó a cabo, 04 solo en una factura global, cuando una venta incluida se facturó a nombre del cliente.
 	Motive *string `json:"motive,omitempty"`
@@ -32809,6 +32811,8 @@ type UpdateInvoiceNumberingParams struct {
 	Series string `json:"series"`
 	// El siguiente folio de la serie: mayor que el último emitido en ella. Si la serie es nueva, empieza ahí.
 	NextFolio *int64 `json:"next_folio,omitempty"`
+	// true: cada CFDI de la serie toma un folio al azar de 7 dígitos (4829103), que no dice cuántos emite; no se combina con next_folio. false: consecutivos, desde donde iba la serie. Omitido, no cambia.
+	RandomFolios *bool `json:"random_folios,omitempty"`
 	// El tipo de CFDI para el que es la serie (income, credit_note, payment, payroll); null: cualquiera. Omitido, no cambia.
 	//
 	// Valores: income, credit_note, payment, payroll.

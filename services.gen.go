@@ -1033,7 +1033,7 @@ func (s *IssuersService) GetNumbering(ctx context.Context, id string, opts ...Re
 
 // UpdateNumbering: Cambiar una serie y su folio
 //
-// El siguiente folio de una serie (mayor que el último emitido en ella; una serie nueva empieza ahí), el tipo de CFDI para el que es y si es la predeterminada de un tipo. Un valor que no se puede contesta 400 numbering_invalid con el motivo.
+// El siguiente folio de una serie (mayor que el último emitido en ella; una serie nueva empieza ahí) o si toma folios al azar, el tipo de CFDI para el que es y si es la predeterminada de un tipo. Un valor que no se puede contesta 400 numbering_invalid con el motivo.
 //
 // POST /v1/issuers/{id}/numbering
 //
@@ -7460,7 +7460,7 @@ func (s *PurchaseProjectsService) Update(ctx context.Context, id string, params 
 
 // Delete: Borrar un proyecto de compras
 //
-// Como «Borrar proyecto»: sus órdenes se quedan como están, sin él.
+// Como «Eliminar proyecto»: sus órdenes se quedan como están, sin él.
 //
 // DELETE /v1/purchase_projects/{id}
 //
@@ -9748,7 +9748,7 @@ func (s *PosService) ListSessions(ctx context.Context, params *ListPosSessionsPa
 
 // OpenSession: Abrir un turno de caja
 //
-// Abre el turno de una caja con su fondo inicial, como «Abrir turno» en la caja. La llave cobra como la persona que la creó: necesita su permiso de Punto de venta y su RFC, y si esa persona es un cajero (Configurar caja › Cajeros y PIN), solo en sus cajas; una caja con PIN de cajero obligatorio solo la abre uno de sus cajeros. Su corte muestra quién lo abrió, marcado «vía API». En una empresa, un turno nuevo sigue su plan: sin un plan de pago, o si la sucursal pasa de las que cubre su Punto de venta, responde `403` `feature_not_in_plan`. Un turno ya abierto siempre se termina.
+// Abre el turno de una caja con su fondo inicial, como «Abrir caja» en el punto de venta. La llave cobra como la persona que la creó: necesita su permiso de Punto de venta y su RFC, y si esa persona es un cajero (Configurar caja › Cajeros y PIN), solo en sus cajas; una caja con PIN de cajero obligatorio solo la abre uno de sus cajeros. Su corte muestra quién lo abrió, marcado «vía API». En una empresa, un turno nuevo sigue su plan: sin un plan de pago, o si la sucursal pasa de las que cubre su Punto de venta, responde `403` `feature_not_in_plan`. Un turno ya abierto siempre se termina.
 //
 // POST /v1/pos/sessions
 //
