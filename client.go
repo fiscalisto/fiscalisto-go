@@ -31,10 +31,10 @@ import (
 )
 
 // Version del SDK, en el User-Agent.
-const Version = "0.1.244"
+const Version = "0.1.245"
 
 // APIVersion es la versión de la API para la que se hizo este SDK (cabecera Fiscalisto-Version).
-const APIVersion = "2026-12-23"
+const APIVersion = "2026-12-24"
 
 // DefaultBaseURL es la dirección de la API.
 const DefaultBaseURL = "https://api.fiscalisto.com"
