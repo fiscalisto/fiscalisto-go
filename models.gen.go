@@ -1187,6 +1187,8 @@ type ApplyAdvanceParams struct {
 	Series *string `json:"series,omitempty"`
 	// Observaciones que aparecen en el PDF (no van en el XML).
 	Notes *string `json:"notes,omitempty"`
+	// La referencia con la que su cliente debe pagar esta factura por transferencia, tal cual, hasta 40 caracteres (lo que cabe en el concepto de un SPEI). Sale en el PDF, en la página de la factura, en el portal y en los recordatorios, en vez de la referencia de la cuenta bancaria del emisor. No va en el XML. Solo en facturas de ingreso (type I).
+	PaymentReference *string `json:"payment_reference,omitempty"`
 	// Condiciones de pago (CondicionesDePago), hasta 1,000 caracteres sin «|»: «Crédito a 30 días», «50 % anticipo». Van en el XML y en el PDF; solo en ingresos y egresos. No cambian cuándo vence (due_date).
 	PaymentTerms *string `json:"payment_terms,omitempty"`
 	// Idioma del PDF: es (por omisión) o en.
@@ -2469,6 +2471,8 @@ type Balance struct {
 	UsePlanTimbres bool `json:"use_plan_timbres"`
 	// Los timbres del mes del plan de su empresa, que los RFC de la empresa (type own) usan antes que `available`; no se suman a `available`. null si la empresa no tiene un plan de paga con timbres al mes (Gratis o una prueba sin pagar). Con llaves de prueba trae los mismos que en producción, como `available`.
 	PlanTimbres *BalancePlanTimbres `json:"plan_timbres,omitempty"`
+	// El espacio para guardar CFDI de sus emisores conectados o creados con la API. Los RFC de su propia empresa usan la bóveda de su plan. null si la cuenta no tiene límite.
+	CFDIStorage *BalanceCFDIStorage `json:"cfdi_storage,omitempty"`
 	// Los paquetes con timbres, el que vence antes primero (en ese orden se usan).
 	Packs []BalancePack `json:"packs"`
 }
@@ -2481,6 +2485,26 @@ type BalanceAutoRecharge struct {
 	At int64 `json:"at"`
 	// Como máximo tantas compras al mes.
 	MaxPerMonth int64 `json:"max_per_month"`
+}
+
+// BalanceCFDIStorage: BalanceCFDIStorage.
+type BalanceCFDIStorage struct {
+	// Los CFDI que guardan sus emisores de producción y cuentan para el límite: los que subió o descargó del SAT. Lo timbrado con Fiscalisto no cuenta.
+	Stored int64 `json:"stored"`
+	// Cuántos puede guardar ahora: 100,000 por cada bloque, más lo que quede de los 50,000 gratis (se comparten entre las cuentas del mismo dueño).
+	Limit int64 `json:"limit"`
+	// Los bloques de 100,000 CFDI que tiene este mes.
+	Blocks int64 `json:"blocks"`
+	// El día en que se renuevan (AAAA-MM-DD), siempre el 1 del mes. null si no se va a renovar ninguno.
+	RenewsOn *string `json:"renews_on,omitempty"`
+	// Los bloques que se van a renovar ese día.
+	RenewalBlocks int64 `json:"renewal_blocks"`
+	// Lo que se cobrará ese día, en pesos con IVA.
+	RenewalTotal float64 `json:"renewal_total"`
+	// Si no se pudo cobrar la renovación de este mes: el último día (AAAA-MM-DD) en que sus bloques siguen contando. null si está pagada.
+	PaymentDue *string `json:"payment_due,omitempty"`
+	// Con el crecimiento automático encendido, hasta cuántos bloques al mes compra solo; 0 si está apagado.
+	AutoGrowMaxBlocks int64 `json:"auto_grow_max_blocks"`
 }
 
 // BalancePack: BalancePack.
@@ -6617,6 +6641,8 @@ type CreateInvoiceBatchParamsInvoice struct {
 	Series *string `json:"series,omitempty"`
 	// Observaciones que aparecen en el PDF (no van en el XML).
 	Notes *string `json:"notes,omitempty"`
+	// La referencia con la que su cliente debe pagar esta factura por transferencia, tal cual, hasta 40 caracteres (lo que cabe en el concepto de un SPEI). Sale en el PDF, en la página de la factura, en el portal y en los recordatorios, en vez de la referencia de la cuenta bancaria del emisor. No va en el XML. Solo en facturas de ingreso (type I).
+	PaymentReference *string `json:"payment_reference,omitempty"`
 	// Condiciones de pago (CondicionesDePago), hasta 1,000 caracteres sin «|»: «Crédito a 30 días», «50 % anticipo». Van en el XML y en el PDF; solo en ingresos y egresos. No cambian cuándo vence (due_date).
 	PaymentTerms *string `json:"payment_terms,omitempty"`
 	// Idioma del PDF: es (por omisión) o en.
@@ -8131,6 +8157,8 @@ type CreateRecurringInvoiceParamsInvoice struct {
 	Series *string `json:"series,omitempty"`
 	// Observaciones que aparecen en el PDF (no van en el XML).
 	Notes *string `json:"notes,omitempty"`
+	// La referencia con la que su cliente debe pagar esta factura por transferencia, tal cual, hasta 40 caracteres (lo que cabe en el concepto de un SPEI). Sale en el PDF, en la página de la factura, en el portal y en los recordatorios, en vez de la referencia de la cuenta bancaria del emisor. No va en el XML. Solo en facturas de ingreso (type I).
+	PaymentReference *string `json:"payment_reference,omitempty"`
 	// Condiciones de pago (CondicionesDePago), hasta 1,000 caracteres sin «|»: «Crédito a 30 días», «50 % anticipo». Van en el XML y en el PDF; solo en ingresos y egresos. No cambian cuándo vence (due_date).
 	PaymentTerms *string `json:"payment_terms,omitempty"`
 	// Idioma del PDF: es (por omisión) o en.
@@ -15879,6 +15907,8 @@ type Invoice struct {
 	PaymentTerms *string `json:"payment_terms,omitempty"`
 	// Nota para el cliente: sale en el PDF, no en el XML. Se cambia después de timbrar con POST /v1/invoices/{id} (el XML no cambia; el siguiente PDF ya la lleva).
 	Notes *string `json:"notes,omitempty"`
+	// La referencia de pago propia de esta factura; null: usa la de la cuenta bancaria del emisor. Se cambia después de timbrar con POST /v1/invoices/{id}.
+	PaymentReference *string `json:"payment_reference,omitempty"`
 	// Moneda, clave ISO 4217 de c_Moneda (MXN, USD, EUR…). Por omisión MXN.
 	Currency string `json:"currency"`
 	// Tipo de cambio a pesos (TipoCambio). Obligatorio si la moneda no es MXN; use el del DOF del día anterior.
@@ -15969,6 +15999,8 @@ type InvoiceAdvanceApplication struct {
 	Method string `json:"method"`
 	// Los otros anticipos de la misma factura (los de additional_advances), en el orden en que se mandaron.
 	AdditionalAdvances []InvoiceAdvanceApplicationAdditionalAdvance `json:"additional_advances,omitempty"`
+	// Solo con remanente y varios anticipos, y solo si hizo falta: los centavos que se movió el descuento de los conceptos de una tasa para que el total de la factura cuadre, a lo más uno por anticipo. El saldo de cada anticipo no cambia.
+	DiscountAdjustments []InvoiceAdvanceApplicationDiscountAdjustment `json:"discount_adjustments,omitempty"`
 }
 
 // InvoiceAdvanceApplicationAdditionalAdvance: InvoiceAdvanceApplicationAdditionalAdvance.
@@ -16031,6 +16063,16 @@ type InvoiceAdvanceApplicationAppliedInInvoice struct {
 	Total float64 `json:"total"`
 	// Moneda, clave ISO 4217 de c_Moneda (MXN, USD, EUR…). Por omisión MXN.
 	Currency string `json:"currency"`
+}
+
+// InvoiceAdvanceApplicationDiscountAdjustment: InvoiceAdvanceApplicationDiscountAdjustment.
+type InvoiceAdvanceApplicationDiscountAdjustment struct {
+	// La tasa de los conceptos.
+	//
+	// Valores: 0.16, 0.08.
+	IVA string `json:"iva"`
+	// Cuánto más se descontó que la suma de los anticipos antes de impuestos; negativo si fue menos.
+	Amount float64 `json:"amount"`
 }
 
 // InvoiceBatch: Un lote de hasta 1,000 facturas timbradas en segundo plano.
@@ -16231,6 +16273,8 @@ type InvoiceCreate struct {
 	Series *string `json:"series,omitempty"`
 	// Observaciones que aparecen en el PDF (no van en el XML).
 	Notes *string `json:"notes,omitempty"`
+	// La referencia con la que su cliente debe pagar esta factura por transferencia, tal cual, hasta 40 caracteres (lo que cabe en el concepto de un SPEI). Sale en el PDF, en la página de la factura, en el portal y en los recordatorios, en vez de la referencia de la cuenta bancaria del emisor. No va en el XML. Solo en facturas de ingreso (type I).
+	PaymentReference *string `json:"payment_reference,omitempty"`
 	// Condiciones de pago (CondicionesDePago), hasta 1,000 caracteres sin «|»: «Crédito a 30 días», «50 % anticipo». Van en el XML y en el PDF; solo en ingresos y egresos. No cambian cuándo vence (due_date).
 	PaymentTerms *string `json:"payment_terms,omitempty"`
 	// Idioma del PDF: es (por omisión) o en.
@@ -18027,6 +18071,8 @@ type InvoicePreviewAdvanceApplication struct {
 	AmountDue float64 `json:"amount_due"`
 	// Los otros anticipos de la misma factura, en el orden en que se mandaron.
 	AdditionalAdvances []InvoicePreviewAdvanceApplicationAdditionalAdvance `json:"additional_advances,omitempty"`
+	// Solo con remanente y varios anticipos, y solo si hizo falta: los centavos que se movió el descuento de los conceptos de una tasa para que el total de la factura cuadre, a lo más uno por anticipo. El saldo de cada anticipo no cambia.
+	DiscountAdjustments []InvoicePreviewAdvanceApplicationDiscountAdjustment `json:"discount_adjustments,omitempty"`
 }
 
 // InvoicePreviewAdvanceApplicationAdditionalAdvance: InvoicePreviewAdvanceApplicationAdditionalAdvance.
@@ -18081,6 +18127,16 @@ type InvoicePreviewAdvanceApplicationAppliedInInvoice struct {
 	Total float64 `json:"total"`
 	// Moneda, clave ISO 4217 de c_Moneda (MXN, USD, EUR…). Por omisión MXN.
 	Currency string `json:"currency"`
+}
+
+// InvoicePreviewAdvanceApplicationDiscountAdjustment: InvoicePreviewAdvanceApplicationDiscountAdjustment.
+type InvoicePreviewAdvanceApplicationDiscountAdjustment struct {
+	// La tasa de los conceptos.
+	//
+	// Valores: 0.16, 0.08.
+	IVA string `json:"iva"`
+	// Cuánto más se descontó que la suma de los anticipos antes de impuestos; negativo si fue menos.
+	Amount float64 `json:"amount"`
 }
 
 // InvoicePreviewCustomer: Cliente (Receptor): el id de uno de su catálogo (cus_…) o sus datos en un objeto.
@@ -18279,9 +18335,9 @@ type InvoiceUploadFile struct {
 
 // InvoiceUploadFileError: InvoiceUploadFileError.
 type InvoiceUploadFileError struct {
-	// other_tax_id (ni la emitió ni la recibió este emisor), access_denied (es de otro RFC de la empresa, o quien creó la llave no ve las facturas de ese lado), not_stamped (sin folio fiscal), not_cfdi, unreadable, unsupported_version, too_large, cfdi_limit_reached (se llenó el límite de CFDI del plan) o try_again (no se pudo revisar ese límite: vuelva a mandarla).
+	// other_tax_id (ni la emitió ni la recibió este emisor), access_denied (es de otro RFC de la empresa, o quien creó la llave no ve las facturas de ese lado), not_stamped (sin folio fiscal), not_cfdi, unreadable, unsupported_version, too_large, cfdi_limit_reached (se llenó el espacio para guardar CFDI de la cuenta o del plan), issuer_storage_full (el emisor llegó a su tope técnico) o try_again (no se pudo revisar ese límite: vuelva a mandarla).
 	//
-	// Valores: too_large, not_cfdi, not_stamped, unreadable, unsupported_version, other_tax_id, access_denied, cfdi_limit_reached, try_again.
+	// Valores: too_large, not_cfdi, not_stamped, unreadable, unsupported_version, other_tax_id, access_denied, cfdi_limit_reached, issuer_storage_full, try_again.
 	Code string `json:"code"`
 	// Qué pasó y cómo corregirlo, para una persona.
 	Message string `json:"message"`
@@ -18347,6 +18403,38 @@ type Issuer struct {
 	ArchivedAt *string `json:"archived_at,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
 	Metadata map[string]string `json:"metadata"`
+}
+
+// IssuerBankAccounts: Dónde le pagan a un emisor por transferencia: lo que sale en el PDF y en la página de sus facturas.
+type IssuerBankAccounts struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Cómo se agrupan los dígitos para leer la CLABE en el PDF.
+	//
+	// Valores: cuenta, tarjeta, tercias, partes.
+	CLABEGrouping string `json:"clabe_grouping"`
+	// Sus cuentas, en el orden en que se muestran.
+	Accounts []IssuerBankAccountsAccount `json:"accounts"`
+}
+
+// IssuerBankAccountsAccount: IssuerBankAccountsAccount.
+type IssuerBankAccountsAccount struct {
+	// La CLABE, 18 dígitos sin espacios.
+	CLABE string `json:"clabe"`
+	// El banco como sale en el PDF.
+	BankName *string `json:"bank_name,omitempty"`
+	// A nombre de quién va la transferencia; null: la razón social del emisor.
+	Beneficiary *string `json:"beneficiary,omitempty"`
+	// Qué escribe el cliente en la transferencia, con sus variables sin llenar ({folio}); null: la serie y folio de cada factura.
+	Reference *string `json:"reference,omitempty"`
+	// Si se imprime en el PDF.
+	OnPDF bool `json:"on_pdf"`
+	// Si lleva el logo del banco en el PDF.
+	ShowLogo bool `json:"show_logo"`
 }
 
 // IssuerBranding: Cómo se ven los documentos de un emisor: nombre comercial, estilo y color del PDF, y logo.
@@ -19125,7 +19213,7 @@ type ListEventsParams struct {
 	EndingBefore *string `json:"ending_before,omitempty"`
 	// Solo de este tipo (invoice.stamped), o todos los de un recurso con un comodín (invoice.*).
 	//
-	// Valores: invoice.stamped, invoice.failed, invoice.canceled, invoice.cancellation_pending, invoice.cancellation_rejected, invoice.cancellation_failed, invoice.paid, invoice.partially_paid, invoice.email_bounced, invoice.email_complained, invoice.draft_created, invoice.draft_updated, invoice.draft_deleted, retention.stamped, retention.failed, retention.canceled, invoice_batch.completed, payroll_batch.completed, retention_batch.completed, idse_lote.processed, idse_submission.failed, idse_emision.ready, idse_connection.failed, customer.created, customer.updated, customer.deleted, product.created, product.updated, product.deleted, customer_data_request.completed, sat_download.completed, sat_download.failed, sat_declaration.created, sat_declaration.updated, sat_refresh.completed, sat_refresh.failed, pos.shift_closed, ticket.invoiced, ticket.included_in_global, recurring_invoice.failed, quote.viewed, quote.accepted, quote.changes_requested, quote.rejected, quote.withdrawn, sales_order.confirmed, sales_order.customer_confirmed, sales_order.delivered, sales_order.paid, sales_order.canceled, purchase_order.created, purchase_order.approved, purchase_order.rejected, purchase_order.sent, purchase_order.partially_received, purchase_order.received, purchase_order.paid, purchase_order.closed, purchase_order.canceled, supplier_invoice.received, supplier_invoice.approved, supplier_invoice.rejected, supplier_invoice.scheduled, supplier_invoice.paid, portal_supplier.approved, payout.approved, payout.paid, payout.partially_paid, payout.failed, payout.canceled, payout_transfer.succeeded, payout_transfer.failed, payout_transfer.returned, issuer.ready, balance.low, usage.high, test_clock.ready, rule.matched, invoice.*, invoice_batch.*, payroll_batch.*, retention_batch.*, idse_lote.*, idse_submission.*, idse_emision.*, idse_connection.*, recurring_invoice.*, quote.*, sales_order.*, purchase_order.*, supplier_invoice.*, portal_supplier.*, payout.*, payout_transfer.*, pos.*, ticket.*, retention.*, customer.*, product.*, customer_data_request.*, sat_download.*, sat_declaration.*, sat_refresh.*, issuer.*, balance.*, usage.*, test_clock.*, rule.*.
+	// Valores: invoice.stamped, invoice.failed, invoice.canceled, invoice.cancellation_pending, invoice.cancellation_rejected, invoice.cancellation_failed, invoice.paid, invoice.partially_paid, invoice.email_bounced, invoice.email_complained, invoice.draft_created, invoice.draft_updated, invoice.draft_deleted, retention.stamped, retention.failed, retention.canceled, invoice_batch.completed, payroll_batch.completed, retention_batch.completed, idse_lote.processed, idse_submission.failed, idse_emision.ready, idse_connection.failed, customer.created, customer.updated, customer.deleted, product.created, product.updated, product.deleted, customer_data_request.completed, sat_download.completed, sat_download.failed, sat_declaration.created, sat_declaration.updated, sat_refresh.completed, sat_refresh.failed, pos.shift_closed, ticket.invoiced, ticket.included_in_global, recurring_invoice.failed, quote.viewed, quote.accepted, quote.changes_requested, quote.rejected, quote.withdrawn, sales_order.confirmed, sales_order.customer_confirmed, sales_order.delivered, sales_order.paid, sales_order.canceled, purchase_order.created, purchase_order.approved, purchase_order.rejected, purchase_order.sent, purchase_order.partially_received, purchase_order.received, purchase_order.paid, purchase_order.closed, purchase_order.canceled, supplier_invoice.received, supplier_invoice.approved, supplier_invoice.rejected, supplier_invoice.scheduled, supplier_invoice.paid, portal_supplier.approved, payout.approved, payout.paid, payout.partially_paid, payout.failed, payout.canceled, payout_transfer.succeeded, payout_transfer.failed, payout_transfer.returned, issuer.ready, balance.low, storage.high, usage.high, test_clock.ready, rule.matched, invoice.*, invoice_batch.*, payroll_batch.*, retention_batch.*, idse_lote.*, idse_submission.*, idse_emision.*, idse_connection.*, recurring_invoice.*, quote.*, sales_order.*, purchase_order.*, supplier_invoice.*, portal_supplier.*, payout.*, payout_transfer.*, pos.*, ticket.*, retention.*, customer.*, product.*, customer_data_request.*, sat_download.*, sat_declaration.*, sat_refresh.*, issuer.*, balance.*, storage.*, usage.*, test_clock.*, rule.*.
 	Type *string `json:"type,omitempty"`
 	// Solo los de este objeto (inv_…, ret_…, bat_…).
 	Object *string `json:"object,omitempty"`
@@ -24619,6 +24707,8 @@ type PreviewApplyAdvanceParams struct {
 	Series *string `json:"series,omitempty"`
 	// Observaciones que aparecen en el PDF (no van en el XML).
 	Notes *string `json:"notes,omitempty"`
+	// La referencia con la que su cliente debe pagar esta factura por transferencia, tal cual, hasta 40 caracteres (lo que cabe en el concepto de un SPEI). Sale en el PDF, en la página de la factura, en el portal y en los recordatorios, en vez de la referencia de la cuenta bancaria del emisor. No va en el XML. Solo en facturas de ingreso (type I).
+	PaymentReference *string `json:"payment_reference,omitempty"`
 	// Condiciones de pago (CondicionesDePago), hasta 1,000 caracteres sin «|»: «Crédito a 30 días», «50 % anticipo». Van en el XML y en el PDF; solo en ingresos y egresos. No cambian cuándo vence (due_date).
 	PaymentTerms *string `json:"payment_terms,omitempty"`
 	// Idioma del PDF: es (por omisión) o en.
@@ -28531,6 +28621,10 @@ type SATDownload struct {
 	//
 	// Valores: sat_unavailable, sat_refused, account, internal.
 	ErrorCause *string `json:"error_cause,omitempty"`
+	// El motivo en una clave, cuando la solución es suya: cfdi_limit_reached (no cabe completa en su espacio para CFDI), issuer_storage_full (el emisor llegó a su tope técnico), too_many_cfdis (el periodo pasa de 200,000 CFDI: pida menos días) o insufficient_balance (faltan timbres para su tamaño). null en los demás casos.
+	//
+	// Valores: cfdi_limit_reached, issuer_storage_full, too_many_cfdis, insufficient_balance.
+	ErrorCode *string `json:"error_code,omitempty"`
 	// Cuándo se pidió.
 	CreatedAt *string `json:"created_at,omitempty"`
 	// Cuándo terminó, o null.
@@ -32017,7 +32111,7 @@ type TestRuleParams struct {
 type TestWebhookEndpointParams struct {
 	// El evento a mandar. Por omisión invoice.stamped.
 	//
-	// Valores: invoice.stamped, invoice.failed, invoice.canceled, invoice.cancellation_pending, invoice.cancellation_rejected, invoice.cancellation_failed, invoice.paid, invoice.partially_paid, invoice.email_bounced, invoice.email_complained, invoice.draft_created, invoice.draft_updated, invoice.draft_deleted, retention.stamped, retention.failed, retention.canceled, invoice_batch.completed, payroll_batch.completed, retention_batch.completed, idse_lote.processed, idse_submission.failed, idse_emision.ready, idse_connection.failed, customer.created, customer.updated, customer.deleted, product.created, product.updated, product.deleted, customer_data_request.completed, sat_download.completed, sat_download.failed, sat_declaration.created, sat_declaration.updated, sat_refresh.completed, sat_refresh.failed, pos.shift_closed, ticket.invoiced, ticket.included_in_global, recurring_invoice.failed, quote.viewed, quote.accepted, quote.changes_requested, quote.rejected, quote.withdrawn, sales_order.confirmed, sales_order.customer_confirmed, sales_order.delivered, sales_order.paid, sales_order.canceled, purchase_order.created, purchase_order.approved, purchase_order.rejected, purchase_order.sent, purchase_order.partially_received, purchase_order.received, purchase_order.paid, purchase_order.closed, purchase_order.canceled, supplier_invoice.received, supplier_invoice.approved, supplier_invoice.rejected, supplier_invoice.scheduled, supplier_invoice.paid, portal_supplier.approved, payout.approved, payout.paid, payout.partially_paid, payout.failed, payout.canceled, payout_transfer.succeeded, payout_transfer.failed, payout_transfer.returned, issuer.ready, balance.low, usage.high, test_clock.ready, rule.matched.
+	// Valores: invoice.stamped, invoice.failed, invoice.canceled, invoice.cancellation_pending, invoice.cancellation_rejected, invoice.cancellation_failed, invoice.paid, invoice.partially_paid, invoice.email_bounced, invoice.email_complained, invoice.draft_created, invoice.draft_updated, invoice.draft_deleted, retention.stamped, retention.failed, retention.canceled, invoice_batch.completed, payroll_batch.completed, retention_batch.completed, idse_lote.processed, idse_submission.failed, idse_emision.ready, idse_connection.failed, customer.created, customer.updated, customer.deleted, product.created, product.updated, product.deleted, customer_data_request.completed, sat_download.completed, sat_download.failed, sat_declaration.created, sat_declaration.updated, sat_refresh.completed, sat_refresh.failed, pos.shift_closed, ticket.invoiced, ticket.included_in_global, recurring_invoice.failed, quote.viewed, quote.accepted, quote.changes_requested, quote.rejected, quote.withdrawn, sales_order.confirmed, sales_order.customer_confirmed, sales_order.delivered, sales_order.paid, sales_order.canceled, purchase_order.created, purchase_order.approved, purchase_order.rejected, purchase_order.sent, purchase_order.partially_received, purchase_order.received, purchase_order.paid, purchase_order.closed, purchase_order.canceled, supplier_invoice.received, supplier_invoice.approved, supplier_invoice.rejected, supplier_invoice.scheduled, supplier_invoice.paid, portal_supplier.approved, payout.approved, payout.paid, payout.partially_paid, payout.failed, payout.canceled, payout_transfer.succeeded, payout_transfer.failed, payout_transfer.returned, issuer.ready, balance.low, storage.high, usage.high, test_clock.ready, rule.matched.
 	Type *string `json:"type,omitempty"`
 }
 
@@ -33705,6 +33799,8 @@ type UpdateInvoiceParams struct {
 	Series *string `json:"series,omitempty"`
 	// Observaciones que aparecen en el PDF (no van en el XML).
 	Notes *string `json:"notes,omitempty"`
+	// La referencia con la que su cliente debe pagar esta factura por transferencia, tal cual, hasta 40 caracteres (lo que cabe en el concepto de un SPEI). Sale en el PDF, en la página de la factura, en el portal y en los recordatorios, en vez de la referencia de la cuenta bancaria del emisor. No va en el XML. Solo en facturas de ingreso (type I).
+	PaymentReference *string `json:"payment_reference,omitempty"`
 	// Condiciones de pago (CondicionesDePago), hasta 1,000 caracteres sin «|»: «Crédito a 30 días», «50 % anticipo». Van en el XML y en el PDF; solo en ingresos y egresos. No cambian cuándo vence (due_date).
 	PaymentTerms *string `json:"payment_terms,omitempty"`
 	// Idioma del PDF: es (por omisión) o en.
@@ -34941,6 +35037,32 @@ type UpdateInvoiceParamsServicioParcialProperty struct {
 	Zip string `json:"zip"`
 }
 
+// UpdateIssuerBankAccountsParams: los campos de «Cambiar las cuentas bancarias».
+type UpdateIssuerBankAccountsParams struct {
+	// Todas las cuentas del emisor, en el orden en que se muestran (hasta 6). Reemplaza la lista: la que no mande se quita, y [] las quita todas.
+	Accounts []UpdateIssuerBankAccountsParamsAccount `json:"accounts"`
+	// Cómo se agrupan los dígitos para leer la CLABE en el PDF: cuenta (012 180 0012 3456 7899), tarjeta (de 4 en 4), tercias (de 3 en 3) o partes (banco, plaza, cuenta y verificador). Si no la manda se queda como está; null vuelve a cuenta.
+	//
+	// Valores: cuenta, tarjeta, tercias, partes.
+	CLABEGrouping *string `json:"clabe_grouping,omitempty"`
+}
+
+// UpdateIssuerBankAccountsParamsAccount: UpdateIssuerBankAccountsParamsAccount.
+type UpdateIssuerBankAccountsParamsAccount struct {
+	// La CLABE interbancaria, 18 dígitos (con o sin espacios). Se revisa su dígito verificador.
+	CLABE string `json:"clabe"`
+	// El banco como sale en el PDF. Si no lo manda, el de la CLABE; null: sin nombre.
+	BankName *string `json:"bank_name,omitempty"`
+	// A nombre de quién va la transferencia. null o sin mandarlo: la razón social del emisor.
+	Beneficiary *string `json:"beneficiary,omitempty"`
+	// Qué escribe su cliente en la transferencia. null o sin mandarla: la serie y folio de cada factura. Puede llevar {serie-folio}, {folio} y {rfc-cliente}, que se llenan con los de cada factura («Pago {folio}»). Una factura con payment_reference usa la suya.
+	Reference *string `json:"reference,omitempty"`
+	// Imprimirla en el PDF de sus facturas (hasta 3 cuentas). Sale cuando la forma de pago es 03 (transferencia) o 99 (por definir).
+	OnPDF *bool `json:"on_pdf,omitempty"`
+	// Con el logo del banco en el PDF, si lo tenemos.
+	ShowLogo *bool `json:"show_logo,omitempty"`
+}
+
 // UpdateIssuerBrandingParams: los campos de «Cambiar el diseño del PDF».
 type UpdateIssuerBrandingParams struct {
 	// Su nombre comercial, si se presenta con otra marca: va en grande en el PDF, en el correo y en la página de la factura. null: la razón social.
@@ -35903,6 +36025,8 @@ type UpdateRecurringInvoiceParamsInvoice struct {
 	Series *string `json:"series,omitempty"`
 	// Observaciones que aparecen en el PDF (no van en el XML).
 	Notes *string `json:"notes,omitempty"`
+	// La referencia con la que su cliente debe pagar esta factura por transferencia, tal cual, hasta 40 caracteres (lo que cabe en el concepto de un SPEI). Sale en el PDF, en la página de la factura, en el portal y en los recordatorios, en vez de la referencia de la cuenta bancaria del emisor. No va en el XML. Solo en facturas de ingreso (type I).
+	PaymentReference *string `json:"payment_reference,omitempty"`
 	// Condiciones de pago (CondicionesDePago), hasta 1,000 caracteres sin «|»: «Crédito a 30 días», «50 % anticipo». Van en el XML y en el PDF; solo en ingresos y egresos. No cambian cuándo vence (due_date).
 	PaymentTerms *string `json:"payment_terms,omitempty"`
 	// Idioma del PDF: es (por omisión) o en.

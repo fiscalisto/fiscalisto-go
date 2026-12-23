@@ -850,6 +850,36 @@ func (s *IssuersService) UpdateBranding(ctx context.Context, id string, params *
 	return out, nil
 }
 
+// GetBankAccounts: Ver las cuentas bancarias
+//
+// Dónde le pagan al emisor por transferencia: el banco, la CLABE, el beneficiario y la referencia que salen en el PDF y en la página de sus facturas. Es lo mismo que Ajustes › Cuentas bancarias en la app.
+//
+// GET /v1/issuers/{id}/bank_accounts
+//
+// https://fiscalisto.com/docs/api/referencia/emisores/get-issuer-bank-accounts
+func (s *IssuersService) GetBankAccounts(ctx context.Context, id string, opts ...RequestOption) (*IssuerBankAccounts, error) {
+	out := new(IssuerBankAccounts)
+	if err := s.c.do(ctx, "GET", "/v1/issuers/"+url.PathEscape(id)+"/bank_accounts", nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// UpdateBankAccounts: Cambiar las cuentas bancarias
+//
+// Reemplaza las cuentas donde le pagan al emisor: mande la lista completa, en el orden en que se muestran. Se ven en el siguiente PDF que pida, también de lo ya timbrado. En producción avisamos por correo a los administradores de su cuenta cuando cambia la CLABE, el banco o el beneficiario, y queda en Desarrolladores › Actividad. En un RFC de su propia empresa, agregar una CLABE o cambiar su banco o beneficiario se hace en la app (403 bank_account_requires_app). En pruebas, los emisores comparten el RFC del SAT pero cada uno guarda sus cuentas.
+//
+// POST /v1/issuers/{id}/bank_accounts
+//
+// https://fiscalisto.com/docs/api/referencia/emisores/update-issuer-bank-accounts
+func (s *IssuersService) UpdateBankAccounts(ctx context.Context, id string, params *UpdateIssuerBankAccountsParams, opts ...RequestOption) (*IssuerBankAccounts, error) {
+	out := new(IssuerBankAccounts)
+	if err := s.c.do(ctx, "POST", "/v1/issuers/"+url.PathEscape(id)+"/bank_accounts", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // UploadLogo: Subir el logo
 //
 // El logo del emisor (PNG o JPG de hasta 1 MB, en base64): va en sus PDF, sus correos y la página de la factura que ve su cliente. Reemplaza el anterior.
@@ -8785,7 +8815,7 @@ type SatDownloadsService struct{ c *Client }
 
 // Create: Pedirle al SAT las facturas de un emisor
 //
-// La descarga masiva del SAT: las facturas que el emisor recibió (o emitió) en un periodo de hasta un año, con su XML. Contesta 202 de inmediato; el SAT tarda de minutos a horas y al terminar llega sat_download.completed (o sat_download.failed) y las facturas quedan en GET /v1/sat_invoices. En producción necesita la e.firma guardada del emisor; en pruebas no se le pregunta al SAT: la descarga trae facturas de ejemplo al instante. En producción usa 1 timbre por cada 100 CFDI que trae (al menos 1). Si el SAT rechaza la solicitud inicial, se devuelven el timbre y la descarga del límite diario. Si la acepta, conserva el cargo aunque falle al prepararla.
+// La descarga masiva del SAT: las facturas que el emisor recibió (o emitió) en un periodo de hasta un año, con su XML. Contesta 202 de inmediato; el SAT tarda de minutos a horas y al terminar llega sat_download.completed (o sat_download.failed) y las facturas quedan en GET /v1/sat_invoices. En producción necesita la e.firma guardada del emisor; en pruebas no se le pregunta al SAT: la descarga trae facturas de ejemplo al instante. En producción usa 1 timbre por cada 100 CFDI que trae (al menos 1). Si el SAT rechaza la solicitud inicial, se devuelven el timbre y la descarga del límite diario. Si la acepta, conserva el cargo aunque falle al prepararla, salvo que no quepa completa en su espacio para CFDI o pase del máximo del SAT (200,000 por solicitud): entonces no se descarga nada, se devuelven los timbres y error_code dice por qué.
 //
 // POST /v1/sat_downloads
 //

@@ -159,6 +159,22 @@
 		"java": "issuers.updateBranding",
 		"ruby": "issuers.update_branding"
 	},
+	"GET /v1/issuers/{id}/bank_accounts": {
+		"python": "issuers.get_bank_accounts",
+		"php": "issuers->getBankAccounts",
+		"dotnet": "Issuers.GetBankAccountsAsync",
+		"go": "Issuers.GetBankAccounts",
+		"java": "issuers.getBankAccounts",
+		"ruby": "issuers.get_bank_accounts"
+	},
+	"POST /v1/issuers/{id}/bank_accounts": {
+		"python": "issuers.update_bank_accounts",
+		"php": "issuers->updateBankAccounts",
+		"dotnet": "Issuers.UpdateBankAccountsAsync",
+		"go": "Issuers.UpdateBankAccounts",
+		"java": "issuers.updateBankAccounts",
+		"ruby": "issuers.update_bank_accounts"
+	},
 	"GET /v1/schedule_settings": {
 		"python": "schedule_settings.get",
 		"php": "scheduleSettings->get",
