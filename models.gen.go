@@ -5815,7 +5815,7 @@ type CreateCustomerDataRequestParams struct {
 	Reference *string `json:"reference,omitempty"`
 	// Una línea que el cliente ve arriba del formulario: para qué son sus datos.
 	Description *string `json:"description,omitempty"`
-	// Días que la liga sirve, de 1 a 60. Por omisión 60.
+	// Días que el enlace sirve, de 1 a 60. Por omisión 60.
 	ExpiresInDays *int64 `json:"expires_in_days,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
 	Metadata map[string]string `json:"metadata,omitempty"`
@@ -6517,11 +6517,11 @@ type CreateInvoiceShareLinkParams struct {
 	Days *int64 `json:"days,omitempty"`
 }
 
-// CreateIssuerOnboardingLinkParams: los campos de «Crear una liga de alta».
+// CreateIssuerOnboardingLinkParams: los campos de «Crear un enlace de alta».
 type CreateIssuerOnboardingLinkParams struct {
 	// A dónde regresa el botón al terminar, por ejemplo la página de su plataforma donde su cliente sigue. Sin ella, la página solo dice que ya terminó.
 	ReturnURL *string `json:"return_url,omitempty"`
-	// Horas que la liga sirve, de 1 a 168 (7 días). Por omisión 24.
+	// Horas que el enlace sirve, de 1 a 168 (7 días). Por omisión 24.
 	ExpiresInHours *int64 `json:"expires_in_hours,omitempty"`
 	// true para que la página también guarde (cifrada) la e.firma de su cliente, con su autorización, y pueda pedir al SAT sus facturas (POST /v1/sat_downloads), sus declaraciones (/v1/sat_declarations), su opinión de cumplimiento, constancia y buzón tributario. Sin esto la e.firma solo firma el contrato con el PAC y no se guarda.
 	KeepEfirma *bool `json:"keep_efirma,omitempty"`
@@ -7317,7 +7317,7 @@ type CreatePosSaleParams struct {
 	LoyaltyAccountID *string `json:"loyalty_account_id,omitempty"`
 	// Puntos a canjear como descuento.
 	LoyaltyRedeemPoints *int64 `json:"loyalty_redeem_points,omitempty"`
-	// Manda el ticket a este correo con su liga para facturarlo. En pruebas solo a las personas de su cuenta.
+	// Manda el ticket a este correo con su enlace para facturarlo. En pruebas solo a las personas de su cuenta.
 	ReceiptEmail *string `json:"receipt_email,omitempty"`
 }
 
@@ -7635,7 +7635,7 @@ type CreatePurchaseReceiptParams struct {
 	//
 	// Valores: image/jpeg, image/png, image/webp, application/pdf.
 	FileType string `json:"file_type"`
-	// Lo que dice el código QR del ticket, si ya lo leyó (suele ser la liga del portal).
+	// Lo que dice el código QR del ticket, si ya lo leyó (suele ser el enlace del portal).
 	QrText *string `json:"qr_text,omitempty"`
 	// El nombre de la tienda.
 	StoreName *string `json:"store_name,omitempty"`
@@ -7653,7 +7653,7 @@ type CreatePurchaseReceiptParams struct {
 	Folio *string `json:"folio,omitempty"`
 	// Otros datos que pide el portal de la tienda (Web ID, sucursal, caja…), hasta 8.
 	Fields []CreatePurchaseReceiptParamsField `json:"fields,omitempty"`
-	// La dirección del portal de facturación de la tienda (o la liga de autofactura de su QR).
+	// La dirección del portal de facturación de la tienda (o el enlace de autofactura de su QR).
 	PortalURL *string `json:"portal_url,omitempty"`
 	// El correo de facturación de la tienda.
 	StoreEmail *string `json:"store_email,omitempty"`
@@ -10343,7 +10343,7 @@ type CustomerCollection struct {
 	OnlinePayments string `json:"online_payments"`
 }
 
-// CustomerDataRequest: Una liga para que un cliente dé sus datos fiscales.
+// CustomerDataRequest: Un enlace para que un cliente dé sus datos fiscales.
 type CustomerDataRequest struct {
 	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
 	ID string `json:"id"`
@@ -10353,17 +10353,17 @@ type CustomerDataRequest struct {
 	Object string `json:"object"`
 	// El emisor que le va a facturar.
 	Issuer string `json:"issuer"`
-	// open (la liga espera), completed (el cliente mandó sus datos), expired (venció) o canceled.
+	// open (el enlace espera), completed (el cliente mandó sus datos), expired (venció) o canceled.
 	//
 	// Valores: open, completed, expired, canceled.
 	Status string `json:"status"`
-	// La liga para su cliente, en fiscalisto.com. null cuando ya no está abierta.
+	// El enlace para su cliente, en fiscalisto.com. null cuando ya no está abierto.
 	URL *string `json:"url,omitempty"`
 	// Su id para este cliente o pedido.
 	Reference *string `json:"reference,omitempty"`
 	// Lo que el cliente ve arriba del formulario.
 	Description *string `json:"description,omitempty"`
-	// Cuándo deja de servir la liga.
+	// Cuándo deja de servir el enlace.
 	ExpiresAt *string `json:"expires_at,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
 	Metadata map[string]string `json:"metadata"`
@@ -17829,7 +17829,7 @@ type IssuerList struct {
 	URL string `json:"url"`
 }
 
-// IssuerOnboardingLink: Una liga para que el dueño de un emisor suba su CSD y firme con su e.firma (y, con keep_efirma, la guarde para consultar el SAT).
+// IssuerOnboardingLink: Un enlace para que el dueño de un emisor suba su CSD y firme con su e.firma (y, con keep_efirma, la guarde para consultar el SAT).
 type IssuerOnboardingLink struct {
 	// Qué tipo de objeto es («invoice», «customer»…).
 	Object string `json:"object"`
@@ -17845,7 +17845,7 @@ type IssuerOnboardingLink struct {
 	KeepEfirma bool `json:"keep_efirma"`
 	// La página pide solo la e.firma, sin el CSD (para consultar el SAT).
 	EfirmaOnly bool `json:"efirma_only"`
-	// Cuándo deja de servir la liga. Pida otra cuando quiera.
+	// Cuándo deja de servir el enlace. Pida otro cuando quiera.
 	ExpiresAt *string `json:"expires_at,omitempty"`
 	// Cuándo se creó.
 	CreatedAt *string `json:"created_at,omitempty"`
@@ -21203,7 +21203,7 @@ type OrgChartPeopleItem struct {
 	Title *string `json:"title,omitempty"`
 }
 
-// PartnerClient: Un cliente que llegó con su liga o su código: solo su alias, nunca su nombre, RFC ni correo.
+// PartnerClient: Un cliente que llegó con su enlace o su código: solo su alias, nunca su nombre, RFC ni correo.
 type PartnerClient struct {
 	// El id de la atribución (pat_…): identifica al cliente en esta API sin revelar quién es.
 	ID string `json:"id"`
@@ -21215,13 +21215,13 @@ type PartnerClient struct {
 	//
 	// Valores: pending_first_payment, locked, disqualified.
 	Status string `json:"status"`
-	// Cómo llegó: link (su liga), code_signup (su código al registrarse), code_checkout (su código al pagar) o manual_operator (lo asignó Fiscalisto).
+	// Cómo llegó: link (su enlace), code_signup (su código al registrarse), code_checkout (su código al pagar) o manual_operator (lo asignó Fiscalisto).
 	//
 	// Valores: link, code_signup, code_checkout, manual_operator.
 	Source string `json:"source"`
 	// El porcentaje de comisión de este cliente, fijado en su primer pago, en puntos base (2500 = 25 %).
 	RateBps int64 `json:"rate_bps"`
-	// Cuándo llegó con su liga o su código, ISO 8601.
+	// Cuándo llegó con su enlace o su código, ISO 8601.
 	AttributedAt string `json:"attributed_at"`
 	// Cuándo hizo su primer pago, o null si aún no paga.
 	FirstPaidAt *string `json:"first_paid_at,omitempty"`
@@ -21395,7 +21395,7 @@ type PartnerSummaryBalances struct {
 
 // PartnerSummaryClients: Cuántos clientes tiene, por estado.
 type PartnerSummaryClients struct {
-	// Llegaron con su liga o código y aún no hacen su primer pago.
+	// Llegaron con su enlace o código y aún no hacen su primer pago.
 	PendingFirstPayment int64 `json:"pending_first_payment"`
 	// Ya pagaron: generan comisión durante su ventana.
 	Locked int64 `json:"locked"`
@@ -21821,7 +21821,7 @@ type PayoutTransfer struct {
 	Status string `json:"status"`
 	// La clave de rastreo SPEI, o null antes de salir.
 	TrackingKey *string `json:"tracking_key,omitempty"`
-	// La liga al CEP de Banxico, o null mientras no llega.
+	// El enlace al CEP de Banxico, o null mientras no llega.
 	CepURL *string `json:"cep_url,omitempty"`
 	// Por qué no salió o por qué la devolvieron, o null.
 	FailureReason *string `json:"failure_reason,omitempty"`
@@ -23359,9 +23359,9 @@ type PosClosedShift struct {
 	BranchID *int64 `json:"branch_id,omitempty"`
 	// Nombre de la sucursal al cerrar.
 	BranchName *string `json:"branch_name,omitempty"`
-	// Cajero con PIN que abrió el turno.
+	// Cajero con NIP que abrió el turno.
 	OpenedByCashierID *string `json:"opened_by_cashier_id,omitempty"`
-	// Cajero con PIN que cerró el turno.
+	// Cajero con NIP que cerró el turno.
 	ClosedByCashierID *string `json:"closed_by_cashier_id,omitempty"`
 	// Usuario que cerró el turno.
 	ClosedByUserID *string `json:"closed_by_user_id,omitempty"`
@@ -23743,7 +23743,7 @@ type PosSale struct {
 	AmountTendered float64 `json:"amount_tendered"`
 	// El cambio.
 	Change float64 `json:"change"`
-	// La liga para que el cliente facture el ticket en el portal de autofactura, o null si el emisor no lo tiene.
+	// El enlace para que el cliente facture el ticket en el portal de autofactura, o null si el emisor no lo tiene.
 	SelfInvoiceURL *string `json:"self_invoice_url,omitempty"`
 	// A quién se mandó el ticket por correo (receipt_email), o null.
 	ReceiptEmailedTo *string `json:"receipt_emailed_to,omitempty"`
@@ -25021,7 +25021,7 @@ type PurchaseReceipt struct {
 	//
 	// Valores: pending, requested, invoiced, non_deductible.
 	Status string `json:"status"`
-	// La tienda: name, tax_id (su RFC), email, portal_url (su portal o la liga del QR) y on_fiscalisto (factura con Fiscalisto: method fiscalisto la timbra al momento).
+	// La tienda: name, tax_id (su RFC), email, portal_url (su portal o el enlace del QR) y on_fiscalisto (factura con Fiscalisto: method fiscalisto la timbra al momento).
 	Store PurchaseReceiptStore `json:"store"`
 	// El día de la compra (AAAA-MM-DD), o null.
 	Date *string `json:"date,omitempty"`
@@ -25089,7 +25089,7 @@ type PurchaseReceiptRequested struct {
 	At *string `json:"at,omitempty"`
 }
 
-// PurchaseReceiptStore: La tienda: name, tax_id (su RFC), email, portal_url (su portal o la liga del QR) y on_fiscalisto (factura con Fiscalisto: method fiscalisto la timbra al momento).
+// PurchaseReceiptStore: La tienda: name, tax_id (su RFC), email, portal_url (su portal o el enlace del QR) y on_fiscalisto (factura con Fiscalisto: method fiscalisto la timbra al momento).
 type PurchaseReceiptStore struct {
 	// Nombre.
 	Name *string `json:"name,omitempty"`
@@ -25097,7 +25097,7 @@ type PurchaseReceiptStore struct {
 	TaxID *string `json:"tax_id,omitempty"`
 	// Correo a donde se envía (varios separados por comas). Solo se usa si se pide enviarlo.
 	Email *string `json:"email,omitempty"`
-	// Su portal de facturación o la liga del QR, o null.
+	// Su portal de facturación o el enlace del QR, o null.
 	PortalURL *string `json:"portal_url,omitempty"`
 	// true si factura con Fiscalisto: method fiscalisto timbra la factura al momento.
 	OnFiscalisto bool `json:"on_fiscalisto"`
@@ -25229,7 +25229,7 @@ type QueuedInvoiceList struct {
 	URL string `json:"url"`
 }
 
-// Quote: Una cotización: su cliente la ve en una liga, la acepta, pide cambios o la rechaza, y se factura.
+// Quote: Una cotización: su cliente la ve en un enlace, la acepta, pide cambios o la rechaza, y se factura.
 type Quote struct {
 	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
 	ID string `json:"id"`
@@ -25243,11 +25243,11 @@ type Quote struct {
 	Number string `json:"number"`
 	// Cambiar una ya enviada hace una versión nueva con el mismo número; el id contesta siempre la última.
 	Version int64 `json:"version"`
-	// draft, sent, viewed (el cliente abrió la liga), accepted, rejected, withdrawn (usted la retiró), expired (pasó valid_until) o invoiced.
+	// draft, sent, viewed (el cliente abrió el enlace), accepted, rejected, withdrawn (usted la retiró), expired (pasó valid_until) o invoiced.
 	//
 	// Valores: draft, sent, viewed, accepted, rejected, withdrawn, expired, invoiced.
 	Status string `json:"status"`
-	// La liga donde el cliente la ve, descarga su PDF, la acepta, pide cambios o la rechaza; null mientras sea borrador.
+	// El enlace donde el cliente la ve, descarga su PDF, la acepta, pide cambios o la rechaza; null mientras sea borrador.
 	URL *string `json:"url,omitempty"`
 	// A quién va: tax_id null si aún no tiene sus datos fiscales; catalog_id es su cliente (cus_…) en su catálogo, o null.
 	Customer QuoteCustomer `json:"customer"`
@@ -25273,11 +25273,11 @@ type Quote struct {
 	CustomerComment *string `json:"customer_comment,omitempty"`
 	// Cuándo se envió.
 	SentAt *string `json:"sent_at,omitempty"`
-	// Cuándo el cliente abrió la liga por primera vez.
+	// Cuándo el cliente abrió el enlace por primera vez.
 	ViewedAt *string `json:"viewed_at,omitempty"`
 	// Cuándo se aceptó, se rechazó o se retiró.
 	DecidedAt *string `json:"decided_at,omitempty"`
-	// customer (en su liga) o user (usted: POST /v1/quotes/{id}/accept, /reject o /withdraw, o desde la app).
+	// customer (en su enlace) o user (usted: POST /v1/quotes/{id}/accept, /reject o /withdraw, o desde la app).
 	//
 	// Valores: customer, user.
 	DecidedBy *string `json:"decided_by,omitempty"`
@@ -28477,7 +28477,7 @@ type SalesOrder struct {
 	Status string `json:"status"`
 	// La etapa del negocio en que va («Por empacar», «En ruta»…), o null. Se elige en la app.
 	Stage *string `json:"stage,omitempty"`
-	// La liga donde su cliente ve el pedido, lo confirma, firma cada entrega y abre sus facturas. null mientras sea borrador o no se haya mandado.
+	// El enlace donde su cliente ve el pedido, lo confirma, firma cada entrega y abre sus facturas. null mientras sea borrador o no se haya mandado.
 	URL *string `json:"url,omitempty"`
 	// El cliente: su RFC, nombre, correo y su id en su catálogo.
 	Customer SalesOrderCustomer `json:"customer"`
@@ -28517,11 +28517,11 @@ type SalesOrder struct {
 	Deliveries []SalesOrderDelivery `json:"deliveries"`
 	// Sus facturas timbradas (inv_…), con lo que falta por pagar de cada una (balance).
 	Invoices []SalesOrderInvoice `json:"invoices"`
-	// Cuándo su cliente lo confirmó en su liga, o null.
+	// Cuándo su cliente lo confirmó en su enlace, o null.
 	CustomerConfirmedAt *string `json:"customer_confirmed_at,omitempty"`
 	// Cuándo se mandó, o null.
 	SentAt *string `json:"sent_at,omitempty"`
-	// Cuándo su cliente abrió la liga por primera vez, o null.
+	// Cuándo su cliente abrió el enlace por primera vez, o null.
 	ViewedAt *string `json:"viewed_at,omitempty"`
 	// Cuándo se confirmó, o null.
 	ConfirmedAt *string `json:"confirmed_at,omitempty"`
@@ -28575,7 +28575,7 @@ type SalesOrderDelivery struct {
 	Tracking *string `json:"tracking,omitempty"`
 	// Una nota, o null.
 	Note *string `json:"note,omitempty"`
-	// Quién recibió (lo firmó en la liga o lo anotó usted), o null.
+	// Quién recibió (lo firmó en el enlace o lo anotó usted), o null.
 	ReceivedBy *string `json:"received_by,omitempty"`
 	// Cuándo se recibió, o null.
 	ReceivedAt *string `json:"received_at,omitempty"`
@@ -29607,7 +29607,7 @@ type SendPurchaseOrderParams struct {
 
 // SendQuoteParams: los campos de «Mandar una cotización».
 type SendQuoteParams struct {
-	// Mandarla por correo, con su PDF y la liga (por omisión true). Con false solo se marca enviada y contesta url, para que usted la mande.
+	// Mandarla por correo, con su PDF y el enlace (por omisión true). Con false solo se marca enviada y contesta url, para que usted la mande.
 	SendEmail *bool `json:"send_email,omitempty"`
 	// A quién (hasta 5 correos). Por omisión, el correo del cliente.
 	To *string `json:"to,omitempty"`
@@ -31233,7 +31233,7 @@ type TestDataReset struct {
 	Livemode bool `json:"livemode"`
 	// Cuántos emisores de pruebas se vaciaron (archivados incluidos).
 	Issuers int64 `json:"issuers"`
-	// Cuántos registros se borraron: facturas, clientes, productos, lotes, ligas, descargas…
+	// Cuántos registros se borraron: facturas, clientes, productos, lotes, enlaces, descargas…
 	DeletedRows int64 `json:"deleted_rows"`
 	// Cuántos eventos de pruebas se borraron (con sus entregas).
 	DeletedEvents int64 `json:"deleted_events"`
@@ -31277,7 +31277,7 @@ type Ticket struct {
 	//
 	// Valores: pending, invoiced, global, canceled.
 	Status string `json:"status"`
-	// La página del portal con el código (c) y el total (t) del ticket: el portal lo encuentra solo y el comprador solo da sus datos. Quien tenga la liga puede facturar el ticket: désela solo al comprador (como el ticket impreso). Puede incrustarla con fiscalisto.js. null si ya no está pendiente.
+	// La página del portal con el código (c) y el total (t) del ticket: el portal lo encuentra solo y el comprador solo da sus datos. Quien tenga el enlace puede facturar el ticket: déselo solo al comprador (como el ticket impreso). Puede incrustarlo con fiscalisto.js. null si ya no está pendiente.
 	URL *string `json:"url,omitempty"`
 	// Lo que se cobró, impuestos incluidos y sin propina.
 	Total float64 `json:"total"`
@@ -34755,7 +34755,7 @@ type UpdatePurchaseReceiptParams struct {
 	Folio *string `json:"folio,omitempty"`
 	// Otros datos que pide el portal de la tienda (Web ID, sucursal, caja…), hasta 8.
 	Fields []UpdatePurchaseReceiptParamsField `json:"fields,omitempty"`
-	// La dirección del portal de facturación de la tienda (o la liga de autofactura de su QR).
+	// La dirección del portal de facturación de la tienda (o el enlace de autofactura de su QR).
 	PortalURL *string `json:"portal_url,omitempty"`
 	// El correo de facturación de la tienda.
 	StoreEmail *string `json:"store_email,omitempty"`

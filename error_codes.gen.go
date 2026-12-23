@@ -100,7 +100,7 @@ const (
 	CodeCustomerGenericTaxID = "customer_generic_tax_id"
 	// Llegó al tope del día de algo que no se paga con timbres: comprobantes en pruebas (1,000), RFC revisados en las listas del SAT o constancias consultadas. Retry-After dice cuántos segundos faltan para la medianoche de la Ciudad de México.
 	CodeDailyLimit = "daily_limit"
-	// El cliente ya mandó sus datos con esa liga: una solicitud completada no se cancela.
+	// El cliente ya mandó sus datos con ese enlace: una solicitud completada no se cancela.
 	CodeDataRequestCompleted = "data_request_completed"
 	// El mes no tiene pagos a proveedores: esa DIOT se presenta sin operaciones desde el portal del SAT.
 	CodeDiotEmpty = "diot_empty"
@@ -108,7 +108,7 @@ const (
 	CodeDraftAwaitingApproval = "draft_awaiting_approval"
 	// El borrador (hecho en la app o con draft: true) no está completo para timbrarse. Complételo con POST /v1/invoices/{id}, con la factura completa.
 	CodeDraftIncomplete = "draft_incomplete"
-	// La e.firma no sirve: no es una e.firma (es un CSD), es de otro RFC, está vencida o la contraseña no abre la llave.
+	// La e.firma no sirve: no es una e.firma (es un CSD), es de otro RFC, está vencida, el SAT la revocó o la contraseña no abre la llave.
 	CodeEfirmaInvalid = "efirma_invalid"
 	// Para pedirle al SAT las facturas de un emisor en producción, guarde antes su e.firma: POST /v1/issuers/{id}/efirma con keep_for_downloads: true. También si la guardada venció.
 	CodeEfirmaRequired = "efirma_required"
