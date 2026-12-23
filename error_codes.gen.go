@@ -250,6 +250,10 @@ const (
 	CodeNumberingInvalid = "numbering_invalid"
 	// Las reglas o el cobro en línea no se pudieron guardar (un monto mínimo mayor que el máximo, una factura cancelada…). El mensaje dice qué.
 	CodeOnlinePaymentInvalid = "online_payment_invalid"
+	// Alguien cambió la oportunidad después de que usted la leyó, o la tarea ya está terminada (409). No se guardó nada: léala de nuevo y repita con su revision actual si el cambio aún hace falta.
+	CodeOpportunityChanged = "opportunity_changed"
+	// La oportunidad no se pudo guardar así: su etapa ya no existe, falta el motivo de una venta perdida, quien la atiende no puede hacerlo en ese RFC y sucursal, o está descartada. El mensaje dice por qué.
+	CodeOpportunityInvalid = "opportunity_invalid"
 	// El organigrama no lo permite: el mensaje dice por qué (un jefe que le reporta a esa persona, un área dentro de sí misma, un nombre repetido).
 	CodeOrgChartInvalid = "org_chart_invalid"
 	// Un campo tiene un valor que no se acepta (formato, catálogo del SAT, rango). param dice cuál y message cómo corregirlo.

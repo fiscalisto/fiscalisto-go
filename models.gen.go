@@ -265,6 +265,10 @@ type Advance struct {
 	Currency string `json:"currency"`
 	// El tipo de cambio del anticipo (null en pesos): con él se pasa a pesos la parte que se aplica a una factura en otra moneda.
 	ExchangeRate *float64 `json:"exchange_rate,omitempty"`
+	// Lo que dijo el SAT de él; null si aún no se verifica. Uno que timbró otro proveedor y quedó en not_found o data_mismatch no se puede aplicar.
+	//
+	// Valores: active, canceled, not_found, data_mismatch.
+	SATStatus *string `json:"sat_status,omitempty"`
 }
 
 // AdvanceCustomer: El cliente del anticipo: RFC y nombre.
@@ -1099,7 +1103,7 @@ type AnswerCancellationRequestParams struct {
 	Answer string `json:"answer"`
 }
 
-// ApplyAdvanceParams: El cuerpo de POST /v1/invoices (la factura de lo vendido) con method y remainder.
+// ApplyAdvanceParams: El cuerpo de POST /v1/invoices (la factura de lo vendido) con method, amount, remainder y additional_advances. related se omite: la factura se relaciona sola con los anticipos que aplica.
 type ApplyAdvanceParams struct {
 	// egreso (la factura completa y después una nota de crédito por el anticipo, opción A) o remanente (la factura solo por lo que falta, opción B).
 	//
@@ -1109,6 +1113,8 @@ type ApplyAdvanceParams struct {
 	Amount *float64 `json:"amount,omitempty"`
 	// Tipo de cambio opcional (pesos por unidad de moneda extranjera, hasta 6 decimales) para convertir la parte del anticipo cuando una moneda es MXN y la otra es extranjera. Por omisión se usa el tipo de cambio histórico del anticipo y el exchange_rate de la factura; los CFDI siguen llevando el exchange_rate de la factura.
 	ConversionRate *float64 `json:"conversion_rate,omitempty"`
+	// Otros anticipos del mismo cliente para esta misma factura, hasta 9, en la moneda de la factura y sin retenciones. Se aplican en este orden, después del de la ruta, y se timbran todos o ninguno. Con egreso, cada uno lleva su nota de aplicación.
+	AdditionalAdvances []ApplyAdvanceParamsAdditionalAdvance `json:"additional_advances,omitempty"`
 	// Cómo se paga lo que falta del anticipo: ahora con su forma de pago, o después (PPD).
 	Remainder *ApplyAdvanceParamsRemainder `json:"remainder,omitempty"`
 	// Emisor (iss_…). Si la llave tiene un solo emisor o la cuenta tiene uno solo, puede omitirse.
@@ -1205,10 +1211,18 @@ type ApplyAdvanceParams struct {
 	EmailCc *string `json:"email_cc,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
 	Metadata map[string]string `json:"metadata,omitempty"`
-	// Solo en POST /v1/invoices. true: la guarda como borrador (status draft) sin timbrar ni usar timbres, con las mismas revisiones que al timbrar (un error responde invoice_invalid; los avisos vienen en warnings). Se cambia con POST /v1/invoices/{id}, se timbra con POST /v1/invoices/{id}/stamp y se borra con DELETE /v1/invoices/{id}; también aparece en Pendientes de Fiscalisto. Idempotency-Key es opcional: con ella, repetir la solicitud devuelve el mismo borrador. En las demás rutas que reciben una factura no cambia nada.
+	// Solo en POST /v1/invoices. true: la guarda como borrador (status draft) sin timbrar ni usar timbres, con las mismas revisiones que al timbrar (un error responde invoice_invalid; los avisos vienen en warnings). Se cambia con POST /v1/invoices/{id}, se timbra con POST /v1/invoices/{id}/stamp y se borra con DELETE /v1/invoices/{id}; también aparece en Pendientes de Fiscalisto. Idempotency-Key es opcional: con ella, repetir la solicitud devuelve el mismo borrador. En POST /v1/advances/{id}/apply responde 400, porque esa ruta timbra; en las demás rutas que reciben una factura no cambia nada.
 	Draft *bool `json:"draft,omitempty"`
 	// Solo en POST /v1/invoices. true: responde 202 en cuanto la factura queda guardada con su folio (status processing) y la timbra después de responder; invoice.stamped o invoice.failed dicen cómo terminó. En las demás rutas que reciben una factura no cambia nada.
 	Async *bool `json:"async,omitempty"`
+}
+
+// ApplyAdvanceParamsAdditionalAdvance: ApplyAdvanceParamsAdditionalAdvance.
+type ApplyAdvanceParamsAdditionalAdvance struct {
+	// El anticipo: su id (inv_…) o su folio fiscal (UUID).
+	Advance string `json:"advance"`
+	// Cuánto de este anticipo aplicar, con IVA. Por omisión, todo lo que le queda; con egreso, hasta donde quepa en la factura.
+	Amount *float64 `json:"amount,omitempty"`
 }
 
 // ApplyAdvanceParamsRemainder: Cómo se paga lo que falta del anticipo: ahora con su forma de pago, o después (PPD).
@@ -4817,6 +4831,28 @@ type CompareSuaCedulaParams struct {
 	File string `json:"file"`
 }
 
+// CompleteCrmTaskParams: los campos de «Terminar una tarea».
+type CompleteCrmTaskParams struct {
+	// Qué resultó.
+	Outcome string `json:"outcome"`
+	// El siguiente paso, si ya lo sabe: queda como tarea pendiente.
+	NextTask *CompleteCrmTaskParamsNextTask `json:"next_task,omitempty"`
+}
+
+// CompleteCrmTaskParamsNextTask: El siguiente paso, si ya lo sabe: queda como tarea pendiente.
+type CompleteCrmTaskParamsNextTask struct {
+	// Qué se hará: call (llamada), meeting (reunión), message (mensaje), email (correo) o task (otra tarea).
+	//
+	// Valores: call, meeting, message, email, task.
+	Type string `json:"type"`
+	// Qué se acordó hacer.
+	Text string `json:"text"`
+	// Para qué día (AAAA-MM-DD).
+	DueOn string `json:"due_on"`
+	// A qué hora (HH:MM). Sin ella, en cualquier momento del día.
+	DueTime *string `json:"due_time,omitempty"`
+}
+
 // CompleteProductionOrderParams: los campos de «Terminar una orden de producción».
 type CompleteProductionOrderParams struct {
 	// Cuántas unidades salieron. Por omisión, quantity.
@@ -5413,6 +5449,10 @@ type CreateAdvanceParams struct {
 	ExchangeRate *float64 `json:"exchange_rate,omitempty"`
 	// Serie (Serie), hasta 25 caracteres. Cada serie lleva sus propios folios.
 	Series *string `json:"series,omitempty"`
+	// Folio (Folio). Fiscalisto asigna el siguiente de la serie; mande uno solo si debe ser ese.
+	Folio json.RawMessage `json:"folio,omitempty"`
+	// Con un folio elegido: true para que los siguientes sigan desde ese número.
+	ContinueSequence *bool `json:"continue_sequence,omitempty"`
 	// Observaciones que aparecen en el PDF (no van en el XML).
 	Notes *string `json:"notes,omitempty"`
 	// true para mandar el PDF y el XML por correo al timbrar, con el diseño de Fiscalisto. Por omisión no se envía. A un cliente con «Enviar al timbrar: Nunca» no se le envía aunque sea true: warnings lo dice y POST /v1/invoices/{id}/send sí se la manda.
@@ -5805,6 +5845,104 @@ type CreateCreditNoteParams struct {
 	EmailCc *string `json:"email_cc,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
 	Metadata map[string]string `json:"metadata,omitempty"`
+}
+
+// CreateCrmActivityParams: los campos de «Registrar una actividad o programar una tarea».
+type CreateCrmActivityParams struct {
+	// call (llamada), meeting (reunión), message (mensaje), email (correo), note (nota; no lleva due_on) o task (otra tarea; pide due_on).
+	//
+	// Valores: call, meeting, message, email, note, task.
+	Type string `json:"type"`
+	// Qué pasó y qué se acordó (hasta 2,000 caracteres) o, con due_on, qué hay que hacer (hasta 500).
+	Text string `json:"text"`
+	// Para qué día (AAAA-MM-DD): queda como tarea pendiente. Sin due_on, se registra como algo que ya pasó.
+	DueOn *string `json:"due_on,omitempty"`
+	// A qué hora (HH:MM). Solo con due_on.
+	DueTime *string `json:"due_time,omitempty"`
+	// El siguiente paso, si ya lo sabe: queda como tarea pendiente. Solo sin due_on.
+	NextTask *CreateCrmActivityParamsNextTask `json:"next_task,omitempty"`
+}
+
+// CreateCrmActivityParamsNextTask: El siguiente paso, si ya lo sabe: queda como tarea pendiente. Solo sin due_on.
+type CreateCrmActivityParamsNextTask struct {
+	// Qué se hará: call (llamada), meeting (reunión), message (mensaje), email (correo) o task (otra tarea).
+	//
+	// Valores: call, meeting, message, email, task.
+	Type string `json:"type"`
+	// Qué se acordó hacer.
+	Text string `json:"text"`
+	// Para qué día (AAAA-MM-DD).
+	DueOn string `json:"due_on"`
+	// A qué hora (HH:MM). Sin ella, en cualquier momento del día.
+	DueTime *string `json:"due_time,omitempty"`
+}
+
+// CreateCrmOpportunityParams: los campos de «Crear una oportunidad».
+type CreateCrmOpportunityParams struct {
+	// Emisor (iss_…). Si la llave tiene un solo emisor o la cuenta tiene uno solo, puede omitirse.
+	Issuer *string `json:"issuer,omitempty"`
+	// Qué le quiere vender.
+	Title string `json:"title"`
+	// Una cuenta que ya está en el CRM (cra_…). Mande account, customer o account_name.
+	Account *string `json:"account,omitempty"`
+	// El nombre del prospecto, si aún no es cliente. Con customer, cómo se llamará su cuenta.
+	AccountName *string `json:"account_name,omitempty"`
+	// Un cliente de su catálogo (cus_…). Si ya tiene una cuenta en el CRM en esa sucursal, se usa esa.
+	Customer *string `json:"customer,omitempty"`
+	// La sucursal que la atiende: brn_… o "matriz" (por omisión). Con account, la de esa cuenta.
+	Branch *string `json:"branch,omitempty"`
+	// La persona con quien se habla: se agrega a la cuenta.
+	Contact *CreateCrmOpportunityParamsContact `json:"contact,omitempty"`
+	// La etapa: un id de GET /v1/crm/stages.
+	Stage *string `json:"stage,omitempty"`
+	// Cuánto calcula que valdrá la venta, sin impuestos.
+	Amount *float64 `json:"amount,omitempty"`
+	// La moneda de amount. Al crear, MXN por omisión.
+	//
+	// Valores: MXN, USD, EUR, CAD, GBP.
+	Currency *string `json:"currency,omitempty"`
+	// Qué tan probable es ganarla, de 0 a 100. Por omisión, la que sugiere su etapa.
+	Probability *int64 `json:"probability,omitempty"`
+	// Cuándo espera cerrarla (AAAA-MM-DD).
+	ExpectedOn *string `json:"expected_on,omitempty"`
+	// Quién la atiende: un miembro (mem_…) que pueda editar el CRM en ese RFC y sucursal. Al crear, por omisión quien creó la llave.
+	Owner *string `json:"owner,omitempty"`
+	// De dónde llegó: referral (recomendación), message (mensaje), web (sitio web), call (teléfono), email (correo), social (redes sociales), repeat (recompra), event (evento), imported (importación) u other (otro).
+	//
+	// Valores: referral, message, web, call, email, social, repeat, event, imported, other.
+	Source *string `json:"source,omitempty"`
+	// Marcarla como prioritaria.
+	Priority *bool `json:"priority,omitempty"`
+	// El siguiente paso, si ya lo sabe: queda como tarea pendiente.
+	NextTask *CreateCrmOpportunityParamsNextTask `json:"next_task,omitempty"`
+}
+
+// CreateCrmOpportunityParamsContact: La persona con quien se habla: se agrega a la cuenta.
+type CreateCrmOpportunityParamsContact struct {
+	// Cómo se llama.
+	Name string `json:"name"`
+	// Su puesto o su papel en la compra.
+	Role *string `json:"role,omitempty"`
+	// Correo a donde se envía (varios separados por comas). Solo se usa si se pide enviarlo.
+	Email *string `json:"email,omitempty"`
+	// Su teléfono: 10 dígitos en México, o con la clave de su país (+1…).
+	Phone *string `json:"phone,omitempty"`
+	// true si pidió que no lo contacten.
+	DoNotContact *bool `json:"do_not_contact,omitempty"`
+}
+
+// CreateCrmOpportunityParamsNextTask: El siguiente paso, si ya lo sabe: queda como tarea pendiente.
+type CreateCrmOpportunityParamsNextTask struct {
+	// Qué se hará: call (llamada), meeting (reunión), message (mensaje), email (correo) o task (otra tarea).
+	//
+	// Valores: call, meeting, message, email, task.
+	Type string `json:"type"`
+	// Qué se acordó hacer.
+	Text string `json:"text"`
+	// Para qué día (AAAA-MM-DD).
+	DueOn string `json:"due_on"`
+	// A qué hora (HH:MM). Sin ella, en cualquier momento del día.
+	DueTime *string `json:"due_time,omitempty"`
 }
 
 // CreateCustomerDataRequestParams: los campos de «Pedirle sus datos fiscales a un cliente».
@@ -6503,7 +6641,7 @@ type CreateInvoiceBatchParamsInvoice struct {
 	EmailCc *string `json:"email_cc,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
 	Metadata map[string]string `json:"metadata,omitempty"`
-	// Solo en POST /v1/invoices. true: la guarda como borrador (status draft) sin timbrar ni usar timbres, con las mismas revisiones que al timbrar (un error responde invoice_invalid; los avisos vienen en warnings). Se cambia con POST /v1/invoices/{id}, se timbra con POST /v1/invoices/{id}/stamp y se borra con DELETE /v1/invoices/{id}; también aparece en Pendientes de Fiscalisto. Idempotency-Key es opcional: con ella, repetir la solicitud devuelve el mismo borrador. En las demás rutas que reciben una factura no cambia nada.
+	// Solo en POST /v1/invoices. true: la guarda como borrador (status draft) sin timbrar ni usar timbres, con las mismas revisiones que al timbrar (un error responde invoice_invalid; los avisos vienen en warnings). Se cambia con POST /v1/invoices/{id}, se timbra con POST /v1/invoices/{id}/stamp y se borra con DELETE /v1/invoices/{id}; también aparece en Pendientes de Fiscalisto. Idempotency-Key es opcional: con ella, repetir la solicitud devuelve el mismo borrador. En POST /v1/advances/{id}/apply responde 400, porque esa ruta timbra; en las demás rutas que reciben una factura no cambia nada.
 	Draft *bool `json:"draft,omitempty"`
 	// Solo en POST /v1/invoices. true: responde 202 en cuanto la factura queda guardada con su folio (status processing) y la timbra después de responder; invoice.stamped o invoice.failed dicen cómo terminó. En las demás rutas que reciben una factura no cambia nada.
 	Async *bool `json:"async,omitempty"`
@@ -6515,6 +6653,24 @@ type CreateInvoiceBatchParamsInvoice struct {
 type CreateInvoiceShareLinkParams struct {
 	// Cuántos días dura el enlace, de 1 a 30. Por omisión, 1.
 	Days *int64 `json:"days,omitempty"`
+}
+
+// CreateInvoiceUploadParams: los campos de «Subir el XML de facturas de otro proveedor».
+type CreateInvoiceUploadParams struct {
+	// El emisor (iss_…) que emitió o recibió las facturas. Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// De 1 a 200 archivos, con hasta 4 millones de caracteres de XML entre todos. Cada uno lleva xml o content_base64.
+	Files []CreateInvoiceUploadParamsFile `json:"files"`
+}
+
+// CreateInvoiceUploadParamsFile: CreateInvoiceUploadParamsFile.
+type CreateInvoiceUploadParamsFile struct {
+	// El nombre del archivo o su referencia: vuelve igual en la respuesta.
+	Name *string `json:"name,omitempty"`
+	// El XML timbrado, como texto. Hasta 2 millones de caracteres.
+	XML *string `json:"xml,omitempty"`
+	// El archivo XML en base64, en lugar de xml. Úselo si no quiere pasar el archivo a texto.
+	ContentBase64 *string `json:"content_base64,omitempty"`
 }
 
 // CreateIssuerOnboardingLinkParams: los campos de «Crear un enlace de alta».
@@ -7999,7 +8155,7 @@ type CreateRecurringInvoiceParamsInvoice struct {
 	EmailCc *string `json:"email_cc,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
 	Metadata map[string]string `json:"metadata,omitempty"`
-	// Solo en POST /v1/invoices. true: la guarda como borrador (status draft) sin timbrar ni usar timbres, con las mismas revisiones que al timbrar (un error responde invoice_invalid; los avisos vienen en warnings). Se cambia con POST /v1/invoices/{id}, se timbra con POST /v1/invoices/{id}/stamp y se borra con DELETE /v1/invoices/{id}; también aparece en Pendientes de Fiscalisto. Idempotency-Key es opcional: con ella, repetir la solicitud devuelve el mismo borrador. En las demás rutas que reciben una factura no cambia nada.
+	// Solo en POST /v1/invoices. true: la guarda como borrador (status draft) sin timbrar ni usar timbres, con las mismas revisiones que al timbrar (un error responde invoice_invalid; los avisos vienen en warnings). Se cambia con POST /v1/invoices/{id}, se timbra con POST /v1/invoices/{id}/stamp y se borra con DELETE /v1/invoices/{id}; también aparece en Pendientes de Fiscalisto. Idempotency-Key es opcional: con ella, repetir la solicitud devuelve el mismo borrador. En POST /v1/advances/{id}/apply responde 400, porque esa ruta timbra; en las demás rutas que reciben una factura no cambia nada.
 	Draft *bool `json:"draft,omitempty"`
 	// Solo en POST /v1/invoices. true: responde 202 en cuanto la factura queda guardada con su folio (status processing) y la timbra después de responder; invoice.stamped o invoice.failed dicen cómo terminó. En las demás rutas que reciben una factura no cambia nada.
 	Async *bool `json:"async,omitempty"`
@@ -10045,6 +10201,254 @@ type CreateWebhookEndpointParams struct {
 	Metadata map[string]string `json:"metadata,omitempty"`
 }
 
+// CrmActivity: Algo del historial de una oportunidad.
+type CrmActivity struct {
+	// El id en el historial (act_…).
+	ID string `json:"id"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// call (llamada), meeting (reunión), message (mensaje), email (correo), task (tarea terminada), note (nota) o change (lo que cambió en la oportunidad).
+	//
+	// Valores: call, meeting, message, email, task, note, change.
+	Type string `json:"type"`
+	// Qué pasó, o qué había que hacer.
+	Text string `json:"text"`
+	// Qué resultó de una tarea terminada, o null.
+	Outcome *string `json:"outcome,omitempty"`
+	// Para qué día era la tarea (AAAA-MM-DD), o null si no era una tarea.
+	DueOn *string `json:"due_on,omitempty"`
+	// A qué hora era la tarea (HH:MM), o null.
+	DueTime *string `json:"due_time,omitempty"`
+	// Cuándo se registró o se terminó.
+	DoneAt *string `json:"done_at,omitempty"`
+	// Quién lo registró o la terminó, o null si no fue una persona.
+	Author *string `json:"author,omitempty"`
+}
+
+// CrmOpportunity: Una venta posible: de quién es, en qué etapa va y qué sigue.
+type CrmOpportunity struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// Qué se le quiere vender.
+	Title string `json:"title"`
+	// De quién es: un prospecto o un cliente.
+	Account CrmOpportunityAccount `json:"account"`
+	// La sucursal que la atiende: brn_… o "matriz".
+	Branch string `json:"branch"`
+	// open (abierta), won (ganada) o lost (perdida).
+	//
+	// Valores: open, won, lost.
+	Status string `json:"status"`
+	// Su etapa: un id de GET /v1/crm/stages.
+	Stage string `json:"stage"`
+	// El nombre de su etapa.
+	StageName string `json:"stage_name"`
+	// Cuánto se calcula que valdrá la venta, sin impuestos, o null.
+	Amount *float64 `json:"amount,omitempty"`
+	// La moneda de amount.
+	Currency string `json:"currency"`
+	// Qué tan probable es ganarla, de 0 a 100.
+	Probability int64 `json:"probability"`
+	// Si está marcada como prioritaria.
+	Priority bool `json:"priority"`
+	// De dónde llegó: referral, message, web, call, email, social, repeat, event, imported u other.
+	Source string `json:"source"`
+	// Cuándo se espera cerrarla (AAAA-MM-DD), o null.
+	ExpectedOn *string `json:"expected_on,omitempty"`
+	// Qué día se ganó o se perdió (AAAA-MM-DD), o null si sigue abierta.
+	ClosedOn *string `json:"closed_on,omitempty"`
+	// Por qué se perdió, o null.
+	LostReason *string `json:"lost_reason,omitempty"`
+	// Quién la atiende (mem_…), o null si ya no está en la empresa o la creó un emisor sin equipo.
+	Owner *string `json:"owner,omitempty"`
+	// El nombre de quien la atiende, o null.
+	OwnerName *string `json:"owner_name,omitempty"`
+	// Su tarea pendiente más próxima, o null si no tiene.
+	NextTask *CrmTask `json:"next_task,omitempty"`
+	// Cuándo se descartó por error o por repetida, o null. Se descarta y se restaura en la app.
+	DiscardedAt *string `json:"discarded_at,omitempty"`
+	// Sube con cada cambio. Mándela al cambiar la oportunidad.
+	Revision int64 `json:"revision"`
+	// Cuándo se creó, ISO 8601 con la hora de la Ciudad de México (-06:00).
+	CreatedAt *string `json:"created_at,omitempty"`
+	// Cuándo cambió por última vez.
+	UpdatedAt *string `json:"updated_at,omitempty"`
+}
+
+// CrmOpportunityAccount: De quién es: un prospecto o un cliente.
+type CrmOpportunityAccount struct {
+	// El id de la cuenta (cra_…), para crearle otra oportunidad.
+	ID string `json:"id"`
+	// El nombre de la cuenta en el CRM.
+	Name string `json:"name"`
+	// Su cliente en el catálogo (cus_…), o null si aún no lo es o la llave no puede ver los clientes.
+	Customer *StringOr[Customer] `json:"customer,omitempty"`
+	// El RFC de ese cliente, o null.
+	TaxID *string `json:"tax_id,omitempty"`
+}
+
+// CrmOpportunityDetail: Una oportunidad con sus contactos, sus tareas, su historial y sus cotizaciones.
+type CrmOpportunityDetail struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// Qué se le quiere vender.
+	Title string `json:"title"`
+	// De quién es: un prospecto o un cliente.
+	Account CrmOpportunityDetailAccount `json:"account"`
+	// La sucursal que la atiende: brn_… o "matriz".
+	Branch string `json:"branch"`
+	// open (abierta), won (ganada) o lost (perdida).
+	//
+	// Valores: open, won, lost.
+	Status string `json:"status"`
+	// Su etapa: un id de GET /v1/crm/stages.
+	Stage string `json:"stage"`
+	// El nombre de su etapa.
+	StageName string `json:"stage_name"`
+	// Cuánto se calcula que valdrá la venta, sin impuestos, o null.
+	Amount *float64 `json:"amount,omitempty"`
+	// La moneda de amount.
+	Currency string `json:"currency"`
+	// Qué tan probable es ganarla, de 0 a 100.
+	Probability int64 `json:"probability"`
+	// Si está marcada como prioritaria.
+	Priority bool `json:"priority"`
+	// De dónde llegó: referral, message, web, call, email, social, repeat, event, imported u other.
+	Source string `json:"source"`
+	// Cuándo se espera cerrarla (AAAA-MM-DD), o null.
+	ExpectedOn *string `json:"expected_on,omitempty"`
+	// Qué día se ganó o se perdió (AAAA-MM-DD), o null si sigue abierta.
+	ClosedOn *string `json:"closed_on,omitempty"`
+	// Por qué se perdió, o null.
+	LostReason *string `json:"lost_reason,omitempty"`
+	// Quién la atiende (mem_…), o null si ya no está en la empresa o la creó un emisor sin equipo.
+	Owner *string `json:"owner,omitempty"`
+	// El nombre de quien la atiende, o null.
+	OwnerName *string `json:"owner_name,omitempty"`
+	// Su tarea pendiente más próxima, o null si no tiene.
+	NextTask *CrmTask `json:"next_task,omitempty"`
+	// Cuándo se descartó por error o por repetida, o null. Se descarta y se restaura en la app.
+	DiscardedAt *string `json:"discarded_at,omitempty"`
+	// Sube con cada cambio. Mándela al cambiar la oportunidad.
+	Revision int64 `json:"revision"`
+	// Cuándo se creó, ISO 8601 con la hora de la Ciudad de México (-06:00).
+	CreatedAt *string `json:"created_at,omitempty"`
+	// Cuándo cambió por última vez.
+	UpdatedAt *string `json:"updated_at,omitempty"`
+	// Las personas de la cuenta.
+	Contacts []CrmOpportunityDetailContact `json:"contacts"`
+	// Todas sus tareas pendientes, de la más próxima a la más lejana.
+	Tasks []CrmTask `json:"tasks"`
+	// Lo último de su historial (hasta 20), de lo más reciente a lo más antiguo.
+	Activities []CrmActivity `json:"activities"`
+	// true si el historial tiene más: se ve completo en la app.
+	HasMoreActivities bool `json:"has_more_activities"`
+	// Sus cotizaciones (quo_…), o null si quien creó la llave no puede ver cotizaciones.
+	Quotes []string `json:"quotes,omitempty"`
+}
+
+// CrmOpportunityDetailAccount: De quién es: un prospecto o un cliente.
+type CrmOpportunityDetailAccount struct {
+	// El id de la cuenta (cra_…), para crearle otra oportunidad.
+	ID string `json:"id"`
+	// El nombre de la cuenta en el CRM.
+	Name string `json:"name"`
+	// Su cliente en el catálogo (cus_…), o null si aún no lo es o la llave no puede ver los clientes.
+	Customer *StringOr[Customer] `json:"customer,omitempty"`
+	// El RFC de ese cliente, o null.
+	TaxID *string `json:"tax_id,omitempty"`
+}
+
+// CrmOpportunityDetailContact: CrmOpportunityDetailContact.
+type CrmOpportunityDetailContact struct {
+	// El id del contacto (cct_…).
+	ID string `json:"id"`
+	// Cómo se llama.
+	Name string `json:"name"`
+	// Su puesto o su papel en la compra, o null.
+	Role *string `json:"role,omitempty"`
+	// Su correo, o null.
+	Email *string `json:"email,omitempty"`
+	// Su teléfono con la clave del país (+52…), o null.
+	Phone *string `json:"phone,omitempty"`
+	// true si pidió que no lo contacten: no le escriba ni le llame.
+	DoNotContact bool `json:"do_not_contact"`
+	// true si se dio de baja de los correos de la empresa.
+	EmailOptedOut bool `json:"email_opted_out"`
+	// true si se dio de baja de los mensajes de WhatsApp de la empresa.
+	WhatsappOptedOut bool `json:"whatsapp_opted_out"`
+}
+
+// CrmOpportunityList: Una página de la lista.
+type CrmOpportunityList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []CrmOpportunity `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// CrmStage: Una etapa del CRM de la empresa, en su orden.
+type CrmStage struct {
+	// El id de la etapa, para stage de una oportunidad: new, qualified, proposal, negotiation, won, lost o el de una etapa suya.
+	ID string `json:"id"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Cómo se llama en su CRM.
+	Name string `json:"name"`
+	// La probabilidad de ganar que sugiere, de 0 a 100. Cada venta puede llevar otra.
+	Probability int64 `json:"probability"`
+	// open mientras se negocia; won (ganada) y lost (perdida) son las finales.
+	//
+	// Valores: open, won, lost.
+	Status string `json:"status"`
+}
+
+// CrmStageList: Una página de la lista.
+type CrmStageList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []CrmStage `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// CrmTask: Una tarea pendiente de una oportunidad.
+type CrmTask struct {
+	// El id de la tarea (act_…), para terminarla.
+	ID string `json:"id"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// call (llamada), meeting (reunión), message (mensaje), email (correo) o task (otra tarea).
+	//
+	// Valores: call, meeting, message, email, task.
+	Type string `json:"type"`
+	// Qué hay que hacer.
+	Text string `json:"text"`
+	// Para qué día (AAAA-MM-DD).
+	DueOn string `json:"due_on"`
+	// A qué hora (HH:MM), o null si es en cualquier momento del día.
+	DueTime *string `json:"due_time,omitempty"`
+}
+
 // CrossCheckCFDI: Los CFDI que forman una cifra del cruce de un mes (invoiced): cada uno con lo que aporta, y el ajuste que Impuestos agrega encima.
 type CrossCheckCFDI struct {
 	// Qué tipo de objeto es («invoice», «customer»…).
@@ -10211,7 +10615,7 @@ type CrossChecksMonthCheck struct {
 	//
 	// Valores: vat_charged, vat_creditable, vat_withheld, isr_income, isr_withheld_salaries, isr_withheld_suppliers, vat_withheld_suppliers.
 	Key string `json:"key"`
-	// matches (hasta $2 de diferencia), differs, not_filed (no hay declaración del mes, o en una retención ninguna declaración del mes la trae) o unreadable (la declaración no trae la cifra en un renglón reconocible).
+	// matches (hasta $2 de diferencia), differs, not_filed (no hay declaración del mes, o en una retención ninguna declaración del mes la trae) o unreadable (la declaración no trae la cifra en un renglón reconocible, o el SAT no dejó consultar su servicio anterior, Declaraciones y pagos, donde podría estar).
 	//
 	// Valores: matches, differs, not_filed, unreadable.
 	Status string `json:"status"`
@@ -15545,10 +15949,12 @@ type InvoiceAdvanceApplication struct {
 	Advance *StringOr[Invoice] `json:"advance,omitempty"`
 	// El folio fiscal del anticipo.
 	AdvanceUUID string `json:"advance_uuid"`
-	// egreso (la factura completa y después una nota de crédito por el anticipo, opción A) o remanente (la factura solo por lo que falta, opción B).
-	//
-	// Valores: egreso, remanente.
-	Method string `json:"method"`
+	// La parte del anticipo que se aplicó, en la moneda del anticipo: antes de impuestos y con IVA.
+	Applied *InvoiceAdvanceApplicationApplied `json:"applied,omitempty"`
+	// Esa parte como se timbró, en la moneda de la factura (la nota de aplicación o el descuento del remanente). En otra moneda, se pasa a pesos con el tipo de cambio del anticipo y de pesos a la moneda de la factura con el de la factura, redondeando hacia abajo.
+	AppliedInInvoice *InvoiceAdvanceApplicationAppliedInInvoice `json:"applied_in_invoice,omitempty"`
+	// Lo que le queda al anticipo después de esta aplicación, en su moneda; 0 si ya se aplicó completo.
+	Remaining *float64 `json:"remaining,omitempty"`
 	// done (listo) o credit_note_pending (falta timbrar la nota de aplicación: repita la solicitud con la misma Idempotency-Key).
 	//
 	// Valores: done, credit_note_pending.
@@ -15557,12 +15963,54 @@ type InvoiceAdvanceApplication struct {
 	CreditNote *StringOr[Invoice] `json:"credit_note,omitempty"`
 	// Por qué no se timbró la nota de aplicación (repita con la misma Idempotency-Key).
 	CreditNoteError *string `json:"credit_note_error,omitempty"`
+	// egreso (la factura completa y después una nota de crédito por el anticipo, opción A) o remanente (la factura solo por lo que falta, opción B).
+	//
+	// Valores: egreso, remanente.
+	Method string `json:"method"`
+	// Los otros anticipos de la misma factura (los de additional_advances), en el orden en que se mandaron.
+	AdditionalAdvances []InvoiceAdvanceApplicationAdditionalAdvance `json:"additional_advances,omitempty"`
+}
+
+// InvoiceAdvanceApplicationAdditionalAdvance: InvoiceAdvanceApplicationAdditionalAdvance.
+type InvoiceAdvanceApplicationAdditionalAdvance struct {
+	// El anticipo, como factura (inv_…).
+	Advance *StringOr[Invoice] `json:"advance,omitempty"`
+	// El folio fiscal del anticipo.
+	AdvanceUUID string `json:"advance_uuid"`
 	// La parte del anticipo que se aplicó, en la moneda del anticipo: antes de impuestos y con IVA.
-	Applied *InvoiceAdvanceApplicationApplied `json:"applied,omitempty"`
+	Applied *InvoiceAdvanceApplicationAdditionalAdvanceApplied `json:"applied,omitempty"`
 	// Esa parte como se timbró, en la moneda de la factura (la nota de aplicación o el descuento del remanente). En otra moneda, se pasa a pesos con el tipo de cambio del anticipo y de pesos a la moneda de la factura con el de la factura, redondeando hacia abajo.
-	AppliedInInvoice *InvoiceAdvanceApplicationAppliedInInvoice `json:"applied_in_invoice,omitempty"`
+	AppliedInInvoice *InvoiceAdvanceApplicationAdditionalAdvanceAppliedInInvoice `json:"applied_in_invoice,omitempty"`
 	// Lo que le queda al anticipo después de esta aplicación, en su moneda; 0 si ya se aplicó completo.
 	Remaining *float64 `json:"remaining,omitempty"`
+	// Estado del objeto.
+	//
+	// Valores: done, credit_note_pending.
+	Status string `json:"status"`
+	// La nota de aplicación del anticipo (inv_…), con method egreso.
+	CreditNote *StringOr[Invoice] `json:"credit_note,omitempty"`
+	// Por qué no se timbró la nota de aplicación (repita con la misma Idempotency-Key).
+	CreditNoteError *string `json:"credit_note_error,omitempty"`
+}
+
+// InvoiceAdvanceApplicationAdditionalAdvanceApplied: La parte del anticipo que se aplicó, en la moneda del anticipo: antes de impuestos y con IVA.
+type InvoiceAdvanceApplicationAdditionalAdvanceApplied struct {
+	// Importe.
+	Amount float64 `json:"amount"`
+	// Total en la moneda del comprobante (Total).
+	Total float64 `json:"total"`
+	// Moneda, clave ISO 4217 de c_Moneda (MXN, USD, EUR…). Por omisión MXN.
+	Currency string `json:"currency"`
+}
+
+// InvoiceAdvanceApplicationAdditionalAdvanceAppliedInInvoice: Esa parte como se timbró, en la moneda de la factura (la nota de aplicación o el descuento del remanente). En otra moneda, se pasa a pesos con el tipo de cambio del anticipo y de pesos a la moneda de la factura con el de la factura, redondeando hacia abajo.
+type InvoiceAdvanceApplicationAdditionalAdvanceAppliedInInvoice struct {
+	// Importe.
+	Amount float64 `json:"amount"`
+	// Total en la moneda del comprobante (Total).
+	Total float64 `json:"total"`
+	// Moneda, clave ISO 4217 de c_Moneda (MXN, USD, EUR…). Por omisión MXN.
+	Currency string `json:"currency"`
 }
 
 // InvoiceAdvanceApplicationApplied: La parte del anticipo que se aplicó, en la moneda del anticipo: antes de impuestos y con IVA.
@@ -15807,7 +16255,7 @@ type InvoiceCreate struct {
 	EmailCc *string `json:"email_cc,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
 	Metadata map[string]string `json:"metadata,omitempty"`
-	// Solo en POST /v1/invoices. true: la guarda como borrador (status draft) sin timbrar ni usar timbres, con las mismas revisiones que al timbrar (un error responde invoice_invalid; los avisos vienen en warnings). Se cambia con POST /v1/invoices/{id}, se timbra con POST /v1/invoices/{id}/stamp y se borra con DELETE /v1/invoices/{id}; también aparece en Pendientes de Fiscalisto. Idempotency-Key es opcional: con ella, repetir la solicitud devuelve el mismo borrador. En las demás rutas que reciben una factura no cambia nada.
+	// Solo en POST /v1/invoices. true: la guarda como borrador (status draft) sin timbrar ni usar timbres, con las mismas revisiones que al timbrar (un error responde invoice_invalid; los avisos vienen en warnings). Se cambia con POST /v1/invoices/{id}, se timbra con POST /v1/invoices/{id}/stamp y se borra con DELETE /v1/invoices/{id}; también aparece en Pendientes de Fiscalisto. Idempotency-Key es opcional: con ella, repetir la solicitud devuelve el mismo borrador. En POST /v1/advances/{id}/apply responde 400, porque esa ruta timbra; en las demás rutas que reciben una factura no cambia nada.
 	Draft *bool `json:"draft,omitempty"`
 	// Solo en POST /v1/invoices. true: responde 202 en cuanto la factura queda guardada con su folio (status processing) y la timbra después de responder; invoice.stamped o invoice.failed dicen cómo terminó. En las demás rutas que reciben una factura no cambia nada.
 	Async *bool `json:"async,omitempty"`
@@ -17555,6 +18003,84 @@ type InvoicePreview struct {
 	Warnings []InvoicePreviewWarning `json:"warnings"`
 	// El XML que se mandaría al PAC, sin sello ni timbre.
 	UnsignedXML string `json:"unsigned_xml"`
+	// Solo en POST /v1/advances/{id}/apply/preview: cuánto se aplicaría de cada anticipo.
+	AdvanceApplication *InvoicePreviewAdvanceApplication `json:"advance_application,omitempty"`
+}
+
+// InvoicePreviewAdvanceApplication: Solo en POST /v1/advances/{id}/apply/preview: cuánto se aplicaría de cada anticipo.
+type InvoicePreviewAdvanceApplication struct {
+	// El anticipo, como factura (inv_…).
+	Advance *StringOr[Invoice] `json:"advance,omitempty"`
+	// El folio fiscal del anticipo.
+	AdvanceUUID string `json:"advance_uuid"`
+	// La parte del anticipo que se aplicó, en la moneda del anticipo: antes de impuestos y con IVA.
+	Applied InvoicePreviewAdvanceApplicationApplied `json:"applied"`
+	// Esa parte como se timbró, en la moneda de la factura (la nota de aplicación o el descuento del remanente). En otra moneda, se pasa a pesos con el tipo de cambio del anticipo y de pesos a la moneda de la factura con el de la factura, redondeando hacia abajo.
+	AppliedInInvoice InvoicePreviewAdvanceApplicationAppliedInInvoice `json:"applied_in_invoice"`
+	// Lo que le queda al anticipo después de esta aplicación, en su moneda; 0 si ya se aplicó completo.
+	Remaining float64 `json:"remaining"`
+	// egreso (la factura completa y después una nota de crédito por el anticipo, opción A) o remanente (la factura solo por lo que falta, opción B).
+	//
+	// Valores: egreso, remanente.
+	Method string `json:"method"`
+	// Lo que el cliente todavía debe de esta factura: con remanente, su total; con egreso, el total menos las notas de aplicación.
+	AmountDue float64 `json:"amount_due"`
+	// Los otros anticipos de la misma factura, en el orden en que se mandaron.
+	AdditionalAdvances []InvoicePreviewAdvanceApplicationAdditionalAdvance `json:"additional_advances,omitempty"`
+}
+
+// InvoicePreviewAdvanceApplicationAdditionalAdvance: InvoicePreviewAdvanceApplicationAdditionalAdvance.
+type InvoicePreviewAdvanceApplicationAdditionalAdvance struct {
+	// El anticipo, como factura (inv_…).
+	Advance *StringOr[Invoice] `json:"advance,omitempty"`
+	// El folio fiscal del anticipo.
+	AdvanceUUID string `json:"advance_uuid"`
+	// La parte del anticipo que se aplicó, en la moneda del anticipo: antes de impuestos y con IVA.
+	Applied InvoicePreviewAdvanceApplicationAdditionalAdvanceApplied `json:"applied"`
+	// Esa parte como se timbró, en la moneda de la factura (la nota de aplicación o el descuento del remanente). En otra moneda, se pasa a pesos con el tipo de cambio del anticipo y de pesos a la moneda de la factura con el de la factura, redondeando hacia abajo.
+	AppliedInInvoice InvoicePreviewAdvanceApplicationAdditionalAdvanceAppliedInInvoice `json:"applied_in_invoice"`
+	// Lo que le queda al anticipo después de esta aplicación, en su moneda; 0 si ya se aplicó completo.
+	Remaining float64 `json:"remaining"`
+}
+
+// InvoicePreviewAdvanceApplicationAdditionalAdvanceApplied: La parte del anticipo que se aplicó, en la moneda del anticipo: antes de impuestos y con IVA.
+type InvoicePreviewAdvanceApplicationAdditionalAdvanceApplied struct {
+	// Importe.
+	Amount float64 `json:"amount"`
+	// Total en la moneda del comprobante (Total).
+	Total float64 `json:"total"`
+	// Moneda, clave ISO 4217 de c_Moneda (MXN, USD, EUR…). Por omisión MXN.
+	Currency string `json:"currency"`
+}
+
+// InvoicePreviewAdvanceApplicationAdditionalAdvanceAppliedInInvoice: Esa parte como se timbró, en la moneda de la factura (la nota de aplicación o el descuento del remanente). En otra moneda, se pasa a pesos con el tipo de cambio del anticipo y de pesos a la moneda de la factura con el de la factura, redondeando hacia abajo.
+type InvoicePreviewAdvanceApplicationAdditionalAdvanceAppliedInInvoice struct {
+	// Importe.
+	Amount float64 `json:"amount"`
+	// Total en la moneda del comprobante (Total).
+	Total float64 `json:"total"`
+	// Moneda, clave ISO 4217 de c_Moneda (MXN, USD, EUR…). Por omisión MXN.
+	Currency string `json:"currency"`
+}
+
+// InvoicePreviewAdvanceApplicationApplied: La parte del anticipo que se aplicó, en la moneda del anticipo: antes de impuestos y con IVA.
+type InvoicePreviewAdvanceApplicationApplied struct {
+	// Importe.
+	Amount float64 `json:"amount"`
+	// Total en la moneda del comprobante (Total).
+	Total float64 `json:"total"`
+	// Moneda, clave ISO 4217 de c_Moneda (MXN, USD, EUR…). Por omisión MXN.
+	Currency string `json:"currency"`
+}
+
+// InvoicePreviewAdvanceApplicationAppliedInInvoice: Esa parte como se timbró, en la moneda de la factura (la nota de aplicación o el descuento del remanente). En otra moneda, se pasa a pesos con el tipo de cambio del anticipo y de pesos a la moneda de la factura con el de la factura, redondeando hacia abajo.
+type InvoicePreviewAdvanceApplicationAppliedInInvoice struct {
+	// Importe.
+	Amount float64 `json:"amount"`
+	// Total en la moneda del comprobante (Total).
+	Total float64 `json:"total"`
+	// Moneda, clave ISO 4217 de c_Moneda (MXN, USD, EUR…). Por omisión MXN.
+	Currency string `json:"currency"`
 }
 
 // InvoicePreviewCustomer: Cliente (Receptor): el id de uno de su catálogo (cus_…) o sus datos en un objeto.
@@ -17699,6 +18225,66 @@ type InvoiceTicketParamsForeign struct {
 	Country string `json:"country"`
 	// Su número de registro tributario allá (opcional sin Comercio Exterior).
 	TaxID *string `json:"tax_id,omitempty"`
+}
+
+// InvoiceUpload: El resultado de subir el XML de facturas timbradas con otro proveedor: qué pasó con cada archivo.
+type InvoiceUpload struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor de las facturas.
+	Issuer string `json:"issuer"`
+	// Cuántas entraron.
+	Added int64 `json:"added"`
+	// Cuántas ya estaban, o venían repetidas en la solicitud.
+	Already int64 `json:"already"`
+	// Cuántas no entraron.
+	Rejected int64 `json:"rejected"`
+	// Cada archivo, en el orden en que los mandó.
+	Files []InvoiceUploadFile `json:"files"`
+}
+
+// InvoiceUploadFile: InvoiceUploadFile.
+type InvoiceUploadFile struct {
+	// El name que mandó con el archivo, o null.
+	Name *string `json:"name,omitempty"`
+	// added (quedó guardada), already (el emisor ya tenía ese folio fiscal, o vino dos veces en la solicitud: no se duplica ni cambia) o rejected (no entró; el motivo en error).
+	//
+	// Valores: added, already, rejected.
+	Status string `json:"status"`
+	// Su folio fiscal, o null si no se pudo leer.
+	UUID *string `json:"uuid,omitempty"`
+	// invoice (un CFDI: factura, pago, nota de crédito, nómina o traslado) o retention (una constancia de retenciones, que queda en GET /v1/sat_retentions).
+	//
+	// Valores: invoice, retention.
+	Document *string `json:"document,omitempty"`
+	// El tipo de comprobante: I, E, P, T o N. null en una constancia.
+	//
+	// Valores: I, E, P, T, N.
+	Type *string `json:"type,omitempty"`
+	// issued si la emitió el emisor, received si se la hicieron. null si no entró.
+	//
+	// Valores: issued, received.
+	Direction *string `json:"direction,omitempty"`
+	// La factura guardada (sat_…), para GET /v1/sat_invoices/{id}. null en una constancia o si no entró.
+	SATInvoice *StringOr[SATInvoice] `json:"sat_invoice,omitempty"`
+	// Lo que dijo el SAT de ella: active, canceled, not_found (no la tiene) o data_mismatch (la tiene con otros datos). null: sin verificar todavía, como entra toda factura nueva en producción. Las constancias no se verifican aquí.
+	//
+	// Valores: active, canceled, not_found, data_mismatch.
+	SATStatus *string `json:"sat_status,omitempty"`
+	// Por qué no entró: su código y su mensaje, o null.
+	Error *InvoiceUploadFileError `json:"error,omitempty"`
+}
+
+// InvoiceUploadFileError: InvoiceUploadFileError.
+type InvoiceUploadFileError struct {
+	// other_tax_id (ni la emitió ni la recibió este emisor), access_denied (es de otro RFC de la empresa, o quien creó la llave no ve las facturas de ese lado), not_stamped (sin folio fiscal), not_cfdi, unreadable, unsupported_version, too_large, cfdi_limit_reached (se llenó el límite de CFDI del plan) o try_again (no se pudo revisar ese límite: vuelva a mandarla).
+	//
+	// Valores: too_large, not_cfdi, not_stamped, unreadable, unsupported_version, other_tax_id, access_denied, cfdi_limit_reached, try_again.
+	Code string `json:"code"`
+	// Qué pasó y cómo corregirlo, para una persona.
+	Message string `json:"message"`
 }
 
 // IssueTrainingCertificatesParams: los campos de «Emitir constancias DC-3».
@@ -18383,6 +18969,52 @@ type ListCostCentersParams struct {
 	CreatedLt *string `json:"created[lt],omitempty"`
 	// Solo los que tienen este valor en esta llave de su metadata: metadata[pedido]=A-1042. Hasta 10 llaves, todas deben coincidir.
 	Metadata map[string]string `json:"metadata,omitempty"`
+}
+
+// ListCrmOpportunitiesParams: los campos de «Listar oportunidades».
+type ListCrmOpportunitiesParams struct {
+	// Cuántos por página, de 1 a 100. Por omisión 10.
+	Limit *int64 `json:"limit,omitempty"`
+	// El id del último de la página anterior, para la siguiente.
+	StartingAfter *string `json:"starting_after,omitempty"`
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+	// open (abiertas), won (ganadas) o lost (perdidas).
+	//
+	// Valores: open, won, lost.
+	Status *string `json:"status,omitempty"`
+	// Solo las de esta etapa (un id de GET /v1/crm/stages).
+	Stage *string `json:"stage,omitempty"`
+	// Solo las que atiende este miembro (mem_…).
+	Owner *string `json:"owner,omitempty"`
+	// Solo las de esta sucursal: brn_… o "matriz".
+	Branch *string `json:"branch,omitempty"`
+	// Palabras del título, de la cuenta o de un contacto (nombre, correo o teléfono).
+	Query *string `json:"query,omitempty"`
+	// Cambiadas desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	UpdatedGte *string `json:"updated[gte],omitempty"`
+	// Cambiadas después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	UpdatedGt *string `json:"updated[gt],omitempty"`
+	// Cambiadas hasta, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	UpdatedLte *string `json:"updated[lte],omitempty"`
+	// Cambiadas antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	UpdatedLt *string `json:"updated[lt],omitempty"`
+	// true para ver solo las descartadas. Por omisión false.
+	Discarded *bool `json:"discarded,omitempty"`
+	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGte *string `json:"created[gte],omitempty"`
+	// Creados después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGt *string `json:"created[gt],omitempty"`
+	// Creados hasta, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLte *string `json:"created[lte],omitempty"`
+	// Creados antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLt *string `json:"created[lt],omitempty"`
+}
+
+// ListCrmStagesParams: los campos de «Ver las etapas del CRM».
+type ListCrmStagesParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
 }
 
 // ListCustomerDataRequestsParams: los campos de «Listar solicitudes de datos».
@@ -23901,6 +24533,136 @@ type PrepaidExpenseScheduleItem struct {
 	Amount float64 `json:"amount"`
 	// true si su fecha ya pasó.
 	Posted bool `json:"posted"`
+}
+
+// PreviewApplyAdvanceParams: El cuerpo de POST /v1/invoices (la factura de lo vendido) con method, amount, remainder y additional_advances. related se omite: la factura se relaciona sola con los anticipos que aplica.
+type PreviewApplyAdvanceParams struct {
+	// egreso (la factura completa y después una nota de crédito por el anticipo, opción A) o remanente (la factura solo por lo que falta, opción B).
+	//
+	// Valores: egreso, remanente.
+	Method *string `json:"method,omitempty"`
+	// Cuánto del anticipo aplicar, con IVA y en la moneda del anticipo; el resto queda abierto para otra factura. Por omisión, lo que le queda; con egreso, si no cabe en la factura, lo que cabe.
+	Amount *float64 `json:"amount,omitempty"`
+	// Tipo de cambio opcional (pesos por unidad de moneda extranjera, hasta 6 decimales) para convertir la parte del anticipo cuando una moneda es MXN y la otra es extranjera. Por omisión se usa el tipo de cambio histórico del anticipo y el exchange_rate de la factura; los CFDI siguen llevando el exchange_rate de la factura.
+	ConversionRate *float64 `json:"conversion_rate,omitempty"`
+	// Otros anticipos del mismo cliente para esta misma factura, hasta 9, en la moneda de la factura y sin retenciones. Se aplican en este orden, después del de la ruta, y se timbran todos o ninguno. Con egreso, cada uno lleva su nota de aplicación.
+	AdditionalAdvances []PreviewApplyAdvanceParamsAdditionalAdvance `json:"additional_advances,omitempty"`
+	// Cómo se paga lo que falta del anticipo: ahora con su forma de pago, o después (PPD).
+	Remainder *PreviewApplyAdvanceParamsRemainder `json:"remainder,omitempty"`
+	// Emisor (iss_…). Si la llave tiene un solo emisor o la cuenta tiene uno solo, puede omitirse.
+	Issuer *string `json:"issuer,omitempty"`
+	// Sucursal (brn_…) desde donde se factura: su código postal va en LugarExpedicion, su dirección en el PDF y, si las tiene, sus series. Sin ella, el domicilio fiscal del emisor (la Matriz).
+	Branch *string `json:"branch,omitempty"`
+	// Su centro de costo (ccn_…): la obra, proyecto, sucursal o área a la que pertenece, para ver ingresos y gastos por centro en Reportes. No cambia el CFDI. Sus notas de crédito lo toman solas.
+	CostCenter *string `json:"cost_center,omitempty"`
+	// Almacén (whs_…) de donde salen sus productos con track_stock. Por omisión, el de su sucursal (o el de la Matriz).
+	Warehouse *string `json:"warehouse,omitempty"`
+	// El cliente (Receptor): el id de uno de su catálogo (cus_…) o sus datos. Obligatorio salvo en un traslado (type T), cuyo receptor es el propio emisor.
+	Customer StringOr[InvoiceCreateCustomer] `json:"customer,omitzero"`
+	// Conceptos (Conceptos), al menos uno.
+	Items []InvoiceCreateItem `json:"items"`
+	// I ingreso (por omisión; con global, factura global) o T traslado. Notas de crédito: POST /v1/credit_notes. Pagos: POST /v1/payments.
+	//
+	// Valores: I, T.
+	Type *string `json:"type,omitempty"`
+	// Complemento Carta Porte 3.1 (traslado de mercancías).
+	CartaPorte *InvoiceCreateCartaPorte `json:"carta_porte,omitempty"`
+	// Solo en un traslado (type T) sin carta_porte: la regla de la RMF 2026 que lo permite. 2.7.7.2.1 mercancías propias en un traslado local (no medicamentos, hidrocarburos ni mercancías para despacho aduanero); 2.7.7.2.2 paquetería o mensajería en primera o última milla, un concepto por paquete con su número de guía en sku; 2.7.7.2.3 grúa de arrastre o salvamento local, relacionando con related (05) la factura de ingreso del servicio. Mandarlo es declarar que el traslado no transita por ningún tramo de jurisdicción federal. Los conceptos van con unit_price 0 y taxability 01 (por omisión en un traslado).
+	//
+	// Valores: 2.7.7.2.1, 2.7.7.2.2, 2.7.7.2.3.
+	CartaPorteExemption *string `json:"carta_porte_exemption,omitempty"`
+	// Complemento Notarios Públicos 1.0 (enajenación o adquisición de bienes inmuebles).
+	Notarios *InvoiceCreateNotarios `json:"notarios,omitempty"`
+	// Complemento Aerolíneas 1.0 (TUA y otros cargos de transporte aéreo).
+	Aerolineas *InvoiceCreateAerolineas `json:"aerolineas,omitempty"`
+	// Complemento Compra-Venta de Divisas 1.0 (centros cambiarios y casas de cambio).
+	Divisas *InvoiceCreateDivisas `json:"divisas,omitempty"`
+	// Complemento Detallista 1.3.1 (sector retail, esquema AMC 8.1).
+	Detallista *InvoiceCreateDetallista `json:"detallista,omitempty"`
+	// Complemento Obras de Arte y Antigüedades 1.0.
+	ObrasArte *InvoiceCreateObrasArte `json:"obras_arte,omitempty"`
+	// Complemento Pago en Especie 1.0 (donación de obras de artistas plásticos).
+	PagoEnEspecie *InvoiceCreatePagoEnEspecie `json:"pago_en_especie,omitempty"`
+	// Complemento Servicios Parciales de Construcción 1.0 (inmuebles destinados a casa habitación).
+	ServicioParcial *InvoiceCreateServicioParcial `json:"servicio_parcial,omitempty"`
+	// Complemento INE (procesos electorales).
+	INE *InvoiceCreateINE `json:"ine,omitempty"`
+	// Complemento de leyendas fiscales.
+	Leyendas []InvoiceCreateLeyenda `json:"leyendas,omitempty"`
+	// Complemento de donatarias: un recibo de donativo. El emisor debe ser donataria (tax_system 603) con su oficio en donation_authorization (POST /v1/issuers/{id}).
+	Donation *InvoiceCreateDonation `json:"donation,omitempty"`
+	// Impuestos locales (complemento implocal): traslados y retenciones estatales.
+	LocalTaxes []InvoiceCreateLocalTax `json:"local_taxes,omitempty"`
+	// Exportación (Exportacion), c_Exportacion: 01 no aplica (por omisión), 02 definitiva con clave A1 (lleva comercio_exterior), 03 temporal (sin él), 04 definitiva con clave distinta a A1 o sin enajenación (con o sin comercio_exterior; con él, incoterm opcional).
+	//
+	// Valores: 01, 02, 03, 04.
+	Export *string `json:"export,omitempty"`
+	// Complemento de comercio exterior 2.0.
+	ComercioExterior *InvoiceCreateComercioExterior `json:"comercio_exterior,omitempty"`
+	// Factura global a público en general (InformacionGlobal): periodicidad, meses y año.
+	Global *InvoiceCreateGlobal `json:"global,omitempty"`
+	// Uso del CFDI (UsoCFDI), clave de c_UsoCFDI. Por omisión G03, o S01 con régimen 616.
+	Use *string `json:"use,omitempty"`
+	// Forma de pago (FormaPago), clave de c_FormaPago: 01 efectivo, 03 transferencia, 04 tarjeta de crédito, 28 débito, 99 por definir… Obligatoria con PUE; con PPD es 99.
+	PaymentForm *string `json:"payment_form,omitempty"`
+	// Método de pago (MetodoPago): PUE (una sola exhibición, por omisión) o PPD (en parcialidades o diferido, se cobra con complementos de pago).
+	//
+	// Valores: PUE, PPD.
+	PaymentMethod *string `json:"payment_method,omitempty"`
+	// Con PUE: true si aún no le pagan («Por cobrar» en la app) aunque se pagará este mes.
+	PaidLater *bool `json:"paid_later,omitempty"`
+	// Solo con PPD: el día en que vence esta factura (AAAA-MM-DD), no antes de su fecha, en lugar de su fecha más los días de crédito del cliente. Es solo de esta factura: no cambia los días de crédito del cliente. Sin él, vence según esos días.
+	DueDate *string `json:"due_date,omitempty"`
+	// Moneda, clave ISO 4217 de c_Moneda (MXN, USD, EUR…). Por omisión MXN.
+	Currency *string `json:"currency,omitempty"`
+	// Serie (Serie), hasta 25 caracteres. Cada serie lleva sus propios folios.
+	Series *string `json:"series,omitempty"`
+	// Observaciones que aparecen en el PDF (no van en el XML).
+	Notes *string `json:"notes,omitempty"`
+	// Condiciones de pago (CondicionesDePago), hasta 1,000 caracteres sin «|»: «Crédito a 30 días», «50 % anticipo». Van en el XML y en el PDF; solo en ingresos y egresos. No cambian cuándo vence (due_date).
+	PaymentTerms *string `json:"payment_terms,omitempty"`
+	// Idioma del PDF: es (por omisión) o en.
+	//
+	// Valores: es, en, bi.
+	PDFLanguage *string `json:"pdf_language,omitempty"`
+	// Addenda del receptor (Walmart, Soriana…), con sus propios campos.
+	Addenda *InvoiceCreateAddenda `json:"addenda,omitempty"`
+	// CFDI relacionados (CfdiRelacionados): tipo de relación de c_TipoRelacion y los UUID.
+	Related *InvoiceCreateRelated `json:"related,omitempty"`
+	// Tipo de cambio a pesos (TipoCambio). Obligatorio si la moneda no es MXN; use el del DOF del día anterior.
+	ExchangeRate *float64 `json:"exchange_rate,omitempty"`
+	// Folio (Folio) de esta factura en vez del siguiente de la serie: ese número toma su lugar en la numeración. También acepta un texto de hasta 40 caracteres sin «|» ("TIME002", "000120"), como lo acepta el SAT (Anexo 20): va solo en esta factura y la numeración no cambia; "120" es el folio 120. Si otro CFDI del RFC y la serie ya lo tiene, se rechaza.
+	Folio *int64 `json:"folio,omitempty"`
+	// Con un folio elegido: true para que los siguientes sigan desde ese número.
+	ContinueSequence *bool `json:"continue_sequence,omitempty"`
+	// Fecha de emisión (Fecha) si no es ahora, AAAA-MM-DDTHH:MM:SS hora de la Ciudad de México: hasta 72 horas antes.
+	Date *string `json:"date,omitempty"`
+	// true para mandar el PDF y el XML por correo al timbrar, con el diseño de Fiscalisto. Por omisión no se envía. A un cliente con «Enviar al timbrar: Nunca» no se le envía aunque sea true: warnings lo dice y POST /v1/invoices/{id}/send sí se la manda.
+	SendEmail *bool `json:"send_email,omitempty"`
+	// Correos con copia, separados por comas.
+	EmailCc *string `json:"email_cc,omitempty"`
+	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
+	Metadata map[string]string `json:"metadata,omitempty"`
+	// Solo en POST /v1/invoices. true: la guarda como borrador (status draft) sin timbrar ni usar timbres, con las mismas revisiones que al timbrar (un error responde invoice_invalid; los avisos vienen en warnings). Se cambia con POST /v1/invoices/{id}, se timbra con POST /v1/invoices/{id}/stamp y se borra con DELETE /v1/invoices/{id}; también aparece en Pendientes de Fiscalisto. Idempotency-Key es opcional: con ella, repetir la solicitud devuelve el mismo borrador. En POST /v1/advances/{id}/apply responde 400, porque esa ruta timbra; en las demás rutas que reciben una factura no cambia nada.
+	Draft *bool `json:"draft,omitempty"`
+	// Solo en POST /v1/invoices. true: responde 202 en cuanto la factura queda guardada con su folio (status processing) y la timbra después de responder; invoice.stamped o invoice.failed dicen cómo terminó. En las demás rutas que reciben una factura no cambia nada.
+	Async *bool `json:"async,omitempty"`
+}
+
+// PreviewApplyAdvanceParamsAdditionalAdvance: PreviewApplyAdvanceParamsAdditionalAdvance.
+type PreviewApplyAdvanceParamsAdditionalAdvance struct {
+	// El anticipo: su id (inv_…) o su folio fiscal (UUID).
+	Advance string `json:"advance"`
+	// Cuánto de este anticipo aplicar, con IVA. Por omisión, todo lo que le queda; con egreso, hasta donde quepa en la factura.
+	Amount *float64 `json:"amount,omitempty"`
+}
+
+// PreviewApplyAdvanceParamsRemainder: Cómo se paga lo que falta del anticipo: ahora con su forma de pago, o después (PPD).
+type PreviewApplyAdvanceParamsRemainder struct {
+	// true si lo que falta se paga ahora (PUE); false si después (PPD).
+	PaidNow bool `json:"paid_now"`
+	// Forma de pago (FormaPago), clave de c_FormaPago: 01 efectivo, 03 transferencia, 04 tarjeta de crédito, 28 débito, 99 por definir… Obligatoria con PUE; con PPD es 99.
+	PaymentForm *string `json:"payment_form,omitempty"`
 }
 
 // PreviewExtraordinaryPayrollReceiptParams: los campos de «Calcular un aguinaldo, PTU o finiquito sin timbrar».
@@ -32359,6 +33121,54 @@ type UpdateCostCenterParams struct {
 	Metadata map[string]string `json:"metadata,omitempty"`
 }
 
+// UpdateCrmOpportunityParams: los campos de «Cambiar una oportunidad».
+type UpdateCrmOpportunityParams struct {
+	// La revision de la oportunidad que leyó. Si alguien la cambió después, contesta 409 opportunity_changed y no cambia nada.
+	Revision int64 `json:"revision"`
+	// Qué le quiere vender.
+	Title *string `json:"title,omitempty"`
+	// La etapa: un id de GET /v1/crm/stages.
+	Stage *string `json:"stage,omitempty"`
+	// Cuánto calcula que valdrá la venta, sin impuestos.
+	Amount *float64 `json:"amount,omitempty"`
+	// La moneda de amount. Al crear, MXN por omisión.
+	//
+	// Valores: MXN, USD, EUR, CAD, GBP.
+	Currency *string `json:"currency,omitempty"`
+	// Qué tan probable es ganarla, de 0 a 100. Por omisión, la que sugiere su etapa.
+	Probability *int64 `json:"probability,omitempty"`
+	// Cuándo espera cerrarla (AAAA-MM-DD).
+	ExpectedOn *string `json:"expected_on,omitempty"`
+	// Quién la atiende: un miembro (mem_…) que pueda editar el CRM en ese RFC y sucursal. Al crear, por omisión quien creó la llave.
+	Owner *string `json:"owner,omitempty"`
+	// De dónde llegó: referral (recomendación), message (mensaje), web (sitio web), call (teléfono), email (correo), social (redes sociales), repeat (recompra), event (evento), imported (importación) u other (otro).
+	//
+	// Valores: referral, message, web, call, email, social, repeat, event, imported, other.
+	Source *string `json:"source,omitempty"`
+	// Marcarla como prioritaria.
+	Priority *bool `json:"priority,omitempty"`
+	// Por qué se perdió. Obligatorio al pasarla a lost.
+	LostReason *string `json:"lost_reason,omitempty"`
+	// Qué día se ganó o se perdió (AAAA-MM-DD, no futuro), al pasarla a won o lost. Por omisión, hoy.
+	ClosedOn *string `json:"closed_on,omitempty"`
+	// El siguiente paso, si ya lo sabe: queda como tarea pendiente.
+	NextTask *UpdateCrmOpportunityParamsNextTask `json:"next_task,omitempty"`
+}
+
+// UpdateCrmOpportunityParamsNextTask: El siguiente paso, si ya lo sabe: queda como tarea pendiente.
+type UpdateCrmOpportunityParamsNextTask struct {
+	// Qué se hará: call (llamada), meeting (reunión), message (mensaje), email (correo) o task (otra tarea).
+	//
+	// Valores: call, meeting, message, email, task.
+	Type string `json:"type"`
+	// Qué se acordó hacer.
+	Text string `json:"text"`
+	// Para qué día (AAAA-MM-DD).
+	DueOn string `json:"due_on"`
+	// A qué hora (HH:MM). Sin ella, en cualquier momento del día.
+	DueTime *string `json:"due_time,omitempty"`
+}
+
 // UpdateCustomerCollectionParams: los campos de «Pausar o quitar los recordatorios de un cliente».
 type UpdateCustomerCollectionParams struct {
 	// auto: la cobranza automática le recuerda lo que debe; off: nunca se le recuerda (como «No recordarle» en su ficha).
@@ -32919,7 +33729,7 @@ type UpdateInvoiceParams struct {
 	EmailCc *string `json:"email_cc,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
 	Metadata map[string]string `json:"metadata,omitempty"`
-	// Solo en POST /v1/invoices. true: la guarda como borrador (status draft) sin timbrar ni usar timbres, con las mismas revisiones que al timbrar (un error responde invoice_invalid; los avisos vienen en warnings). Se cambia con POST /v1/invoices/{id}, se timbra con POST /v1/invoices/{id}/stamp y se borra con DELETE /v1/invoices/{id}; también aparece en Pendientes de Fiscalisto. Idempotency-Key es opcional: con ella, repetir la solicitud devuelve el mismo borrador. En las demás rutas que reciben una factura no cambia nada.
+	// Solo en POST /v1/invoices. true: la guarda como borrador (status draft) sin timbrar ni usar timbres, con las mismas revisiones que al timbrar (un error responde invoice_invalid; los avisos vienen en warnings). Se cambia con POST /v1/invoices/{id}, se timbra con POST /v1/invoices/{id}/stamp y se borra con DELETE /v1/invoices/{id}; también aparece en Pendientes de Fiscalisto. Idempotency-Key es opcional: con ella, repetir la solicitud devuelve el mismo borrador. En POST /v1/advances/{id}/apply responde 400, porque esa ruta timbra; en las demás rutas que reciben una factura no cambia nada.
 	Draft *bool `json:"draft,omitempty"`
 	// Solo en POST /v1/invoices. true: responde 202 en cuanto la factura queda guardada con su folio (status processing) y la timbra después de responder; invoice.stamped o invoice.failed dicen cómo terminó. En las demás rutas que reciben una factura no cambia nada.
 	Async *bool `json:"async,omitempty"`
@@ -35117,7 +35927,7 @@ type UpdateRecurringInvoiceParamsInvoice struct {
 	EmailCc *string `json:"email_cc,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
 	Metadata map[string]string `json:"metadata,omitempty"`
-	// Solo en POST /v1/invoices. true: la guarda como borrador (status draft) sin timbrar ni usar timbres, con las mismas revisiones que al timbrar (un error responde invoice_invalid; los avisos vienen en warnings). Se cambia con POST /v1/invoices/{id}, se timbra con POST /v1/invoices/{id}/stamp y se borra con DELETE /v1/invoices/{id}; también aparece en Pendientes de Fiscalisto. Idempotency-Key es opcional: con ella, repetir la solicitud devuelve el mismo borrador. En las demás rutas que reciben una factura no cambia nada.
+	// Solo en POST /v1/invoices. true: la guarda como borrador (status draft) sin timbrar ni usar timbres, con las mismas revisiones que al timbrar (un error responde invoice_invalid; los avisos vienen en warnings). Se cambia con POST /v1/invoices/{id}, se timbra con POST /v1/invoices/{id}/stamp y se borra con DELETE /v1/invoices/{id}; también aparece en Pendientes de Fiscalisto. Idempotency-Key es opcional: con ella, repetir la solicitud devuelve el mismo borrador. En POST /v1/advances/{id}/apply responde 400, porque esa ruta timbra; en las demás rutas que reciben una factura no cambia nada.
 	Draft *bool `json:"draft,omitempty"`
 	// Solo en POST /v1/invoices. true: responde 202 en cuanto la factura queda guardada con su folio (status processing) y la timbra después de responder; invoice.stamped o invoice.failed dicen cómo terminó. En las demás rutas que reciben una factura no cambia nada.
 	Async *bool `json:"async,omitempty"`

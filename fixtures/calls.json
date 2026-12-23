@@ -655,6 +655,14 @@
 		"java": "advances.apply",
 		"ruby": "advances.apply"
 	},
+	"POST /v1/advances/{id}/apply/preview": {
+		"python": "advances.preview_apply",
+		"php": "advances->previewApply",
+		"dotnet": "Advances.PreviewApplyAsync",
+		"go": "Advances.PreviewApply",
+		"java": "advances.previewApply",
+		"ruby": "advances.preview_apply"
+	},
 	"POST /v1/retentions": {
 		"python": "retentions.create",
 		"php": "retentions->create",
@@ -4127,6 +4135,14 @@
 		"java": "satDownloads.get",
 		"ruby": "sat_downloads.get"
 	},
+	"POST /v1/invoice_uploads": {
+		"python": "invoice_uploads.create",
+		"php": "invoiceUploads->create",
+		"dotnet": "InvoiceUploads.CreateAsync",
+		"go": "InvoiceUploads.Create",
+		"java": "invoiceUploads.create",
+		"ruby": "invoice_uploads.create"
+	},
 	"GET /v1/sat_invoices": {
 		"python": "sat_invoices.list",
 		"php": "satInvoices->list",
@@ -5966,6 +5982,62 @@
 		"go": "Quotes.PDF",
 		"java": "quotes.pdf",
 		"ruby": "quotes.pdf"
+	},
+	"GET /v1/crm/stages": {
+		"python": "crm.list_stages",
+		"php": "crm->listStages",
+		"dotnet": "Crm.ListStagesAsync",
+		"go": "Crm.ListStages",
+		"java": "crm.listStages",
+		"ruby": "crm.list_stages"
+	},
+	"POST /v1/crm/opportunities": {
+		"python": "crm.create",
+		"php": "crm->create",
+		"dotnet": "Crm.CreateAsync",
+		"go": "Crm.Create",
+		"java": "crm.create",
+		"ruby": "crm.create"
+	},
+	"GET /v1/crm/opportunities": {
+		"python": "crm.list",
+		"php": "crm->list",
+		"dotnet": "Crm.ListAsync",
+		"go": "Crm.List",
+		"java": "crm.list",
+		"ruby": "crm.list"
+	},
+	"GET /v1/crm/opportunities/{id}": {
+		"python": "crm.get",
+		"php": "crm->get",
+		"dotnet": "Crm.GetAsync",
+		"go": "Crm.Get",
+		"java": "crm.get",
+		"ruby": "crm.get"
+	},
+	"POST /v1/crm/opportunities/{id}": {
+		"python": "crm.update",
+		"php": "crm->update",
+		"dotnet": "Crm.UpdateAsync",
+		"go": "Crm.Update",
+		"java": "crm.update",
+		"ruby": "crm.update"
+	},
+	"POST /v1/crm/opportunities/{id}/activities": {
+		"python": "crm.add_activity",
+		"php": "crm->addActivity",
+		"dotnet": "Crm.AddActivityAsync",
+		"go": "Crm.AddActivity",
+		"java": "crm.addActivity",
+		"ruby": "crm.add_activity"
+	},
+	"POST /v1/crm/opportunities/{id}/tasks/{task}/complete": {
+		"python": "crm.complete_task",
+		"php": "crm->completeTask",
+		"dotnet": "Crm.CompleteTaskAsync",
+		"go": "Crm.CompleteTask",
+		"java": "crm.completeTask",
+		"ruby": "crm.complete_task"
 	},
 	"POST /v1/sales_orders": {
 		"python": "sales_orders.create",

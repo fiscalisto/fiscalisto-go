@@ -247,6 +247,8 @@ type services struct {
 	// Descargas del SAT.
 	SatDownloads *SatDownloadsService
 	// Descargas del SAT.
+	InvoiceUploads *InvoiceUploadsService
+	// Descargas del SAT.
 	SatInvoices *SatInvoicesService
 	// Descargas del SAT.
 	SatRetentions *SatRetentionsService
@@ -344,6 +346,8 @@ type services struct {
 	PendingItems *PendingItemsService
 	// Cotizaciones.
 	Quotes *QuotesService
+	// CRM.
+	Crm *CrmService
 	// Pedidos.
 	SalesOrders *SalesOrdersService
 	// Llaves de API.
@@ -470,6 +474,7 @@ func (s *services) init(c *Client) {
 	s.ApprovalPolicy = &ApprovalPolicyService{c}
 	s.Exports = &ExportsService{c}
 	s.SatDownloads = &SatDownloadsService{c}
+	s.InvoiceUploads = &InvoiceUploadsService{c}
 	s.SatInvoices = &SatInvoicesService{c}
 	s.SatRetentions = &SatRetentionsService{c}
 	s.StampQueue = &StampQueueService{c}
@@ -519,6 +524,7 @@ func (s *services) init(c *Client) {
 	s.InpcAdjustments = &InpcAdjustmentsService{c}
 	s.PendingItems = &PendingItemsService{c}
 	s.Quotes = &QuotesService{c}
+	s.Crm = &CrmService{c}
 	s.SalesOrders = &SalesOrdersService{c}
 	s.ApiKeys = &ApiKeysService{c}
 	s.WebhookEndpoints = &WebhookEndpointsService{c}
@@ -2078,7 +2084,7 @@ type AdvancesService struct{ c *Client }
 
 // Create: Timbrar un anticipo
 //
-// La factura del anticipo: un concepto «Anticipo del bien o servicio» (84111506, ACT). amount es lo que pagó el cliente con IVA.
+// La factura del anticipo: un concepto «Anticipo del bien o servicio» (84111506, ACT). amount es lo que pagó el cliente con IVA. Con folio la timbra con el suyo, como en POST /v1/invoices.
 //
 // POST /v1/advances
 //
@@ -2108,7 +2114,7 @@ func (s *AdvancesService) List(ctx context.Context, params *ListAdvancesParams, 
 
 // Apply: Aplicar un anticipo
 //
-// Timbra la factura de lo vendido (el cuerpo de POST /v1/invoices) relacionada 07 al anticipo. Con method egreso, también la nota de aplicación. La misma Idempotency-Key continúa donde se quedó.
+// Timbra la factura de lo vendido (el cuerpo de POST /v1/invoices) relacionada 07 al anticipo. Con method egreso, también la nota de aplicación. Mande en items lo vendido completo, sin restar el anticipo: con method remanente Fiscalisto lo descuenta de los conceptos con el mismo IVA y agrega «CFDI por remanente de un anticipo» a su descripción. Lo que falta se paga ahora (payment_form) o después (payment_method PPD). Para aplicar varios anticipos del mismo cliente en la misma factura, mande los demás en additional_advances. La misma Idempotency-Key continúa donde se quedó.
 //
 // POST /v1/advances/{id}/apply
 //
@@ -2116,6 +2122,21 @@ func (s *AdvancesService) List(ctx context.Context, params *ListAdvancesParams, 
 func (s *AdvancesService) Apply(ctx context.Context, id string, params *ApplyAdvanceParams, opts ...RequestOption) (*Invoice, error) {
 	out := new(Invoice)
 	if err := s.c.do(ctx, "POST", "/v1/advances/"+url.PathEscape(id)+"/apply", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// PreviewApply: Revisar la aplicación de un anticipo sin timbrar
+//
+// El mismo cuerpo y las mismas revisiones que POST /v1/advances/{id}/apply, sin timbrar, sin tomar nada del anticipo y sin usar timbres: devuelve la factura como se timbraría ahora, con el descuento de cada concepto, el IVA y el total que calcula Fiscalisto, el XML sin sellar y, en advance_application, cuánto se aplica de cada anticipo, cuánto le queda y cuánto debe el cliente (amount_due). No pide Idempotency-Key y sirve con una llave de solo lectura.
+//
+// POST /v1/advances/{id}/apply/preview
+//
+// https://fiscalisto.com/docs/api/referencia/anticipos/preview-apply-advance
+func (s *AdvancesService) PreviewApply(ctx context.Context, id string, params *PreviewApplyAdvanceParams, opts ...RequestOption) (*InvoicePreview, error) {
+	out := new(InvoicePreview)
+	if err := s.c.do(ctx, "POST", "/v1/advances/"+url.PathEscape(id)+"/apply/preview", params, nil, true, out, opts); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -8808,6 +8829,24 @@ func (s *SatDownloadsService) Get(ctx context.Context, id string, opts ...Reques
 	return out, nil
 }
 
+// InvoiceUploadsService: Descargas del SAT (client.InvoiceUploads).
+type InvoiceUploadsService struct{ c *Client }
+
+// Create: Subir el XML de facturas de otro proveedor
+//
+// Las facturas que el emisor timbró con otro proveedor, o que le hicieron, cuando tiene su XML y no quiere guardar la e.firma para descargarlas del SAT: como Subir XML en la app. Una vez dentro, un anticipo aparece en GET /v1/advances y se aplica con POST /v1/advances/{uuid}/apply. Cada archivo entra como emitido o recibido según el RFC del emisor; el de otro RFC no entra. Se puede repetir: un folio fiscal que ya estaba solo se cuenta. Entran sin verificar (sat_status null) y Fiscalisto consulta cada una en el SAT en segundo plano, normalmente en minutos: la cancelada queda marcada. En pruebas no se le pregunta al SAT y toda factura entra como active. Una llave restringida necesita sat_downloads con write; en un RFC de su empresa, quien creó la llave necesita el permiso sat:descargar. No usa timbres.
+//
+// POST /v1/invoice_uploads
+//
+// https://fiscalisto.com/docs/api/referencia/descargas-del-sat/create-invoice-upload
+func (s *InvoiceUploadsService) Create(ctx context.Context, params *CreateInvoiceUploadParams, opts ...RequestOption) (*InvoiceUpload, error) {
+	out := new(InvoiceUpload)
+	if err := s.c.do(ctx, "POST", "/v1/invoice_uploads", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // SatInvoicesService: Descargas del SAT (client.SatInvoices).
 type SatInvoicesService struct{ c *Client }
 
@@ -12174,6 +12213,115 @@ func (s *QuotesService) Invoice(ctx context.Context, id string, opts ...RequestO
 // https://fiscalisto.com/docs/api/referencia/cotizaciones/get-quote-pdf
 func (s *QuotesService) PDF(ctx context.Context, id string, opts ...RequestOption) ([]byte, error) {
 	return s.c.raw(ctx, "GET", "/v1/quotes/"+url.PathEscape(id)+"/pdf", nil, nil, false, opts)
+}
+
+// CrmService: CRM (client.Crm).
+type CrmService struct{ c *Client }
+
+// ListStages: Ver las etapas del CRM
+//
+// Las de la empresa, en su orden; las últimas dos siempre son won (ganada) y lost (perdida). Se cambian en la app.
+//
+// GET /v1/crm/stages
+//
+// https://fiscalisto.com/docs/api/referencia/crm/list-crm-stages
+func (s *CrmService) ListStages(ctx context.Context, params *ListCrmStagesParams, opts ...RequestOption) (*CrmStageList, error) {
+	out := new(CrmStageList)
+	if err := s.c.do(ctx, "GET", "/v1/crm/stages", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Create: Crear una oportunidad
+//
+// Una venta posible de un prospecto (account_name), de un cliente de su catálogo (customer) o de una cuenta que ya está en el CRM (account). Sin stage empieza en la primera etapa. No le llega nada al cliente. Con una Idempotency-Key, repetir la misma solicitud nunca crea otra: contesta la que ya se creó.
+//
+// POST /v1/crm/opportunities
+//
+// https://fiscalisto.com/docs/api/referencia/crm/create-crm-opportunity
+func (s *CrmService) Create(ctx context.Context, params *CreateCrmOpportunityParams, opts ...RequestOption) (*CrmOpportunityDetail, error) {
+	out := new(CrmOpportunityDetail)
+	if err := s.c.do(ctx, "POST", "/v1/crm/opportunities", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// List: Listar oportunidades
+//
+// Las creadas más recientemente primero, cada una con su siguiente tarea. Las descartadas no salen, salvo con discarded=true. Para enterarse de lo que cambió, use updated[gte].
+//
+// GET /v1/crm/opportunities
+//
+// https://fiscalisto.com/docs/api/referencia/crm/list-crm-opportunities
+func (s *CrmService) List(ctx context.Context, params *ListCrmOpportunitiesParams, opts ...RequestOption) (*Page[CrmOpportunity], error) {
+	return list[CrmOpportunity](ctx, s.c, "/v1/crm/opportunities", params, "", opts)
+}
+
+// ListAutoPaging: Listar oportunidades, todos, página por página: for x, err := range …
+func (s *CrmService) ListAutoPaging(ctx context.Context, params *ListCrmOpportunitiesParams, opts ...RequestOption) iter.Seq2[CrmOpportunity, error] {
+	return listAll[CrmOpportunity](ctx, s.c, "/v1/crm/opportunities", params, opts)
+}
+
+// Get: Ver una oportunidad
+//
+// Con sus contactos, sus tareas pendientes, lo último de su historial y sus cotizaciones.
+//
+// GET /v1/crm/opportunities/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/crm/get-crm-opportunity
+func (s *CrmService) Get(ctx context.Context, id string, opts ...RequestOption) (*CrmOpportunityDetail, error) {
+	out := new(CrmOpportunityDetail)
+	if err := s.c.do(ctx, "GET", "/v1/crm/opportunities/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Update: Cambiar una oportunidad
+//
+// Solo lo que mande cambia. Mande la revision que leyó: si alguien la cambió después, contesta 409 opportunity_changed y no cambia nada. Al cambiar de etapa sin probability, toma la que sugiere la nueva. Para darla por perdida mande stage: lost y lost_reason.
+//
+// POST /v1/crm/opportunities/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/crm/update-crm-opportunity
+func (s *CrmService) Update(ctx context.Context, id string, params *UpdateCrmOpportunityParams, opts ...RequestOption) (*CrmOpportunityDetail, error) {
+	out := new(CrmOpportunityDetail)
+	if err := s.c.do(ctx, "POST", "/v1/crm/opportunities/"+url.PathEscape(id), params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// AddActivity: Registrar una actividad o programar una tarea
+//
+// Sin due_on registra algo que ya pasó (una llamada, una reunión, un mensaje, un correo o una nota); con due_on queda como tarea pendiente. Solo se guarda en el CRM: no llama ni le manda nada al cliente.
+//
+// POST /v1/crm/opportunities/{id}/activities
+//
+// https://fiscalisto.com/docs/api/referencia/crm/create-crm-activity
+func (s *CrmService) AddActivity(ctx context.Context, id string, params *CreateCrmActivityParams, opts ...RequestOption) (*CrmOpportunityDetail, error) {
+	out := new(CrmOpportunityDetail)
+	if err := s.c.do(ctx, "POST", "/v1/crm/opportunities/"+url.PathEscape(id)+"/activities", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// CompleteTask: Terminar una tarea
+//
+// Con lo que resultó y, si lo sabe, el siguiente paso en next_task. Si ya estaba terminada, 409 opportunity_changed.
+//
+// POST /v1/crm/opportunities/{id}/tasks/{task}/complete
+//
+// https://fiscalisto.com/docs/api/referencia/crm/complete-crm-task
+func (s *CrmService) CompleteTask(ctx context.Context, id string, task string, params *CompleteCrmTaskParams, opts ...RequestOption) (*CrmOpportunityDetail, error) {
+	out := new(CrmOpportunityDetail)
+	if err := s.c.do(ctx, "POST", "/v1/crm/opportunities/"+url.PathEscape(id)+"/tasks/"+url.PathEscape(task)+"/complete", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // SalesOrdersService: Pedidos (client.SalesOrders).
