@@ -6653,6 +6653,10 @@ type CreateEmployeeImportParamsEmployee struct {
 	//
 	// Valores: 01, 02, 03, 04, 05, 06, 07, 08.
 	ContractType *string `json:"contract_type,omitempty"`
+	// Día en que termina un contrato con fin (contract_type 02 a 06), en formato AAAA-MM-DD. Sirve para avisar antes de que venza. Con otro tipo de contrato se guarda null.
+	ContractEndDate *string `json:"contract_end_date,omitempty"`
+	// true si desempeña un trabajo material: su salario se paga al menos cada semana (LFT art. 88). false por omisión.
+	ManualWork *bool `json:"manual_work,omitempty"`
 	// Tipo de jornada (TipoJornada), c_TipoJornada. Por omisión 01, diurna.
 	WorkdayType *string `json:"workday_type,omitempty"`
 	// Periodicidad del pago (PeriodicidadPago): 02 semanal, 03 catorcenal, 04 quincenal (por omisión), 05 mensual.
@@ -6741,6 +6745,10 @@ type CreateEmployeeParams struct {
 	//
 	// Valores: 01, 02, 03, 04, 05, 06, 07, 08.
 	ContractType *string `json:"contract_type,omitempty"`
+	// Día en que termina un contrato con fin (contract_type 02 a 06), en formato AAAA-MM-DD. Sirve para avisar antes de que venza. Con otro tipo de contrato se guarda null.
+	ContractEndDate *string `json:"contract_end_date,omitempty"`
+	// true si desempeña un trabajo material: su salario se paga al menos cada semana (LFT art. 88). false por omisión.
+	ManualWork *bool `json:"manual_work,omitempty"`
 	// Tipo de jornada (TipoJornada), c_TipoJornada. Por omisión 01, diurna.
 	WorkdayType *string `json:"workday_type,omitempty"`
 	// Periodicidad del pago (PeriodicidadPago): 02 semanal, 03 catorcenal, 04 quincenal (por omisión), 05 mensual.
@@ -12231,6 +12239,10 @@ type Employee struct {
 	SavingsFundRate float64 `json:"savings_fund_rate"`
 	// Tipo de contrato (TipoContrato), c_TipoContrato. Por omisión 01, por tiempo indeterminado.
 	ContractType string `json:"contract_type"`
+	// Día en que termina un contrato con fin (contract_type 02 a 06), en formato AAAA-MM-DD; null si no tiene.
+	ContractEndDate *string `json:"contract_end_date,omitempty"`
+	// Si desempeña un trabajo material: su salario se paga al menos cada semana (LFT art. 88).
+	ManualWork bool `json:"manual_work"`
 	// Tipo de jornada (TipoJornada), c_TipoJornada. Por omisión 01, diurna.
 	WorkdayType string `json:"workday_type"`
 	// Tipo de régimen (TipoRegimen): 02 sueldos y salarios.
@@ -34359,7 +34371,7 @@ type TaxDeadlines struct {
 
 // TaxDeadlinesDeadline: TaxDeadlinesDeadline.
 type TaxDeadlinesDeadline struct {
-	// mensual, diot, balanza, anual, informativa, partes_relacionadas, constancias_retenciones…
+	// mensual, diot, balanza, cobros_efectivo, anual, informativa, partes_relacionadas, constancias_retenciones…
 	Obligation string `json:"obligation"`
 	// El paso que la marca en POST /v1/accounting/close_steps.
 	Step string `json:"step"`
@@ -34375,6 +34387,8 @@ type TaxDeadlinesDeadline struct {
 	BusinessDaysLeft int64 `json:"business_days_left"`
 	// Su fundamento.
 	Basis string `json:"basis"`
+	// Por qué se debe esta vez, cuando no es de todos los meses: en cobros_efectivo, las facturas cobradas en efectivo por más de $100,000; o null.
+	Detail *string `json:"detail,omitempty"`
 	// Lo que falta saber para decir si se debe, o null.
 	ToConfirm *string `json:"to_confirm,omitempty"`
 	// Persona física: el año cuyos ingresos deciden si se presenta (regla 2.8.1.17), o null.
@@ -36061,6 +36075,10 @@ type UpdateEmployeeParams struct {
 	//
 	// Valores: 01, 02, 03, 04, 05, 06, 07, 08.
 	ContractType *string `json:"contract_type,omitempty"`
+	// Día en que termina un contrato con fin (contract_type 02 a 06), en formato AAAA-MM-DD. Sirve para avisar antes de que venza. Con otro tipo de contrato se guarda null.
+	ContractEndDate *string `json:"contract_end_date,omitempty"`
+	// true si desempeña un trabajo material: su salario se paga al menos cada semana (LFT art. 88). false por omisión.
+	ManualWork *bool `json:"manual_work,omitempty"`
 	// Tipo de jornada (TipoJornada), c_TipoJornada. Por omisión 01, diurna.
 	WorkdayType *string `json:"workday_type,omitempty"`
 	// Periodicidad del pago (PeriodicidadPago): 02 semanal, 03 catorcenal, 04 quincenal (por omisión), 05 mensual.
