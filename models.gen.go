@@ -6773,9 +6773,13 @@ type CreateCreditNoteParams struct {
 	Issuer *string `json:"issuer,omitempty"`
 	// La factura (inv_… o su UUID).
 	Invoice string `json:"invoice"`
-	// Importe de la nota antes de impuestos: Fiscalisto agrega el IVA y las retenciones de la factura en la misma proporción.
-	Amount float64 `json:"amount"`
-	// Descripción del concepto de la nota (Descripcion), como «Descuento por pronto pago».
+	// Importe de la nota antes de impuestos: Fiscalisto agrega el IVA y las retenciones de la factura en la misma proporción. Mande amount, total o items, solo uno.
+	Amount *float64 `json:"amount,omitempty"`
+	// En lugar de amount: el total de la nota con impuestos, lo que le devuelve al cliente. Fiscalisto calcula el importe y el IVA para que sume exactamente eso.
+	Total *float64 `json:"total,omitempty"`
+	// En lugar de amount: los conceptos de la factura que se devuelven o se descuentan, cada uno con su propio IVA, IEPS y retenciones. Las unidades devueltas llevan la clave, la unidad y el precio de la factura.
+	Items []CreateCreditNoteParamsItem `json:"items,omitempty"`
+	// Descripción del concepto de la nota (Descripcion), como «Descuento por pronto pago». Con items va antes de la descripción de cada concepto.
 	Description *string `json:"description,omitempty"`
 	// Forma de pago (FormaPago), clave de c_FormaPago: 01 efectivo, 03 transferencia, 04 tarjeta de crédito, 28 débito, 99 por definir… Obligatoria con PUE; con PPD es 99.
 	PaymentForm string `json:"payment_form"`
@@ -6783,6 +6787,12 @@ type CreateCreditNoteParams struct {
 	//
 	// Valores: 01, 03.
 	Relationship *string `json:"relationship,omitempty"`
+	// Serie (Serie), hasta 25 caracteres. Cada serie lleva sus propios folios.
+	Series *string `json:"series,omitempty"`
+	// Folio (Folio). Fiscalisto asigna el siguiente de la serie; mande uno solo si debe ser ese.
+	Folio json.RawMessage `json:"folio,omitempty"`
+	// Con un folio elegido: true para que los siguientes sigan desde ese número.
+	ContinueSequence *bool `json:"continue_sequence,omitempty"`
 	// true para mandar el PDF y el XML por correo al timbrar, con el diseño de Fiscalisto. Por omisión no se envía. A un cliente con «Enviar al timbrar: Nunca» no se le envía aunque sea true: warnings lo dice y POST /v1/invoices/{id}/send sí se la manda.
 	SendEmail *bool `json:"send_email,omitempty"`
 	// Correo a donde se envía (varios separados por comas). Solo se usa si se pide enviarlo.
@@ -6791,6 +6801,16 @@ type CreateCreditNoteParams struct {
 	EmailCc *string `json:"email_cc,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
 	Metadata map[string]string `json:"metadata,omitempty"`
+}
+
+// CreateCreditNoteParamsItem: CreateCreditNoteParamsItem.
+type CreateCreditNoteParamsItem struct {
+	// Qué concepto de la factura, por su lugar en `items`: 0 es el primero. GET /v1/invoices/{id}/creditable los lista con lo que le queda a cada uno.
+	Item int64 `json:"item"`
+	// Cuántas unidades se devuelven. Sin quantity ni amount, todas las que le quedan.
+	Quantity *float64 `json:"quantity,omitempty"`
+	// En lugar de quantity: cuánto se descuenta de ese concepto, antes de impuestos.
+	Amount *float64 `json:"amount,omitempty"`
 }
 
 // CreateCrmActivityParams: los campos de «Registrar una actividad o programar una tarea».
@@ -8167,6 +8187,10 @@ type CreatePaymentParams struct {
 	ExchangeRate *float64 `json:"exchange_rate,omitempty"`
 	// Serie (Serie), hasta 25 caracteres. Cada serie lleva sus propios folios.
 	Series *string `json:"series,omitempty"`
+	// Folio (Folio). Fiscalisto asigna el siguiente de la serie; mande uno solo si debe ser ese.
+	Folio json.RawMessage `json:"folio,omitempty"`
+	// Con un folio elegido: true para que los siguientes sigan desde ese número.
+	ContinueSequence *bool `json:"continue_sequence,omitempty"`
 	// El complemento de pago que este sustituye (inv_… o su UUID): se timbra el corregido relacionado 04, con su parcialidad y el saldo de antes, y después se cancela el anterior con motivo 01.
 	Replaces *string `json:"replaces,omitempty"`
 	// Las facturas que paga (DoctoRelacionado).
@@ -11491,11 +11515,123 @@ type CreateTestClockParams struct {
 	FrozenTime *string `json:"frozen_time,omitempty"`
 }
 
+// CreateTicketBatchParams: los campos de «Registrar varios tickets».
+type CreateTicketBatchParams struct {
+	// El emisor (iss_…) que vendió. Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// Las ventas, hasta 1,000, cada una como en POST /v1/tickets.
+	Tickets []CreateTicketBatchParamsTicket `json:"tickets"`
+}
+
+// CreateTicketBatchParamsTicket: CreateTicketBatchParamsTicket.
+type CreateTicketBatchParamsTicket struct {
+	// El folio de la venta en su sistema, único por emisor: letras, números, - _ / y punto. Repetir la misma venta responde el ticket que ya existe; con otros datos, o si ese ticket se canceló, 409 `ticket_folio_taken`.
+	Folio string `json:"folio"`
+	// Lo que se cobró, impuestos incluidos y sin propina. Con `lines` puede omitirlo (es su suma); si lo manda, debe ser igual.
+	Total *float64 `json:"total,omitempty"`
+	// Moneda de la venta (c_Moneda, ISO 4217, p. ej. MXN o USD). Por omisión MXN.
+	Currency *string `json:"currency,omitempty"`
+	// Tipo de cambio en pesos (hasta 6 decimales) cuando `currency` no es MXN. Si se omite, Fiscalisto toma el FIX del DOF al timbrar.
+	ExchangeRate *float64 `json:"exchange_rate,omitempty"`
+	// Propina: no va en la factura. El cliente puede escribir el total con ella o sin ella.
+	Tip *float64 `json:"tip,omitempty"`
+	// c_FormaPago de la venta: 01 efectivo, 04 tarjeta de crédito… Si se pagó con varias, la de mayor monto (Guía de llenado del CFDI, FormaPago); con montos iguales, la que usted elija.
+	PaymentForm string `json:"payment_form"`
+	// Cuándo se vendió: ISO 8601 (2026-10-02T13:45:00-06:00) o la hora de la Ciudad de México sin zona. Por omisión, ahora.
+	SoldAt *string `json:"sold_at,omitempty"`
+	// Un producto (prd_…) de su catálogo: el concepto de la factura.
+	Product *string `json:"product,omitempty"`
+	// El concepto. Con `product`, reemplaza su descripción; sin él, va con `product_key`.
+	Description *string `json:"description,omitempty"`
+	// c_ClaveProdServ (8 dígitos), si no usa `product`.
+	ProductKey *string `json:"product_key,omitempty"`
+	// c_ClaveUnidad. Por omisión, la de la clave del producto.
+	UnitKey *string `json:"unit_key,omitempty"`
+	// Tasa de IVA incluida en el total. Por omisión 0.16; también como número (0.16 o 16).
+	//
+	// Valores: 0, 0.16, 0.08, exento.
+	IVA *string `json:"iva,omitempty"`
+	// Impuestos locales incluidos en su total, como el ISH 3.5% de hospedaje, con `product_key` (un producto lleva los suyos). Cada uno se calcula sobre la base de este concepto y la factura los suma por nombre y tasa en el complemento de impuestos locales.
+	LocalTaxes []CreateTicketBatchParamsTicketLocalTax `json:"local_taxes,omitempty"`
+	// IEPS incluido en su total, con `product_key` (un producto lleva el suyo): una tasa de c_TasaOCuota como 0.08 (botanas) o, con `ieps_factor` `Cuota`, pesos por unidad. La factura global lo desglosa aparte (RMF 2026 regla 2.7.1.21); la factura de un cliente que no paga IEPS lo lleva dentro del precio (LIEPS art. 19 fr. II).
+	IEPS *float64 `json:"ieps,omitempty"`
+	// `Tasa` (por omisión) o `Cuota` (pesos por unidad).
+	//
+	// Valores: Tasa, Cuota.
+	IEPSFactor *string `json:"ieps_factor,omitempty"`
+	// Quién pagó, para reconocer la venta en Tickets. No es el receptor de la factura (eso lo escribe el comprador en el portal) y no se le manda nada.
+	Buyer *CreateTicketBatchParamsTicketBuyer `json:"buyer,omitempty"`
+	// Sucursal (brn_…) donde se hizo la venta: su factura se timbra desde ahí (su código postal en LugarExpedicion) y el portal muestra el nombre comercial y el logo de la sucursal. Sin ella, la Matriz.
+	Branch *string `json:"branch,omitempty"`
+	// Una venta de varios conceptos (el folio de un hotel: noches, desayunos, lavandería), cada uno con su producto o sus claves, sus impuestos y lo que se cobró por él; hasta 200. En lugar de `product`, `description`, `product_key`, `unit_key` e `iva`. La factura del cliente lleva un concepto por línea; la factura global, uno por cada combinación de impuestos del ticket.
+	Lines []CreateTicketBatchParamsTicketLine `json:"lines,omitempty"`
+	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
+	Metadata map[string]string `json:"metadata,omitempty"`
+}
+
+// CreateTicketBatchParamsTicketBuyer: Quién pagó, para reconocer la venta en Tickets. No es el receptor de la factura (eso lo escribe el comprador en el portal) y no se le manda nada.
+type CreateTicketBatchParamsTicketBuyer struct {
+	// Su nombre o el de su empresa, como lo conoce su sistema.
+	Name *string `json:"name,omitempty"`
+	// Su correo.
+	Email *string `json:"email,omitempty"`
+}
+
+// CreateTicketBatchParamsTicketLine: CreateTicketBatchParamsTicketLine.
+type CreateTicketBatchParamsTicketLine struct {
+	// Un producto (prd_…) de su catálogo: sus claves, IVA e impuestos locales.
+	Product *string `json:"product,omitempty"`
+	// El concepto. Con `product`, reemplaza su descripción; sin él, va con `product_key`.
+	Description *string `json:"description,omitempty"`
+	// c_ClaveProdServ (8 dígitos), si no usa `product`.
+	ProductKey *string `json:"product_key,omitempty"`
+	// c_ClaveUnidad. Por omisión, la de la clave del producto.
+	UnitKey *string `json:"unit_key,omitempty"`
+	// Tasa de IVA incluida en su total. Por omisión 0.16; también como número (0.16 o 16).
+	//
+	// Valores: 0, 0.16, 0.08, exento.
+	IVA *string `json:"iva,omitempty"`
+	// Impuestos locales incluidos en su total, como el ISH 3.5% de hospedaje, con `product_key` (un producto lleva los suyos). Cada uno se calcula sobre la base de este concepto y la factura los suma por nombre y tasa en el complemento de impuestos locales.
+	LocalTaxes []CreateTicketBatchParamsTicketLineLocalTax `json:"local_taxes,omitempty"`
+	// IEPS incluido en su total, con `product_key` (un producto lleva el suyo): una tasa de c_TasaOCuota como 0.08 (botanas) o, con `ieps_factor` `Cuota`, pesos por unidad. La factura global lo desglosa aparte (RMF 2026 regla 2.7.1.21); la factura de un cliente que no paga IEPS lo lleva dentro del precio (LIEPS art. 19 fr. II).
+	IEPS *float64 `json:"ieps,omitempty"`
+	// `Tasa` (por omisión) o `Cuota` (pesos por unidad).
+	//
+	// Valores: Tasa, Cuota.
+	IEPSFactor *string `json:"ieps_factor,omitempty"`
+	// Lo que solo dice esta venta, como las noches, fechas y número de reservación de una estancia. Con él, la factura dice «Hospedaje · 6 noches, del 14 al 20 de noviembre»; cuándo va lo decide `invoice_concepts.line_detail` de la autofactura (por omisión, el cliente lo elige en el portal).
+	Detail *string `json:"detail,omitempty"`
+	// Unidades (noches, piezas). Por omisión 1.
+	Quantity *float64 `json:"quantity,omitempty"`
+	// Lo que se cobró por este concepto, impuestos incluidos.
+	Total float64 `json:"total"`
+}
+
+// CreateTicketBatchParamsTicketLineLocalTax: CreateTicketBatchParamsTicketLineLocalTax.
+type CreateTicketBatchParamsTicketLineLocalTax struct {
+	// `false`: un traslado local que se suma (el ISH). `true`: una retención local que el cliente resta (el cedular); la factura global, a público en general, no la lleva.
+	Retention bool `json:"retention"`
+	// Su nombre en el CFDI (ImpLocTrasladado o ImpLocRetenido), como «ISH».
+	Name string `json:"name"`
+	// La tasa en porcentaje: 3.5 es 3.5%.
+	Rate float64 `json:"rate"`
+}
+
+// CreateTicketBatchParamsTicketLocalTax: CreateTicketBatchParamsTicketLocalTax.
+type CreateTicketBatchParamsTicketLocalTax struct {
+	// `false`: un traslado local que se suma (el ISH). `true`: una retención local que el cliente resta (el cedular); la factura global, a público en general, no la lleva.
+	Retention bool `json:"retention"`
+	// Su nombre en el CFDI (ImpLocTrasladado o ImpLocRetenido), como «ISH».
+	Name string `json:"name"`
+	// La tasa en porcentaje: 3.5 es 3.5%.
+	Rate float64 `json:"rate"`
+}
+
 // CreateTicketParams: los campos de «Registrar un ticket».
 type CreateTicketParams struct {
 	// El emisor (iss_…) que vendió. Por omisión, su único emisor.
 	Issuer *string `json:"issuer,omitempty"`
-	// El folio de la venta en su sistema, único por emisor: letras, números, - _ / y punto. Registrar el mismo folio con el mismo total responde el ticket que ya existe.
+	// El folio de la venta en su sistema, único por emisor: letras, números, - _ / y punto. Repetir la misma venta responde el ticket que ya existe; con otros datos, o si ese ticket se canceló, 409 `ticket_folio_taken`.
 	Folio string `json:"folio"`
 	// Lo que se cobró, impuestos incluidos y sin propina. Con `lines` puede omitirlo (es su suma); si lo manda, debe ser igual.
 	Total *float64 `json:"total,omitempty"`
@@ -11711,6 +11847,58 @@ type CreateWebhookEndpointParams struct {
 	APIVersion *string `json:"api_version,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
 	Metadata map[string]string `json:"metadata,omitempty"`
+}
+
+// Creditable: Lo que queda por acreditar de una factura y sus notas de crédito.
+type Creditable struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// La factura (inv_… o su UUID).
+	Invoice StringOr[Invoice] `json:"invoice"`
+	// Folio fiscal que asigna el SAT (UUID del Timbre Fiscal Digital), en mayúsculas.
+	UUID string `json:"uuid"`
+	// Moneda, clave ISO 4217 de c_Moneda (MXN, USD, EUR…). Por omisión MXN.
+	Currency string `json:"currency"`
+	// El subtotal de la factura, antes de impuestos.
+	Subtotal float64 `json:"subtotal"`
+	// Lo que ya acreditaron sus notas de crédito vigentes, antes de impuestos, también las que emitió fuera de Fiscalisto.
+	AmountCredited float64 `json:"amount_credited"`
+	// Lo que queda por acreditar, antes de impuestos: el máximo de `amount`.
+	AmountAvailable float64 `json:"amount_available"`
+	// Lo que queda por acreditar con impuestos: el máximo de `total`. null si no está el XML de la factura.
+	TotalAvailable *float64 `json:"total_available,omitempty"`
+	// Los conceptos de la factura, para `items` de la nota.
+	Items []CreditableItem `json:"items"`
+	// Sus notas de crédito vigentes o en proceso.
+	CreditNotes []CreditableCreditNote `json:"credit_notes"`
+}
+
+// CreditableCreditNote: CreditableCreditNote.
+type CreditableCreditNote struct {
+	// Su id (inv_…), o null si se timbró fuera de Fiscalisto.
+	ID *string `json:"id,omitempty"`
+	// Folio fiscal que asigna el SAT (UUID del Timbre Fiscal Digital), en mayúsculas.
+	UUID *string `json:"uuid,omitempty"`
+	// Lo que acreditó, antes de impuestos.
+	Amount float64 `json:"amount"`
+}
+
+// CreditableItem: CreditableItem.
+type CreditableItem struct {
+	// El lugar del concepto en la factura: 0 es el primero.
+	Item int64 `json:"item"`
+	// Descripción del concepto (Descripcion), hasta 1,000 caracteres.
+	Description string `json:"description"`
+	// Cantidad (Cantidad). Por omisión 1.
+	Quantity float64 `json:"quantity"`
+	// Las unidades que ninguna nota ha devuelto.
+	QuantityAvailable float64 `json:"quantity_available"`
+	// Su importe menos su descuento, antes de impuestos.
+	Amount float64 `json:"amount"`
+	// Lo que le queda por acreditar, antes de impuestos. Una nota por importe se reparte entre todos los conceptos: baja lo que queda de cada tasa de IVA, no las unidades.
+	AmountAvailable float64 `json:"amount_available"`
 }
 
 // CrmActivity: Algo del historial de una oportunidad.
@@ -13495,7 +13683,7 @@ type Event struct {
 	ID string `json:"id"`
 	// Qué tipo de objeto es («invoice», «customer»…).
 	Object string `json:"object"`
-	// Qué pasó: invoice.stamped, invoice.failed, invoice.canceled, invoice.cancellation_pending, invoice.cancellation_rejected, invoice.cancellation_failed, invoice.paid, invoice.partially_paid, retention.stamped, retention.failed, retention.canceled, invoice_batch.completed, payroll_batch.completed, retention_batch.completed, customer.created, customer.updated, customer.deleted, product.created, product.updated, product.deleted, customer_data_request.completed, sat_download.completed, sat_download.failed, sat_declaration.created, sat_declaration.updated, sat_refresh.completed, sat_refresh.failed, idse_lote.processed, idse_submission.failed, idse_emision.ready, idse_connection.failed, ticket.invoiced, ticket.included_in_global, pos.shift_closed, recurring_invoice.failed, quote.viewed, quote.accepted, quote.changes_requested, quote.rejected, quote.withdrawn, sales_order.confirmed, sales_order.customer_confirmed, sales_order.delivered, sales_order.paid, sales_order.canceled, purchase_order.created, purchase_order.approved, purchase_order.rejected, purchase_order.sent, purchase_order.partially_received, purchase_order.received, purchase_order.paid, purchase_order.closed, purchase_order.canceled, supplier_invoice.received, supplier_invoice.approved, supplier_invoice.rejected, supplier_invoice.scheduled, supplier_invoice.paid, portal_supplier.approved, payout.approved, payout.paid, payout.partially_paid, payout.failed, payout.canceled, payout_transfer.succeeded, payout_transfer.failed, payout_transfer.returned, issuer.ready, balance.low, usage.high, test_clock.ready o rule.matched.
+	// Qué pasó: invoice.stamped, invoice.failed, invoice.canceled, invoice.cancellation_pending, invoice.cancellation_rejected, invoice.cancellation_failed, invoice.paid, invoice.partially_paid, retention.stamped, retention.failed, retention.canceled, invoice_batch.completed, payroll_batch.completed, retention_batch.completed, customer.created, customer.updated, customer.deleted, product.created, product.updated, product.deleted, customer_data_request.completed, sat_download.completed, sat_download.failed, sat_declaration.created, sat_declaration.updated, sat_refresh.completed, sat_refresh.failed, idse_lote.processed, idse_submission.failed, idse_emision.ready, idse_connection.failed, ticket.invoiced, ticket.included_in_global, pos.shift_closed, recurring_invoice.failed, quote.viewed, quote.accepted, quote.changes_requested, quote.rejected, quote.withdrawn, sales_order.confirmed, sales_order.customer_confirmed, sales_order.delivered, sales_order.paid, sales_order.canceled, purchase_order.created, purchase_order.approved, purchase_order.rejected, purchase_order.sent, purchase_order.partially_received, purchase_order.received, purchase_order.paid, purchase_order.closed, purchase_order.canceled, supplier_invoice.received, supplier_invoice.approved, supplier_invoice.rejected, supplier_invoice.scheduled, supplier_invoice.paid, portal_supplier.approved, payout.approved, payout.paid, payout.partially_paid, payout.failed, payout.canceled, payout_transfer.succeeded, payout_transfer.failed, payout_transfer.returned, issuer.ready, issuer.certificate_deleted, balance.low, usage.high, test_clock.ready o rule.matched.
 	Type string `json:"type"`
 	// Versión de la API con que se armó el objeto.
 	APIVersion string `json:"api_version"`
@@ -15599,6 +15787,12 @@ type GetInventorySettingsParams struct {
 
 // GetInvoiceCancellationReceiptParams: los campos de «Descargar el acuse de cancelación».
 type GetInvoiceCancellationReceiptParams struct {
+	// Con un UUID en vez del id, el emisor (iss_…) si la cuenta tiene varios.
+	Issuer *string `json:"issuer,omitempty"`
+}
+
+// GetInvoiceCreditableParams: los campos de «Ver lo que queda por acreditar de una factura».
+type GetInvoiceCreditableParams struct {
 	// Con un UUID en vez del id, el emisor (iss_…) si la cuenta tiene varios.
 	Issuer *string `json:"issuer,omitempty"`
 }
@@ -21671,7 +21865,7 @@ type ListEventsParams struct {
 	EndingBefore *string `json:"ending_before,omitempty"`
 	// Solo de este tipo (invoice.stamped), o todos los de un recurso con un comodín (invoice.*).
 	//
-	// Valores: invoice.stamped, invoice.failed, invoice.canceled, invoice.cancellation_pending, invoice.cancellation_rejected, invoice.cancellation_failed, invoice.paid, invoice.partially_paid, invoice.email_bounced, invoice.email_complained, invoice.draft_created, invoice.draft_updated, invoice.draft_deleted, retention.stamped, retention.failed, retention.canceled, invoice_batch.completed, payroll_batch.completed, retention_batch.completed, idse_lote.processed, idse_submission.failed, idse_emision.ready, idse_connection.failed, customer.created, customer.updated, customer.deleted, product.created, product.updated, product.deleted, customer_data_request.completed, sat_download.completed, sat_download.failed, sat_declaration.created, sat_declaration.updated, sat_refresh.completed, sat_refresh.failed, pos.shift_closed, ticket.invoiced, ticket.included_in_global, recurring_invoice.failed, quote.viewed, quote.accepted, quote.changes_requested, quote.rejected, quote.withdrawn, sales_order.confirmed, sales_order.customer_confirmed, sales_order.delivered, sales_order.paid, sales_order.canceled, purchase_order.created, purchase_order.approved, purchase_order.rejected, purchase_order.sent, purchase_order.partially_received, purchase_order.received, purchase_order.paid, purchase_order.closed, purchase_order.canceled, supplier_invoice.received, supplier_invoice.approved, supplier_invoice.rejected, supplier_invoice.scheduled, supplier_invoice.paid, portal_supplier.approved, payout.approved, payout.paid, payout.partially_paid, payout.failed, payout.canceled, payout_transfer.succeeded, payout_transfer.failed, payout_transfer.returned, issuer.ready, balance.low, storage.high, usage.high, test_clock.ready, rule.matched, invoice.*, invoice_batch.*, payroll_batch.*, retention_batch.*, idse_lote.*, idse_submission.*, idse_emision.*, idse_connection.*, recurring_invoice.*, quote.*, sales_order.*, purchase_order.*, supplier_invoice.*, portal_supplier.*, payout.*, payout_transfer.*, pos.*, ticket.*, retention.*, customer.*, product.*, customer_data_request.*, sat_download.*, sat_declaration.*, sat_refresh.*, issuer.*, balance.*, storage.*, usage.*, test_clock.*, rule.*.
+	// Valores: invoice.stamped, invoice.failed, invoice.canceled, invoice.cancellation_pending, invoice.cancellation_rejected, invoice.cancellation_failed, invoice.paid, invoice.partially_paid, invoice.email_bounced, invoice.email_complained, invoice.draft_created, invoice.draft_updated, invoice.draft_deleted, retention.stamped, retention.failed, retention.canceled, invoice_batch.completed, payroll_batch.completed, retention_batch.completed, idse_lote.processed, idse_submission.failed, idse_emision.ready, idse_connection.failed, customer.created, customer.updated, customer.deleted, product.created, product.updated, product.deleted, customer_data_request.completed, sat_download.completed, sat_download.failed, sat_declaration.created, sat_declaration.updated, sat_refresh.completed, sat_refresh.failed, pos.shift_closed, ticket.invoiced, ticket.included_in_global, recurring_invoice.failed, quote.viewed, quote.accepted, quote.changes_requested, quote.rejected, quote.withdrawn, sales_order.confirmed, sales_order.customer_confirmed, sales_order.delivered, sales_order.paid, sales_order.canceled, purchase_order.created, purchase_order.approved, purchase_order.rejected, purchase_order.sent, purchase_order.partially_received, purchase_order.received, purchase_order.paid, purchase_order.closed, purchase_order.canceled, supplier_invoice.received, supplier_invoice.approved, supplier_invoice.rejected, supplier_invoice.scheduled, supplier_invoice.paid, portal_supplier.approved, payout.approved, payout.paid, payout.partially_paid, payout.failed, payout.canceled, payout_transfer.succeeded, payout_transfer.failed, payout_transfer.returned, issuer.ready, issuer.certificate_deleted, balance.low, storage.high, usage.high, test_clock.ready, rule.matched, invoice.*, invoice_batch.*, payroll_batch.*, retention_batch.*, idse_lote.*, idse_submission.*, idse_emision.*, idse_connection.*, recurring_invoice.*, quote.*, sales_order.*, purchase_order.*, supplier_invoice.*, portal_supplier.*, payout.*, payout_transfer.*, pos.*, ticket.*, retention.*, customer.*, product.*, customer_data_request.*, sat_download.*, sat_declaration.*, sat_refresh.*, issuer.*, balance.*, storage.*, usage.*, test_clock.*, rule.*.
 	Type *string `json:"type,omitempty"`
 	// Solo los de este objeto (inv_…, ret_…, bat_…).
 	Object *string `json:"object,omitempty"`
@@ -27663,6 +27857,52 @@ type PreviewApplyAdvanceParamsRemainder struct {
 	PaymentForm *string `json:"payment_form,omitempty"`
 }
 
+// PreviewCreditNoteParams: los campos de «Revisar una nota de crédito sin timbrar».
+type PreviewCreditNoteParams struct {
+	// Emisor (iss_…). Si la llave tiene un solo emisor o la cuenta tiene uno solo, puede omitirse.
+	Issuer *string `json:"issuer,omitempty"`
+	// La factura (inv_… o su UUID).
+	Invoice string `json:"invoice"`
+	// Importe de la nota antes de impuestos: Fiscalisto agrega el IVA y las retenciones de la factura en la misma proporción. Mande amount, total o items, solo uno.
+	Amount *float64 `json:"amount,omitempty"`
+	// En lugar de amount: el total de la nota con impuestos, lo que le devuelve al cliente. Fiscalisto calcula el importe y el IVA para que sume exactamente eso.
+	Total *float64 `json:"total,omitempty"`
+	// En lugar de amount: los conceptos de la factura que se devuelven o se descuentan, cada uno con su propio IVA, IEPS y retenciones. Las unidades devueltas llevan la clave, la unidad y el precio de la factura.
+	Items []PreviewCreditNoteParamsItem `json:"items,omitempty"`
+	// Descripción del concepto de la nota (Descripcion), como «Descuento por pronto pago». Con items va antes de la descripción de cada concepto.
+	Description *string `json:"description,omitempty"`
+	// Forma de pago (FormaPago), clave de c_FormaPago: 01 efectivo, 03 transferencia, 04 tarjeta de crédito, 28 débito, 99 por definir… Obligatoria con PUE; con PPD es 99.
+	PaymentForm string `json:"payment_form"`
+	// Tipo de relación (TipoRelacion) con la factura: 01 nota de crédito (por omisión) o 03 devolución de mercancía.
+	//
+	// Valores: 01, 03.
+	Relationship *string `json:"relationship,omitempty"`
+	// Serie (Serie), hasta 25 caracteres. Cada serie lleva sus propios folios.
+	Series *string `json:"series,omitempty"`
+	// Folio (Folio). Fiscalisto asigna el siguiente de la serie; mande uno solo si debe ser ese.
+	Folio json.RawMessage `json:"folio,omitempty"`
+	// Con un folio elegido: true para que los siguientes sigan desde ese número.
+	ContinueSequence *bool `json:"continue_sequence,omitempty"`
+	// true para mandar el PDF y el XML por correo al timbrar, con el diseño de Fiscalisto. Por omisión no se envía. A un cliente con «Enviar al timbrar: Nunca» no se le envía aunque sea true: warnings lo dice y POST /v1/invoices/{id}/send sí se la manda.
+	SendEmail *bool `json:"send_email,omitempty"`
+	// Correo a donde se envía (varios separados por comas). Solo se usa si se pide enviarlo.
+	Email *string `json:"email,omitempty"`
+	// Correos con copia, separados por comas.
+	EmailCc *string `json:"email_cc,omitempty"`
+	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
+	Metadata map[string]string `json:"metadata,omitempty"`
+}
+
+// PreviewCreditNoteParamsItem: PreviewCreditNoteParamsItem.
+type PreviewCreditNoteParamsItem struct {
+	// Qué concepto de la factura, por su lugar en `items`: 0 es el primero. GET /v1/invoices/{id}/creditable los lista con lo que le queda a cada uno.
+	Item int64 `json:"item"`
+	// Cuántas unidades se devuelven. Sin quantity ni amount, todas las que le quedan.
+	Quantity *float64 `json:"quantity,omitempty"`
+	// En lugar de quantity: cuánto se descuenta de ese concepto, antes de impuestos.
+	Amount *float64 `json:"amount,omitempty"`
+}
+
 // PreviewExtraordinaryPayrollReceiptParams: los campos de «Calcular un aguinaldo, PTU o finiquito sin timbrar».
 type PreviewExtraordinaryPayrollReceiptParams struct {
 	// El empleado (emp_…).
@@ -27719,6 +27959,10 @@ type PreviewPaymentParams struct {
 	ExchangeRate *float64 `json:"exchange_rate,omitempty"`
 	// Serie (Serie), hasta 25 caracteres. Cada serie lleva sus propios folios.
 	Series *string `json:"series,omitempty"`
+	// Folio (Folio). Fiscalisto asigna el siguiente de la serie; mande uno solo si debe ser ese.
+	Folio json.RawMessage `json:"folio,omitempty"`
+	// Con un folio elegido: true para que los siguientes sigan desde ese número.
+	ContinueSequence *bool `json:"continue_sequence,omitempty"`
 	// El complemento de pago que este sustituye (inv_… o su UUID): se timbra el corregido relacionado 04, con su parcialidad y el saldo de antes, y después se cancela el anterior con motivo 01.
 	Replaces *string `json:"replaces,omitempty"`
 	// Las facturas que paga (DoctoRelacionado).
@@ -36309,7 +36553,7 @@ type TestRuleParams struct {
 type TestWebhookEndpointParams struct {
 	// El evento a mandar. Por omisión invoice.stamped.
 	//
-	// Valores: invoice.stamped, invoice.failed, invoice.canceled, invoice.cancellation_pending, invoice.cancellation_rejected, invoice.cancellation_failed, invoice.paid, invoice.partially_paid, invoice.email_bounced, invoice.email_complained, invoice.draft_created, invoice.draft_updated, invoice.draft_deleted, retention.stamped, retention.failed, retention.canceled, invoice_batch.completed, payroll_batch.completed, retention_batch.completed, idse_lote.processed, idse_submission.failed, idse_emision.ready, idse_connection.failed, customer.created, customer.updated, customer.deleted, product.created, product.updated, product.deleted, customer_data_request.completed, sat_download.completed, sat_download.failed, sat_declaration.created, sat_declaration.updated, sat_refresh.completed, sat_refresh.failed, pos.shift_closed, ticket.invoiced, ticket.included_in_global, recurring_invoice.failed, quote.viewed, quote.accepted, quote.changes_requested, quote.rejected, quote.withdrawn, sales_order.confirmed, sales_order.customer_confirmed, sales_order.delivered, sales_order.paid, sales_order.canceled, purchase_order.created, purchase_order.approved, purchase_order.rejected, purchase_order.sent, purchase_order.partially_received, purchase_order.received, purchase_order.paid, purchase_order.closed, purchase_order.canceled, supplier_invoice.received, supplier_invoice.approved, supplier_invoice.rejected, supplier_invoice.scheduled, supplier_invoice.paid, portal_supplier.approved, payout.approved, payout.paid, payout.partially_paid, payout.failed, payout.canceled, payout_transfer.succeeded, payout_transfer.failed, payout_transfer.returned, issuer.ready, balance.low, storage.high, usage.high, test_clock.ready, rule.matched.
+	// Valores: invoice.stamped, invoice.failed, invoice.canceled, invoice.cancellation_pending, invoice.cancellation_rejected, invoice.cancellation_failed, invoice.paid, invoice.partially_paid, invoice.email_bounced, invoice.email_complained, invoice.draft_created, invoice.draft_updated, invoice.draft_deleted, retention.stamped, retention.failed, retention.canceled, invoice_batch.completed, payroll_batch.completed, retention_batch.completed, idse_lote.processed, idse_submission.failed, idse_emision.ready, idse_connection.failed, customer.created, customer.updated, customer.deleted, product.created, product.updated, product.deleted, customer_data_request.completed, sat_download.completed, sat_download.failed, sat_declaration.created, sat_declaration.updated, sat_refresh.completed, sat_refresh.failed, pos.shift_closed, ticket.invoiced, ticket.included_in_global, recurring_invoice.failed, quote.viewed, quote.accepted, quote.changes_requested, quote.rejected, quote.withdrawn, sales_order.confirmed, sales_order.customer_confirmed, sales_order.delivered, sales_order.paid, sales_order.canceled, purchase_order.created, purchase_order.approved, purchase_order.rejected, purchase_order.sent, purchase_order.partially_received, purchase_order.received, purchase_order.paid, purchase_order.closed, purchase_order.canceled, supplier_invoice.received, supplier_invoice.approved, supplier_invoice.rejected, supplier_invoice.scheduled, supplier_invoice.paid, portal_supplier.approved, payout.approved, payout.paid, payout.partially_paid, payout.failed, payout.canceled, payout_transfer.succeeded, payout_transfer.failed, payout_transfer.returned, issuer.ready, issuer.certificate_deleted, balance.low, storage.high, usage.high, test_clock.ready, rule.matched.
 	Type *string `json:"type,omitempty"`
 }
 
@@ -36371,6 +36615,50 @@ type Ticket struct {
 	Metadata map[string]string `json:"metadata"`
 	// Cuándo se registró.
 	CreatedAt *string `json:"created_at,omitempty"`
+}
+
+// TicketBatch: Lo que pasó con cada venta de la solicitud.
+type TicketBatch struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción, false en pruebas.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…) que vendió.
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// Cuántas se registraron ahora.
+	Created int64 `json:"created"`
+	// Cuántas ya estaban registradas igual.
+	Existing int64 `json:"existing"`
+	// Cuántas no se registraron.
+	Failed int64 `json:"failed"`
+	// Una respuesta por venta, en el orden en que las mandó.
+	Results []TicketBatchResult `json:"results"`
+}
+
+// TicketBatchResult: TicketBatchResult.
+type TicketBatchResult struct {
+	// Folio del ticket.
+	Folio string `json:"folio"`
+	// `created`: se registró ahora; `existing`: la misma venta ya estaba; `failed`: no se registró, vea `error`.
+	//
+	// Valores: created, existing, failed.
+	Status string `json:"status"`
+	// Su ticket (tkt_…).
+	Ticket *StringOr[Ticket] `json:"ticket,omitempty"`
+	// El código con el que el comprador lo factura.
+	Code *string `json:"code,omitempty"`
+	// El enlace para que el comprador lo facture.
+	URL *string `json:"url,omitempty"`
+	// Por qué no se registró, o null.
+	Error *TicketBatchResultError `json:"error,omitempty"`
+}
+
+// TicketBatchResultError: TicketBatchResultError.
+type TicketBatchResultError struct {
+	// El mismo código que contestaría POST /v1/tickets, como `ticket_folio_taken`.
+	Code string `json:"code"`
+	// Qué pasó y cómo corregirlo.
+	Message string `json:"message"`
 }
 
 // TicketBuyer: TicketBuyer.
@@ -42033,6 +42321,110 @@ type UpdateTagParams struct {
 	Color *string `json:"color,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
 	Metadata map[string]string `json:"metadata,omitempty"`
+}
+
+// UpdateTicketParams: los campos de «Corregir un ticket».
+type UpdateTicketParams struct {
+	// c_FormaPago con la que se pagó. Si se pagó con varias, la de mayor monto; con montos iguales, la que usted elija.
+	PaymentForm *string `json:"payment_form,omitempty"`
+	// Lo que se cobró, impuestos incluidos y sin propina. Solo, cambia el importe de un ticket de un concepto; en uno de varios mande `lines` completas.
+	Total *float64 `json:"total,omitempty"`
+	// Tipo de cambio en pesos de un ticket en otra moneda. `null` en USD: el FIX del DOF al timbrar.
+	ExchangeRate *float64 `json:"exchange_rate,omitempty"`
+	// Propina: no va en la factura.
+	Tip *float64 `json:"tip,omitempty"`
+	// Cuándo se vendió: ISO 8601, o la hora de la Ciudad de México sin zona.
+	SoldAt *string `json:"sold_at,omitempty"`
+	// La sucursal (brn_…) de la venta. `null`: la Matriz.
+	Branch *string `json:"branch,omitempty"`
+	// Quién pagó. Reemplaza al que tenía; `null` lo quita.
+	Buyer *UpdateTicketParamsBuyer `json:"buyer,omitempty"`
+	// El concepto corregido: un producto (prd_…) de su catálogo que no lleve existencias.
+	Product *string `json:"product,omitempty"`
+	// El concepto. Con `product`, reemplaza su descripción; sin él, va con `product_key`.
+	Description *string `json:"description,omitempty"`
+	// c_ClaveProdServ (8 dígitos), si no usa `product`.
+	ProductKey *string `json:"product_key,omitempty"`
+	// c_ClaveUnidad. Por omisión, la de la clave del producto.
+	UnitKey *string `json:"unit_key,omitempty"`
+	// Tasa de IVA incluida en el total. Por omisión 0.16; también como número (0.16 o 16).
+	//
+	// Valores: 0, 0.16, 0.08, exento.
+	IVA *string `json:"iva,omitempty"`
+	// Impuestos locales incluidos en su total, como el ISH 3.5% de hospedaje, con `product_key` (un producto lleva los suyos). Cada uno se calcula sobre la base de este concepto y la factura los suma por nombre y tasa en el complemento de impuestos locales.
+	LocalTaxes []UpdateTicketParamsLocalTax `json:"local_taxes,omitempty"`
+	// IEPS incluido en su total, con `product_key` (un producto lleva el suyo): una tasa de c_TasaOCuota como 0.08 (botanas) o, con `ieps_factor` `Cuota`, pesos por unidad. La factura global lo desglosa aparte (RMF 2026 regla 2.7.1.21); la factura de un cliente que no paga IEPS lo lleva dentro del precio (LIEPS art. 19 fr. II).
+	IEPS *float64 `json:"ieps,omitempty"`
+	// `Tasa` (por omisión) o `Cuota` (pesos por unidad).
+	//
+	// Valores: Tasa, Cuota.
+	IEPSFactor *string `json:"ieps_factor,omitempty"`
+	// Todos los conceptos de la venta, ya corregidos: reemplazan a los que tenía. Se mandan como al registrarla.
+	Lines []UpdateTicketParamsLine `json:"lines,omitempty"`
+	// El último día (AAAA-MM-DD) en que su comprador puede facturarlo, en vez del plazo del emisor: hasta un año desde la venta. `null` regresa al plazo del emisor. Va solo en la solicitud.
+	InvoiceableUntil *string `json:"invoiceable_until,omitempty"`
+	// Una factura de ingreso vigente (inv_…) que ya le timbró a su cliente por esta venta: el ticket queda `invoiced` con ella y fuera de la factura global. `null` quita una factura asociada así. Va sola en la solicitud.
+	Invoice *string `json:"invoice,omitempty"`
+	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
+	Metadata map[string]string `json:"metadata,omitempty"`
+}
+
+// UpdateTicketParamsBuyer: UpdateTicketParamsBuyer.
+type UpdateTicketParamsBuyer struct {
+	// Su nombre o el de su empresa, como lo conoce su sistema.
+	Name *string `json:"name,omitempty"`
+	// Su correo.
+	Email *string `json:"email,omitempty"`
+}
+
+// UpdateTicketParamsLine: UpdateTicketParamsLine.
+type UpdateTicketParamsLine struct {
+	// Un producto (prd_…) de su catálogo: sus claves, IVA e impuestos locales.
+	Product *string `json:"product,omitempty"`
+	// El concepto. Con `product`, reemplaza su descripción; sin él, va con `product_key`.
+	Description *string `json:"description,omitempty"`
+	// c_ClaveProdServ (8 dígitos), si no usa `product`.
+	ProductKey *string `json:"product_key,omitempty"`
+	// c_ClaveUnidad. Por omisión, la de la clave del producto.
+	UnitKey *string `json:"unit_key,omitempty"`
+	// Tasa de IVA incluida en su total. Por omisión 0.16; también como número (0.16 o 16).
+	//
+	// Valores: 0, 0.16, 0.08, exento.
+	IVA *string `json:"iva,omitempty"`
+	// Impuestos locales incluidos en su total, como el ISH 3.5% de hospedaje, con `product_key` (un producto lleva los suyos). Cada uno se calcula sobre la base de este concepto y la factura los suma por nombre y tasa en el complemento de impuestos locales.
+	LocalTaxes []UpdateTicketParamsLineLocalTax `json:"local_taxes,omitempty"`
+	// IEPS incluido en su total, con `product_key` (un producto lleva el suyo): una tasa de c_TasaOCuota como 0.08 (botanas) o, con `ieps_factor` `Cuota`, pesos por unidad. La factura global lo desglosa aparte (RMF 2026 regla 2.7.1.21); la factura de un cliente que no paga IEPS lo lleva dentro del precio (LIEPS art. 19 fr. II).
+	IEPS *float64 `json:"ieps,omitempty"`
+	// `Tasa` (por omisión) o `Cuota` (pesos por unidad).
+	//
+	// Valores: Tasa, Cuota.
+	IEPSFactor *string `json:"ieps_factor,omitempty"`
+	// Lo que solo dice esta venta, como las noches, fechas y número de reservación de una estancia. Con él, la factura dice «Hospedaje · 6 noches, del 14 al 20 de noviembre»; cuándo va lo decide `invoice_concepts.line_detail` de la autofactura (por omisión, el cliente lo elige en el portal).
+	Detail *string `json:"detail,omitempty"`
+	// Unidades (noches, piezas). Por omisión 1.
+	Quantity *float64 `json:"quantity,omitempty"`
+	// Lo que se cobró por este concepto, impuestos incluidos.
+	Total float64 `json:"total"`
+}
+
+// UpdateTicketParamsLineLocalTax: UpdateTicketParamsLineLocalTax.
+type UpdateTicketParamsLineLocalTax struct {
+	// `false`: un traslado local que se suma (el ISH). `true`: una retención local que el cliente resta (el cedular); la factura global, a público en general, no la lleva.
+	Retention bool `json:"retention"`
+	// Su nombre en el CFDI (ImpLocTrasladado o ImpLocRetenido), como «ISH».
+	Name string `json:"name"`
+	// La tasa en porcentaje: 3.5 es 3.5%.
+	Rate float64 `json:"rate"`
+}
+
+// UpdateTicketParamsLocalTax: UpdateTicketParamsLocalTax.
+type UpdateTicketParamsLocalTax struct {
+	// `false`: un traslado local que se suma (el ISH). `true`: una retención local que el cliente resta (el cedular); la factura global, a público en general, no la lleva.
+	Retention bool `json:"retention"`
+	// Su nombre en el CFDI (ImpLocTrasladado o ImpLocRetenido), como «ISH».
+	Name string `json:"name"`
+	// La tasa en porcentaje: 3.5 es 3.5%.
+	Rate float64 `json:"rate"`
 }
 
 // UpdateTrainingCourseParams: los campos de «Cambiar un curso de capacitación».

@@ -208,7 +208,7 @@ const (
 	CodeInvoiceRejected = "invoice_rejected"
 	// La llave solo funciona desde algunas IP (Solo desde estas IP, en Desarrolladores › Llaves) y la solicitud llegó desde otra. El mensaje dice desde cuál.
 	CodeIPNotAllowed = "ip_not_allowed"
-	// El emisor está archivado: ya no timbra. Sus comprobantes se pueden consultar y cancelar.
+	// El emisor está archivado: ya no timbra. Sus comprobantes se pueden consultar y cancelar, y todavía puede borrar su CSD y su e.firma.
 	CodeIssuerArchived = "issuer_archived"
 	// Se crearon 500 emisores en 24 horas. Mañana puede crear más.
 	CodeIssuerCreationLimit = "issuer_creation_limit"
@@ -410,11 +410,11 @@ const (
 	CodeTestClockUnsupported = "test_clock_unsupported"
 	// Esto solo existe en pruebas (como reiniciar los datos de prueba): use su llave fk_test_.
 	CodeTestModeOnly = "test_mode_only"
-	// Ese folio ya está registrado para el emisor con otro total o con otra propina (409). Con el mismo total se contesta el ticket que ya existe.
+	// Ese folio ya está registrado para el emisor con otra venta (otro total, propina, forma de pago, fecha, sucursal o conceptos), o su ticket se canceló (409). La misma venta otra vez contesta el ticket que ya existe. El mensaje dice qué cambió: corrija el ticket con POST /v1/tickets/{id} o use otro folio.
 	CodeTicketFolioTaken = "ticket_folio_taken"
 	// El ticket no se pudo registrar: el folio trae caracteres no válidos, la fecha de venta está en el futuro o es de hace más de un año, el producto ya no está en el catálogo… El mensaje dice cuál.
 	CodeTicketInvalid = "ticket_invalid"
-	// El ticket ya se facturó o entró en una factura global: no se puede cancelar.
+	// El ticket ya se facturó o entró en una factura global: no se puede cancelar ni corregir. Cancele primero ese CFDI.
 	CodeTicketNotPending = "ticket_not_pending"
 	// La API no contestó a tiempo (connection_error). Con lo que timbra, repita con la misma Idempotency-Key para saber si se timbró.
 	CodeTimeout = "timeout"

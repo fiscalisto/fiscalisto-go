@@ -143,6 +143,14 @@
 		"java": "issuers.uploadCertificate",
 		"ruby": "issuers.upload_certificate"
 	},
+	"DELETE /v1/issuers/{id}/certificates": {
+		"python": "issuers.delete_certificate",
+		"php": "issuers->deleteCertificate",
+		"dotnet": "Issuers.DeleteCertificateAsync",
+		"go": "Issuers.DeleteCertificate",
+		"java": "issuers.deleteCertificate",
+		"ruby": "issuers.delete_certificate"
+	},
 	"GET /v1/issuers/{id}/branding": {
 		"python": "issuers.get_branding",
 		"php": "issuers->getBranding",
@@ -751,6 +759,14 @@
 		"java": "creditNotes.create",
 		"ruby": "credit_notes.create"
 	},
+	"POST /v1/credit_notes/preview": {
+		"python": "credit_notes.preview",
+		"php": "creditNotes->preview",
+		"dotnet": "CreditNotes.PreviewAsync",
+		"go": "CreditNotes.Preview",
+		"java": "creditNotes.preview",
+		"ruby": "credit_notes.preview"
+	},
 	"GET /v1/credit_notes/{id}/restock": {
 		"python": "credit_notes.get_restock",
 		"php": "creditNotes->getRestock",
@@ -766,6 +782,14 @@
 		"go": "CreditNotes.Restock",
 		"java": "creditNotes.restock",
 		"ruby": "credit_notes.restock"
+	},
+	"GET /v1/invoices/{id}/creditable": {
+		"python": "invoices.creditable",
+		"php": "invoices->creditable",
+		"dotnet": "Invoices.CreditableAsync",
+		"go": "Invoices.Creditable",
+		"java": "invoices.creditable",
+		"ruby": "invoices.creditable"
 	},
 	"POST /v1/advances": {
 		"python": "advances.create",
@@ -5239,6 +5263,14 @@
 		"java": "tickets.list",
 		"ruby": "tickets.list"
 	},
+	"POST /v1/ticket_batches": {
+		"python": "tickets.create_batch",
+		"php": "tickets->createBatch",
+		"dotnet": "Tickets.CreateBatchAsync",
+		"go": "Tickets.CreateBatch",
+		"java": "tickets.createBatch",
+		"ruby": "tickets.create_batch"
+	},
 	"GET /v1/tickets/{id}": {
 		"python": "tickets.get",
 		"php": "tickets->get",
@@ -5246,6 +5278,14 @@
 		"go": "Tickets.Get",
 		"java": "tickets.get",
 		"ruby": "tickets.get"
+	},
+	"POST /v1/tickets/{id}": {
+		"python": "tickets.update",
+		"php": "tickets->update",
+		"dotnet": "Tickets.UpdateAsync",
+		"go": "Tickets.Update",
+		"java": "tickets.update",
+		"ruby": "tickets.update"
 	},
 	"DELETE /v1/tickets/{id}": {
 		"python": "tickets.cancel",
