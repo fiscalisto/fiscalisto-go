@@ -2751,9 +2751,9 @@ type BankTransaction struct {
 	//
 	// Valores: open, matched, classified.
 	Status string `json:"status"`
-	// classified: venta (aún sin facturar), prestamo, traspaso, devolucion o intereses; si no, null.
+	// classified: venta (aún sin facturar), prestamo, traspaso, devolucion, intereses o liquidacion (lo explica una liquidación); si no, null.
 	//
-	// Valores: venta, prestamo, traspaso, devolucion, intereses.
+	// Valores: venta, prestamo, traspaso, devolucion, intereses, liquidacion.
 	Classification *string `json:"classification,omitempty"`
 	// Una nota al clasificarlo, o null.
 	Note *string `json:"note,omitempty"`
@@ -10589,6 +10589,50 @@ type CreateSatReviewParamsRequest struct {
 	Note *string `json:"note,omitempty"`
 }
 
+// CreateSettlementParams: los campos de «Mandar una liquidación».
+type CreateSettlementParams struct {
+	// Emisor (iss_…). Si la llave tiene un solo emisor o la cuenta tiene uno solo, puede omitirse.
+	Issuer *string `json:"issuer,omitempty"`
+	// Quién depositó: stripe, mercado_pago, clip, card_terminal (la terminal de un banco), mercado_libre, amazon, tiktok_shop, uber_eats, rappi, didi u other.
+	//
+	// Valores: stripe, mercado_pago, clip, card_terminal, mercado_libre, amazon, tiktok_shop, uber_eats, rappi, didi, other.
+	Origin string `json:"origin"`
+	// La afiliación, tienda o cuenta en el origen, si el emisor tiene varias.
+	Account *string `json:"account,omitempty"`
+	// El identificador del depósito en el origen (po_… en Stripe). Con el mismo reference, origin y account se completa la misma liquidación.
+	Reference string `json:"reference"`
+	// El día en que el origen pagó (AAAA-MM-DD).
+	Date string `json:"date"`
+	// Lo que el origen depositó en el banco.
+	Payout float64 `json:"payout"`
+	// MXN por omisión. Solo una liquidación en pesos se liga a su depósito y se registra.
+	Currency *string `json:"currency,omitempty"`
+	// Lo que el origen ya debía antes de estas operaciones. Por omisión 0.
+	OpeningBalance *float64 `json:"opening_balance,omitempty"`
+	// Lo que el origen se quedó debiendo después del depósito. Por omisión 0.
+	ClosingBalance *float64 `json:"closing_balance,omitempty"`
+	// Lo que explica el depósito, hasta 5,000 por solicitud. Si son más, mande las demás en otra con el mismo reference.
+	Operations []CreateSettlementParamsOperation `json:"operations"`
+}
+
+// CreateSettlementParamsOperation: CreateSettlementParamsOperation.
+type CreateSettlementParamsOperation struct {
+	// sale (venta), refund (devolución), chargeback (contracargo), fee (comisión), fee_tax (IVA de la comisión), shipping (envío que cobra el origen), isr_withheld (ISR retenido), iva_withheld (IVA retenido), reserve (dinero que el origen retiene o libera), adjustment (ajuste) o unclassified.
+	//
+	// Valores: sale, refund, chargeback, fee, fee_tax, shipping, isr_withheld, iva_withheld, reserve, adjustment, unclassified.
+	Type string `json:"type"`
+	// Con su signo: positivo lo que el origen le debe por esto (una venta), negativo lo que le quita (una comisión, un impuesto retenido, una devolución).
+	Amount float64 `json:"amount"`
+	// El concepto, como lo dice el origen.
+	Description *string `json:"description,omitempty"`
+	// El día de la operación (AAAA-MM-DD). Por omisión, date. El de una venta dice el mes de sus retenciones.
+	Date *string `json:"date,omitempty"`
+	// El identificador de la operación en el origen. Con él, la misma operación nunca se guarda dos veces.
+	OperationID *string `json:"operation_id,omitempty"`
+	// El pedido o ticket de la venta: liga sola la factura del que ya se facturó en Fiscalisto.
+	OrderID *string `json:"order_id,omitempty"`
+}
+
 // CreateStockAdjustmentParams: los campos de «Ajustar existencias».
 type CreateStockAdjustmentParams struct {
 	// El emisor (iss_…). Por omisión, su único emisor.
@@ -11951,6 +11995,18 @@ type DeleteTaxDeterminationParams struct {
 type Deleted struct {
 	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
 	ID string `json:"id"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Siempre true.
+	Deleted bool `json:"deleted"`
+}
+
+// DeletedSettlement: Una liquidación que se eliminó.
+type DeletedSettlement struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
 	// Qué tipo de objeto es («invoice», «customer»…).
 	Object string `json:"object"`
 	// Siempre true.
@@ -15095,6 +15151,14 @@ type GetSatRiskCheckParams struct {
 type GetScheduleSettingsParams struct {
 	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
+}
+
+// GetSettlementWithholdingsParams: los campos de «Ver los impuestos retenidos por plataformas».
+type GetSettlementWithholdingsParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+	// El año.
+	Year int64 `json:"year"`
 }
 
 // GetSupplierPortalSettingsParams: los campos de «Ver la configuración del portal».
@@ -20257,6 +20321,20 @@ type LinkPurchaseOrderInvoiceParams struct {
 	UUID string `json:"uuid"`
 }
 
+// LinkSettlementDepositParams: los campos de «Ligar el depósito del banco».
+type LinkSettlementDepositParams struct {
+	// El depósito (btx_…): del mismo emisor, sin conciliar y por el mismo importe. suggested_deposits trae los que encajan.
+	BankTransaction string `json:"bank_transaction"`
+}
+
+// LinkSettlementInvoiceParams: los campos de «Ligar una factura a la liquidación».
+type LinkSettlementInvoiceParams struct {
+	// La factura: el UUID de cualquiera, o inv_… de una que emitió con Fiscalisto.
+	Invoice string `json:"invoice"`
+	// La venta o devolución que ampara (el id de GET /v1/settlements/{id}/operations). Sin él, invoice es la factura de la comisión que le dio el origen.
+	Operation *string `json:"operation,omitempty"`
+}
+
 // ListAdvancesParams: los campos de «Listar anticipos sin aplicar».
 type ListAdvancesParams struct {
 	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
@@ -22179,6 +22257,54 @@ type ListSettingChangesParams struct {
 	Issuer *string `json:"issuer,omitempty"`
 	// Solo los de este ajuste, por ejemplo cobranza.dias-credito; recurring_invoice.rin_… para todos los de una factura recurrente, o recurring_invoice.rin_….mode para uno.
 	Setting *string `json:"setting,omitempty"`
+}
+
+// ListSettlementOperationsParams: los campos de «Listar las operaciones de una liquidación».
+type ListSettlementOperationsParams struct {
+	// Cuántos por página, de 1 a 100. Por omisión 10.
+	Limit *int64 `json:"limit,omitempty"`
+	// El id del último de la página anterior, para la siguiente.
+	StartingAfter *string `json:"starting_after,omitempty"`
+	// Solo las de este tipo.
+	//
+	// Valores: sale, refund, chargeback, fee, fee_tax, shipping, isr_withheld, iva_withheld, reserve, adjustment, unclassified.
+	Type *string `json:"type,omitempty"`
+	// true para ver solo las ventas y devoluciones sin su factura.
+	WithoutInvoice *bool `json:"without_invoice,omitempty"`
+}
+
+// ListSettlementsParams: los campos de «Listar liquidaciones».
+type ListSettlementsParams struct {
+	// Cuántos por página, de 1 a 100. Por omisión 10.
+	Limit *int64 `json:"limit,omitempty"`
+	// El id del último de la página anterior, para la siguiente.
+	StartingAfter *string `json:"starting_after,omitempty"`
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Solo las de este origen.
+	//
+	// Valores: stripe, mercado_pago, clip, card_terminal, mercado_libre, amazon, tiktok_shop, uber_eats, rappi, didi, other.
+	Origin *string `json:"origin,omitempty"`
+	// awaiting_deposit (sin su depósito), unposted (con depósito y sin póliza) o posted (con póliza).
+	//
+	// Valores: awaiting_deposit, unposted, posted.
+	Stage *string `json:"stage,omitempty"`
+	// Pagadas desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	DateGte *string `json:"date[gte],omitempty"`
+	// Pagadas después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	DateGt *string `json:"date[gt],omitempty"`
+	// Pagadas hasta, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	DateLte *string `json:"date[lte],omitempty"`
+	// Pagadas antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	DateLt *string `json:"date[lt],omitempty"`
+	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGte *string `json:"created[gte],omitempty"`
+	// Creados después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGt *string `json:"created[gt],omitempty"`
+	// Creados hasta, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLte *string `json:"created[lte],omitempty"`
+	// Creados antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLt *string `json:"created[lt],omitempty"`
 }
 
 // ListStampQueueParams: los campos de «Listar facturas en cola».
@@ -26313,6 +26439,12 @@ type PostBankMovementParams struct {
 	Description *string `json:"description,omitempty"`
 	// Crear (o cambiar) la regla de bank.movement que registra en esta cuenta los movimientos con el mismo texto del banco al importar el siguiente estado de cuenta (Ajustes › Reglas).
 	Remember *bool `json:"remember,omitempty"`
+}
+
+// PostSettlementParams: los campos de «Registrar la póliza de una liquidación».
+type PostSettlementParams struct {
+	// true para rehacer una póliza que ya no coincide con la liquidación (status outdated).
+	Rebuild *bool `json:"rebuild,omitempty"`
 }
 
 // PrepaidExpense: Un gasto pagado por anticipado (NIF C-5): una factura recibida de un seguro, una renta adelantada o una licencia que cubre varios meses. Queda en pagos anticipados y pasa a su gasto al final de cada mes que cubre. Impuestos no cambia.
@@ -33419,6 +33551,324 @@ type SettingChangeList struct {
 	URL string `json:"url"`
 }
 
+// Settlement: El depósito neto de una plataforma, un procesador de pagos o una terminal, con las ventas, comisiones e impuestos retenidos que lo explican.
+type Settlement struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El emisor.
+	Issuer string `json:"issuer"`
+	// Quién depositó.
+	//
+	// Valores: stripe, mercado_pago, clip, card_terminal, mercado_libre, amazon, tiktok_shop, uber_eats, rappi, didi, other.
+	Origin string `json:"origin"`
+	// La afiliación, tienda o cuenta en el origen, o null.
+	Account *string `json:"account,omitempty"`
+	// El identificador del depósito en el origen.
+	Reference string `json:"reference"`
+	// El día en que el origen pagó (AAAA-MM-DD).
+	Date *string `json:"date,omitempty"`
+	// La moneda de sus importes.
+	Currency string `json:"currency"`
+	// Lo que el origen ya debía.
+	OpeningBalance float64 `json:"opening_balance"`
+	// Lo que depositó.
+	Payout float64 `json:"payout"`
+	// Lo que se quedó debiendo.
+	ClosingBalance float64 `json:"closing_balance"`
+	// Cuántas operaciones tiene.
+	OperationsCount int64 `json:"operations_count"`
+	// La suma de sus operaciones por tipo, con su signo: positivo lo que el origen debe, negativo lo que quitó.
+	Totals SettlementTotals `json:"totals"`
+	// opening_balance más totals, menos payout y closing_balance. Debe ser 0: si no, falta explicar algo.
+	Difference float64 `json:"difference"`
+	// unbalanced (no cuadra), awaiting_deposit (falta su depósito), ready_to_post (lista para registrar), outdated (su póliza ya no coincide), posted (registrada) o reconciled (con su depósito y sin nada que registrar).
+	//
+	// Valores: unbalanced, awaiting_deposit, ready_to_post, outdated, posted, reconciled.
+	Status string `json:"status"`
+	// El depósito del banco que explica, o null.
+	Deposit *SettlementDeposit `json:"deposit,omitempty"`
+	// Los depósitos sin conciliar que encajan. null en la lista.
+	SuggestedDeposits []SettlementSuggestedDeposit `json:"suggested_deposits,omitempty"`
+	// Las facturas y notas de crédito de sus ventas, hasta 100.
+	SaleInvoices []SettlementSaleInvoice `json:"sale_invoices"`
+	// Cuántas son en total.
+	SaleInvoicesCount int64 `json:"sale_invoices_count"`
+	// Las facturas que el origen dio por su comisión.
+	FeeInvoices []SettlementFeeInvoice `json:"fee_invoices"`
+	// Facturas recibidas que parecen ser de esa comisión. null en la lista.
+	SuggestedFeeInvoices []SettlementSuggestedFeeInvoice `json:"suggested_fee_invoices,omitempty"`
+	// Lo que le falta. No impide registrar la póliza.
+	Missing SettlementMissing `json:"missing"`
+	// Su póliza (mje_…), o null.
+	ManualEntry *string `json:"manual_entry,omitempty"`
+	// La póliza que se registraría hoy. Vacía sin depósito.
+	ProposedEntry []SettlementProposedEntryItem `json:"proposed_entry"`
+	// Avisos, como una retención que no corresponde a las tasas de la ley.
+	Notices []string `json:"notices"`
+	// Cuándo se creó, ISO 8601 con la hora de la Ciudad de México (-06:00).
+	CreatedAt *string `json:"created_at,omitempty"`
+}
+
+// SettlementDeposit: SettlementDeposit.
+type SettlementDeposit struct {
+	// El depósito (btx_…).
+	BankTransaction StringOr[BankTransaction] `json:"bank_transaction"`
+	// Su día.
+	Date string `json:"date"`
+	// Su importe.
+	Amount float64 `json:"amount"`
+	// El concepto del banco.
+	Description string `json:"description"`
+}
+
+// SettlementFeeInvoice: SettlementFeeInvoice.
+type SettlementFeeInvoice struct {
+	// Su UUID.
+	UUID string `json:"uuid"`
+	// El RFC del cliente, o del origen en la de su comisión.
+	TaxID *string `json:"tax_id,omitempty"`
+	// Su nombre.
+	LegalName *string `json:"legal_name,omitempty"`
+	// Su serie y folio.
+	Folio *string `json:"folio,omitempty"`
+	// Lo que se le ligó de esta liquidación.
+	Amount float64 `json:"amount"`
+	// De eso, lo que su total alcanza a amparar.
+	Covered float64 `json:"covered"`
+	// Cuántas operaciones ampara.
+	Operations int64 `json:"operations"`
+	// true si se canceló o ya no está en Fiscalisto: no cuenta.
+	Unavailable bool `json:"unavailable"`
+	// true si es PPD y le falta su complemento de pago.
+	PaymentPending bool `json:"payment_pending"`
+}
+
+// SettlementImport: Lo que se agregó, y la liquidación.
+type SettlementImport struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor.
+	Issuer string `json:"issuer"`
+	// Operaciones que se agregaron.
+	Added int64 `json:"added"`
+	// Operaciones que ya estaban y se omitieron.
+	Duplicates int64 `json:"duplicates"`
+	// Lo que cambió en el origen y se dejó como estaba.
+	Warnings []string `json:"warnings"`
+	// settlement.
+	Settlement Settlement `json:"settlement"`
+}
+
+// SettlementList: Una página de la lista.
+type SettlementList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []Settlement `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// SettlementMissing: Lo que le falta. No impide registrar la póliza.
+type SettlementMissing struct {
+	// Ventas sin factura.
+	SalesWithoutInvoice float64 `json:"sales_without_invoice"`
+	// Devoluciones sin nota de crédito.
+	RefundsWithoutCreditNote float64 `json:"refunds_without_credit_note"`
+	// Lo que cobró el origen sin una factura suya. Sin ella no se deduce ni se acredita su IVA.
+	FeesWithoutInvoice float64 `json:"fees_without_invoice"`
+	// Lo que quedó sin clasificar.
+	Unclassified float64 `json:"unclassified"`
+	// Facturas PPD sin su complemento de pago.
+	PaymentComplements int64 `json:"payment_complements"`
+	// Facturas ligadas que se cancelaron o ya no están.
+	UnavailableInvoices int64 `json:"unavailable_invoices"`
+}
+
+// SettlementOperation: Una operación de una liquidación.
+type SettlementOperation struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Su liquidación (stt_…).
+	Settlement StringOr[Settlement] `json:"settlement"`
+	// Qué es.
+	//
+	// Valores: sale, refund, chargeback, fee, fee_tax, shipping, isr_withheld, iva_withheld, reserve, adjustment, unclassified.
+	Type string `json:"type"`
+	// Su importe, con su signo.
+	Amount float64 `json:"amount"`
+	// El concepto, como lo dice el origen.
+	Description string `json:"description"`
+	// Su día (AAAA-MM-DD).
+	Date string `json:"date"`
+	// Su identificador en el origen, o null.
+	OperationID *string `json:"operation_id,omitempty"`
+	// Su pedido o ticket, o null.
+	OrderID *string `json:"order_id,omitempty"`
+	// El UUID de la factura que la ampara, o null.
+	Invoice *string `json:"invoice,omitempty"`
+}
+
+// SettlementOperationList: Una página de la lista.
+type SettlementOperationList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []SettlementOperation `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// SettlementProposedEntryItem: SettlementProposedEntryItem.
+type SettlementProposedEntryItem struct {
+	// El número de la cuenta.
+	Account string `json:"account"`
+	// Su nombre.
+	AccountName string `json:"account_name"`
+	// Cargo.
+	Debit float64 `json:"debit"`
+	// Abono.
+	Credit float64 `json:"credit"`
+}
+
+// SettlementSaleInvoice: SettlementSaleInvoice.
+type SettlementSaleInvoice struct {
+	// Su UUID.
+	UUID string `json:"uuid"`
+	// El RFC del cliente, o del origen en la de su comisión.
+	TaxID *string `json:"tax_id,omitempty"`
+	// Su nombre.
+	LegalName *string `json:"legal_name,omitempty"`
+	// Su serie y folio.
+	Folio *string `json:"folio,omitempty"`
+	// Lo que se le ligó de esta liquidación.
+	Amount float64 `json:"amount"`
+	// De eso, lo que su total alcanza a amparar.
+	Covered float64 `json:"covered"`
+	// Cuántas operaciones ampara.
+	Operations int64 `json:"operations"`
+	// true si se canceló o ya no está en Fiscalisto: no cuenta.
+	Unavailable bool `json:"unavailable"`
+	// true si es PPD y le falta su complemento de pago.
+	PaymentPending bool `json:"payment_pending"`
+}
+
+// SettlementSuggestedDeposit: SettlementSuggestedDeposit.
+type SettlementSuggestedDeposit struct {
+	// El depósito (btx_…).
+	BankTransaction StringOr[BankTransaction] `json:"bank_transaction"`
+	// Su día.
+	Date string `json:"date"`
+	// Su importe.
+	Amount float64 `json:"amount"`
+	// El concepto del banco.
+	Description string `json:"description"`
+	// high si es el único que encaja en la semana siguiente.
+	//
+	// Valores: high, medium.
+	Confidence string `json:"confidence"`
+}
+
+// SettlementSuggestedFeeInvoice: SettlementSuggestedFeeInvoice.
+type SettlementSuggestedFeeInvoice struct {
+	// Su UUID.
+	UUID string `json:"uuid"`
+	// Quién la emitió.
+	LegalName string `json:"legal_name"`
+	// Su serie y folio.
+	Folio *string `json:"folio,omitempty"`
+	// Su fecha.
+	Date string `json:"date"`
+	// Su total.
+	Total float64 `json:"total"`
+}
+
+// SettlementTotals: La suma de sus operaciones por tipo, con su signo: positivo lo que el origen debe, negativo lo que quitó.
+type SettlementTotals struct {
+	// Ventas.
+	Sale float64 `json:"sale"`
+	// Devoluciones.
+	Refund float64 `json:"refund"`
+	// Contracargos.
+	Chargeback float64 `json:"chargeback"`
+	// Comisiones.
+	Fee float64 `json:"fee"`
+	// IVA de las comisiones.
+	FeeTax float64 `json:"fee_tax"`
+	// Envíos que cobró el origen.
+	Shipping float64 `json:"shipping"`
+	// ISR retenido.
+	ISRWithheld float64 `json:"isr_withheld"`
+	// IVA retenido.
+	IVAWithheld float64 `json:"iva_withheld"`
+	// Dinero que el origen retuvo o liberó.
+	Reserve float64 `json:"reserve"`
+	// Ajustes.
+	Adjustment float64 `json:"adjustment"`
+	// Sin clasificar.
+	Unclassified float64 `json:"unclassified"`
+}
+
+// SettlementWithholdings: Los impuestos que retuvieron las plataformas en el año, contra sus constancias.
+type SettlementWithholdings struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor.
+	Issuer string `json:"issuer"`
+	// El año.
+	Year int64 `json:"year"`
+	// Los meses con retenciones, en orden.
+	Months []SettlementWithholdingsMonth `json:"months"`
+}
+
+// SettlementWithholdingsMonth: SettlementWithholdingsMonth.
+type SettlementWithholdingsMonth struct {
+	// El mes de las ventas (AAAA-MM).
+	Month string `json:"month"`
+	// Lo que dicen las liquidaciones.
+	Reported SettlementWithholdingsMonthReported `json:"reported"`
+	// Lo que dicen las constancias: lo que se puede acreditar.
+	Certified SettlementWithholdingsMonthCertified `json:"certified"`
+	// Cuántas constancias hay de ese mes.
+	Certificates int64 `json:"certificates"`
+	// matched (iguales), missing (falta la constancia) o different (dicen otro importe).
+	//
+	// Valores: matched, missing, different.
+	Status string `json:"status"`
+}
+
+// SettlementWithholdingsMonthCertified: Lo que dicen las constancias: lo que se puede acreditar.
+type SettlementWithholdingsMonthCertified struct {
+	// ISR retenido.
+	ISR float64 `json:"isr"`
+	// IVA retenido.
+	IVA float64 `json:"iva"`
+}
+
+// SettlementWithholdingsMonthReported: Lo que dicen las liquidaciones.
+type SettlementWithholdingsMonthReported struct {
+	// ISR retenido.
+	ISR float64 `json:"isr"`
+	// IVA retenido.
+	IVA float64 `json:"iva"`
+}
+
 // SignEfirmaParams: los campos de «Firmar el contrato con el PAC».
 type SignEfirmaParams struct {
 	// El archivo .cer en base64 (puede traer el prefijo data:).
@@ -35179,6 +35629,12 @@ type TrialBalanceTotals struct {
 	Debit float64 `json:"debit"`
 	// Todos los abonos del mes.
 	Credit float64 `json:"credit"`
+}
+
+// UnlinkSettlementInvoiceParams: los campos de «Quitar una factura de la liquidación».
+type UnlinkSettlementInvoiceParams struct {
+	// La operación de la que se quita (su id).
+	Operation *string `json:"operation,omitempty"`
 }
 
 // UpdateAccountParams: los campos de «Cambiar la versión de la API».

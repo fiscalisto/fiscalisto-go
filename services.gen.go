@@ -48,6 +48,8 @@ type services struct {
 	CashForecast *CashForecastService
 	// Conciliación bancaria.
 	BankTransactions *BankTransactionsService
+	// Conciliación bancaria.
+	Settlements *SettlementsService
 	// Tickets de compra.
 	PurchaseReceipts *PurchaseReceiptsService
 	// Pagos y notas de crédito.
@@ -389,6 +391,7 @@ func (s *services) init(c *Client) {
 	s.OnlinePaymentSettings = &OnlinePaymentSettingsService{c}
 	s.CashForecast = &CashForecastService{c}
 	s.BankTransactions = &BankTransactionsService{c}
+	s.Settlements = &SettlementsService{c}
 	s.PurchaseReceipts = &PurchaseReceiptsService{c}
 	s.Payments = &PaymentsService{c}
 	s.CreditNotes = &CreditNotesService{c}
@@ -1980,6 +1983,191 @@ func (s *BankTransactionsService) Classify(ctx context.Context, id string, param
 func (s *BankTransactionsService) Reopen(ctx context.Context, id string, opts ...RequestOption) (*BankTransaction, error) {
 	out := new(BankTransaction)
 	if err := s.c.do(ctx, "POST", "/v1/bank_transactions/"+url.PathEscape(id)+"/reopen", nil, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// SettlementsService: Conciliación bancaria (client.Settlements).
+type SettlementsService struct{ c *Client }
+
+// Create: Mandar una liquidación
+//
+// Lo que explica un depósito de una plataforma, un procesador de pagos o una terminal: sus ventas, comisiones, envíos, devoluciones e impuestos retenidos, cada importe con su signo. opening_balance más la suma de las operaciones, menos payout y closing_balance, debe dar cero; si no, difference dice cuánto falta y no se puede registrar. Lo que ya mandó con el mismo reference no se repite, y una operación que cambió de importe se queda como estaba y sale en warnings.
+//
+// POST /v1/settlements
+//
+// https://fiscalisto.com/docs/api/referencia/conciliacion-bancaria/create-settlement
+func (s *SettlementsService) Create(ctx context.Context, params *CreateSettlementParams, opts ...RequestOption) (*SettlementImport, error) {
+	out := new(SettlementImport)
+	if err := s.c.do(ctx, "POST", "/v1/settlements", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// List: Listar liquidaciones
+//
+// Las más recientes primero. suggested_deposits y suggested_fee_invoices solo vienen al pedir una (null aquí).
+//
+// GET /v1/settlements
+//
+// https://fiscalisto.com/docs/api/referencia/conciliacion-bancaria/list-settlements
+func (s *SettlementsService) List(ctx context.Context, params *ListSettlementsParams, opts ...RequestOption) (*Page[Settlement], error) {
+	return list[Settlement](ctx, s.c, "/v1/settlements", params, "", opts)
+}
+
+// ListAutoPaging: Listar liquidaciones, todos, página por página: for x, err := range …
+func (s *SettlementsService) ListAutoPaging(ctx context.Context, params *ListSettlementsParams, opts ...RequestOption) iter.Seq2[Settlement, error] {
+	return listAll[Settlement](ctx, s.c, "/v1/settlements", params, opts)
+}
+
+// Get: Ver una liquidación
+//
+// Con su depósito o los que encajan (suggested_deposits), las facturas de sus ventas y de su comisión, lo que falta y la póliza que se registraría.
+//
+// GET /v1/settlements/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/conciliacion-bancaria/get-settlement
+func (s *SettlementsService) Get(ctx context.Context, id string, opts ...RequestOption) (*Settlement, error) {
+	out := new(Settlement)
+	if err := s.c.do(ctx, "GET", "/v1/settlements/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Delete: Eliminar una liquidación
+//
+// La borra con sus operaciones, y su depósito vuelve a open. Con póliza contesta settlement_invalid: quítela antes.
+//
+// DELETE /v1/settlements/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/conciliacion-bancaria/delete-settlement
+func (s *SettlementsService) Delete(ctx context.Context, id string, opts ...RequestOption) (*DeletedSettlement, error) {
+	out := new(DeletedSettlement)
+	if err := s.c.do(ctx, "DELETE", "/v1/settlements/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Operations: Listar las operaciones de una liquidación
+//
+// En el orden en que se mandaron, cada una con la factura que la ampara.
+//
+// GET /v1/settlements/{id}/operations
+//
+// https://fiscalisto.com/docs/api/referencia/conciliacion-bancaria/list-settlement-operations
+func (s *SettlementsService) Operations(ctx context.Context, id string, params *ListSettlementOperationsParams, opts ...RequestOption) (*Page[SettlementOperation], error) {
+	return list[SettlementOperation](ctx, s.c, "/v1/settlements/"+url.PathEscape(id)+"/operations", params, "", opts)
+}
+
+// OperationsAutoPaging: Listar las operaciones de una liquidación, todos, página por página: for x, err := range …
+func (s *SettlementsService) OperationsAutoPaging(ctx context.Context, id string, params *ListSettlementOperationsParams, opts ...RequestOption) iter.Seq2[SettlementOperation, error] {
+	return listAll[SettlementOperation](ctx, s.c, "/v1/settlements/"+url.PathEscape(id)+"/operations", params, opts)
+}
+
+// LinkDeposit: Ligar el depósito del banco
+//
+// El depósito (btx_…) que esta liquidación explica: del mismo emisor, sin conciliar, en pesos y por el mismo importe. Queda classified como liquidacion. No registra nada.
+//
+// POST /v1/settlements/{id}/deposit
+//
+// https://fiscalisto.com/docs/api/referencia/conciliacion-bancaria/link-settlement-deposit
+func (s *SettlementsService) LinkDeposit(ctx context.Context, id string, params *LinkSettlementDepositParams, opts ...RequestOption) (*Settlement, error) {
+	out := new(Settlement)
+	if err := s.c.do(ctx, "POST", "/v1/settlements/"+url.PathEscape(id)+"/deposit", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// UnlinkDeposit: Quitar el depósito
+//
+// El depósito vuelve a open. Con póliza contesta settlement_invalid: quítela antes.
+//
+// DELETE /v1/settlements/{id}/deposit
+//
+// https://fiscalisto.com/docs/api/referencia/conciliacion-bancaria/unlink-settlement-deposit
+func (s *SettlementsService) UnlinkDeposit(ctx context.Context, id string, opts ...RequestOption) (*Settlement, error) {
+	out := new(Settlement)
+	if err := s.c.do(ctx, "DELETE", "/v1/settlements/"+url.PathEscape(id)+"/deposit", nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// LinkInvoice: Ligar una factura a la liquidación
+//
+// Con operation, la factura (o nota de crédito) que ampara esa venta o devolución; sin él, la factura que el origen le dio por su comisión. Una factura global ampara muchas ventas, y ninguna más de su total.
+//
+// POST /v1/settlements/{id}/invoices
+//
+// https://fiscalisto.com/docs/api/referencia/conciliacion-bancaria/link-settlement-invoice
+func (s *SettlementsService) LinkInvoice(ctx context.Context, id string, params *LinkSettlementInvoiceParams, opts ...RequestOption) (*Settlement, error) {
+	out := new(Settlement)
+	if err := s.c.do(ctx, "POST", "/v1/settlements/"+url.PathEscape(id)+"/invoices", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// UnlinkInvoice: Quitar una factura de la liquidación
+//
+// Sin operation, quita la factura de la comisión; con él, la de esa venta o devolución. La factura no cambia.
+//
+// DELETE /v1/settlements/{id}/invoices/{uuid}
+//
+// https://fiscalisto.com/docs/api/referencia/conciliacion-bancaria/unlink-settlement-invoice
+func (s *SettlementsService) UnlinkInvoice(ctx context.Context, id string, uuid string, params *UnlinkSettlementInvoiceParams, opts ...RequestOption) (*Settlement, error) {
+	out := new(Settlement)
+	if err := s.c.do(ctx, "DELETE", "/v1/settlements/"+url.PathEscape(id)+"/invoices/"+url.PathEscape(uuid), nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Post: Registrar la póliza de una liquidación
+//
+// Registra la póliza de proposed_entry con la fecha del depósito. Las ventas y la comisión ya están en la contabilidad por sus CFDI: la póliza pasa el neto a la cuenta de banco y los impuestos retenidos a su cuenta. Repetirla no crea otra. En un mes cerrado contesta period_closed.
+//
+// POST /v1/settlements/{id}/post
+//
+// https://fiscalisto.com/docs/api/referencia/conciliacion-bancaria/post-settlement
+func (s *SettlementsService) Post(ctx context.Context, id string, params *PostSettlementParams, opts ...RequestOption) (*Settlement, error) {
+	out := new(Settlement)
+	if err := s.c.do(ctx, "POST", "/v1/settlements/"+url.PathEscape(id)+"/post", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Unpost: Quitar la póliza de una liquidación
+//
+// La póliza sale de la contabilidad; el depósito y las facturas siguen ligados.
+//
+// DELETE /v1/settlements/{id}/post
+//
+// https://fiscalisto.com/docs/api/referencia/conciliacion-bancaria/unpost-settlement
+func (s *SettlementsService) Unpost(ctx context.Context, id string, opts ...RequestOption) (*Settlement, error) {
+	out := new(Settlement)
+	if err := s.c.do(ctx, "DELETE", "/v1/settlements/"+url.PathEscape(id)+"/post", nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Withholdings: Ver los impuestos retenidos por plataformas
+//
+// Mes por mes, el ISR y el IVA que dicen las liquidaciones contra las constancias de retenciones que recibió (clave 26). En la declaración se acredita lo que dice la constancia.
+//
+// GET /v1/settlement_withholdings
+//
+// https://fiscalisto.com/docs/api/referencia/conciliacion-bancaria/get-settlement-withholdings
+func (s *SettlementsService) Withholdings(ctx context.Context, params *GetSettlementWithholdingsParams, opts ...RequestOption) (*SettlementWithholdings, error) {
+	out := new(SettlementWithholdings)
+	if err := s.c.do(ctx, "GET", "/v1/settlement_withholdings", nil, params, false, out, opts); err != nil {
 		return nil, err
 	}
 	return out, nil

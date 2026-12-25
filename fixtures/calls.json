@@ -559,6 +559,102 @@
 		"java": "bankTransactions.reopen",
 		"ruby": "bank_transactions.reopen"
 	},
+	"POST /v1/settlements": {
+		"python": "settlements.create",
+		"php": "settlements->create",
+		"dotnet": "Settlements.CreateAsync",
+		"go": "Settlements.Create",
+		"java": "settlements.create",
+		"ruby": "settlements.create"
+	},
+	"GET /v1/settlements": {
+		"python": "settlements.list",
+		"php": "settlements->list",
+		"dotnet": "Settlements.ListAsync",
+		"go": "Settlements.List",
+		"java": "settlements.list",
+		"ruby": "settlements.list"
+	},
+	"GET /v1/settlements/{id}": {
+		"python": "settlements.get",
+		"php": "settlements->get",
+		"dotnet": "Settlements.GetAsync",
+		"go": "Settlements.Get",
+		"java": "settlements.get",
+		"ruby": "settlements.get"
+	},
+	"DELETE /v1/settlements/{id}": {
+		"python": "settlements.delete",
+		"php": "settlements->delete",
+		"dotnet": "Settlements.DeleteAsync",
+		"go": "Settlements.Delete",
+		"java": "settlements.delete",
+		"ruby": "settlements.delete"
+	},
+	"GET /v1/settlements/{id}/operations": {
+		"python": "settlements.operations",
+		"php": "settlements->operations",
+		"dotnet": "Settlements.OperationsAsync",
+		"go": "Settlements.Operations",
+		"java": "settlements.operations",
+		"ruby": "settlements.operations"
+	},
+	"POST /v1/settlements/{id}/deposit": {
+		"python": "settlements.link_deposit",
+		"php": "settlements->linkDeposit",
+		"dotnet": "Settlements.LinkDepositAsync",
+		"go": "Settlements.LinkDeposit",
+		"java": "settlements.linkDeposit",
+		"ruby": "settlements.link_deposit"
+	},
+	"DELETE /v1/settlements/{id}/deposit": {
+		"python": "settlements.unlink_deposit",
+		"php": "settlements->unlinkDeposit",
+		"dotnet": "Settlements.UnlinkDepositAsync",
+		"go": "Settlements.UnlinkDeposit",
+		"java": "settlements.unlinkDeposit",
+		"ruby": "settlements.unlink_deposit"
+	},
+	"POST /v1/settlements/{id}/invoices": {
+		"python": "settlements.link_invoice",
+		"php": "settlements->linkInvoice",
+		"dotnet": "Settlements.LinkInvoiceAsync",
+		"go": "Settlements.LinkInvoice",
+		"java": "settlements.linkInvoice",
+		"ruby": "settlements.link_invoice"
+	},
+	"DELETE /v1/settlements/{id}/invoices/{uuid}": {
+		"python": "settlements.unlink_invoice",
+		"php": "settlements->unlinkInvoice",
+		"dotnet": "Settlements.UnlinkInvoiceAsync",
+		"go": "Settlements.UnlinkInvoice",
+		"java": "settlements.unlinkInvoice",
+		"ruby": "settlements.unlink_invoice"
+	},
+	"POST /v1/settlements/{id}/post": {
+		"python": "settlements.post",
+		"php": "settlements->post",
+		"dotnet": "Settlements.PostAsync",
+		"go": "Settlements.Post",
+		"java": "settlements.post",
+		"ruby": "settlements.post"
+	},
+	"DELETE /v1/settlements/{id}/post": {
+		"python": "settlements.unpost",
+		"php": "settlements->unpost",
+		"dotnet": "Settlements.UnpostAsync",
+		"go": "Settlements.Unpost",
+		"java": "settlements.unpost",
+		"ruby": "settlements.unpost"
+	},
+	"GET /v1/settlement_withholdings": {
+		"python": "settlements.withholdings",
+		"php": "settlements->withholdings",
+		"dotnet": "Settlements.WithholdingsAsync",
+		"go": "Settlements.Withholdings",
+		"java": "settlements.withholdings",
+		"ruby": "settlements.withholdings"
+	},
 	"POST /v1/purchase_receipts": {
 		"python": "purchase_receipts.create",
 		"php": "purchaseReceipts->create",
