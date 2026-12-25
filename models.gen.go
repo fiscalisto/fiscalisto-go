@@ -4855,6 +4855,338 @@ type CommentPurchaseOrderParams struct {
 	Text string `json:"text"`
 }
 
+// CompanyFile: El expediente de una persona moral: su sociedad, socios, beneficiarios controladores y pendientes.
+type CompanyFile struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// Su razón social.
+	Name string `json:"name"`
+	// Su RFC.
+	TaxID string `json:"tax_id"`
+	// false mientras no se han capturado socios: POST /v1/company_file/start.
+	Started bool `json:"started"`
+	// Tipo de sociedad: sa, sapi, srl, sas, sc, ac, cooperative u other; mientras no lo diga, el que se lee de su razón social, o null.
+	//
+	// Valores: sa, sapi, srl, sas, sc, ac, cooperative, other.
+	Type *string `json:"type,omitempty"`
+	// Si es de capital variable (de C.V.).
+	VariableCapital bool `json:"variable_capital"`
+	// La fecha de la escritura constitutiva, o null.
+	IncorporatedOn *string `json:"incorporated_on,omitempty"`
+	// Su escritura constitutiva, o null.
+	Deed *string `json:"deed,omitempty"`
+	// Su folio mercantil, o null.
+	Registry *string `json:"registry,omitempty"`
+	// sole (administrador único o gerente) o board (consejo).
+	//
+	// Valores: sole, board.
+	Administration string `json:"administration"`
+	// Las series de acciones.
+	ShareClasses []CompanyFileShareClass `json:"share_classes"`
+	// Dónde se guardan los títulos, o null.
+	ShareCustody *string `json:"share_custody,omitempty"`
+	// Días de convocatoria que piden sus estatutos; null: los de la ley.
+	NoticeDays *int64 `json:"notice_days,omitempty"`
+	// Si sus estatutos permiten resoluciones unánimes fuera de asamblea.
+	WrittenResolutions bool `json:"written_resolutions"`
+	// Cómo identifica a sus beneficiarios controladores (regla 2.8.1.21); null: el modelo de Fiscalisto.
+	Procedure *string `json:"procedure,omitempty"`
+	// Capital social hoy, en pesos.
+	ShareCapital float64 `json:"share_capital"`
+	// Quiénes son los socios hoy, según los movimientos de capital.
+	Shareholders []CompanyFileShareholder `json:"shareholders"`
+	// Sus beneficiarios controladores hoy (CFF 32-B Quáter y regla 2.8.1.20).
+	BeneficialOwners []CompanyFileBeneficialOwner `json:"beneficial_owners"`
+	// Quién la administra, cuyos datos también pide la regla 2.8.1.22.
+	Administrators []CompanyFileAdministrator `json:"administrators"`
+	// Las empresas y fideicomisos de la cadena, cuyos datos pide el último párrafo de la regla.
+	Entities []CompanyFileEntity `json:"entities"`
+	// Empresas socias de las que falta decir quién está detrás: agréguelo con POST /v1/ownership_links.
+	OpenChains []CompanyFileOpenChain `json:"open_chains"`
+	// Cuándo se confirmaron por última vez, o null.
+	ConfirmedOn *string `json:"confirmed_on,omitempty"`
+	// Desde cuándo cambiaron después de confirmarlos, o null: hay 15 días naturales para actualizarlos (CFF 32-B Quinquies).
+	ChangedOn *string `json:"changed_on,omitempty"`
+	// Las constancias que quedaron, de la más reciente a la más antigua.
+	Confirmations []CompanyFileConfirmation `json:"confirmations"`
+	// Lo que falta, con su fecha y su artículo.
+	Duties []CompanyFileDuty `json:"duties"`
+	// Los avisos que ya se marcaron como presentados.
+	Filings []CompanyFileFiling `json:"filings"`
+}
+
+// CompanyFileAdministrator: CompanyFileAdministrator.
+type CompanyFileAdministrator struct {
+	// La persona o empresa (lgp_…).
+	LegalParty string `json:"legal_party"`
+	// Su nombre.
+	Name string `json:"name"`
+	// Sus cargos.
+	Roles []string `json:"roles"`
+	// Los datos que pide la regla 2.8.1.22 y todavía no tiene.
+	Missing []CompanyFileAdministratorMissingItem `json:"missing"`
+}
+
+// CompanyFileAdministratorMissingItem: CompanyFileAdministratorMissingItem.
+type CompanyFileAdministratorMissingItem struct {
+	// El campo de la persona (birth_date, tax_id…).
+	Field string `json:"field"`
+	// Cómo se llama en la app.
+	Name string `json:"name"`
+	// La fracción de la regla 2.8.1.22 de la RMF que lo pide.
+	Law string `json:"law"`
+}
+
+// CompanyFileBeneficialOwner: CompanyFileBeneficialOwner.
+type CompanyFileBeneficialOwner struct {
+	// La persona o empresa (lgp_…).
+	LegalParty string `json:"legal_party"`
+	// Su nombre.
+	Name string `json:"name"`
+	// Su RFC, o null.
+	TaxID *string `json:"tax_id,omitempty"`
+	// Por qué lo es.
+	Reasons []CompanyFileBeneficialOwnerReason `json:"reasons"`
+	// Qué parte del capital tiene, sumando todas sus cadenas; null si no se puede saber.
+	CapitalPercent *float64 `json:"capital_percent,omitempty"`
+	// Qué parte de los votos controla.
+	VotesPercent float64 `json:"votes_percent"`
+	// Si es socio de la empresa.
+	Direct bool `json:"direct"`
+	// Si lo es por medio de otra empresa.
+	Indirect bool `json:"indirect"`
+	// Por medio de quién, cada cadena por nombres.
+	Chains [][]string `json:"chains"`
+	// Los datos que pide la regla 2.8.1.22 y todavía no tiene.
+	Missing []CompanyFileBeneficialOwnerMissingItem `json:"missing"`
+}
+
+// CompanyFileBeneficialOwnerMissingItem: CompanyFileBeneficialOwnerMissingItem.
+type CompanyFileBeneficialOwnerMissingItem struct {
+	// El campo de la persona (birth_date, tax_id…).
+	Field string `json:"field"`
+	// Cómo se llama en la app.
+	Name string `json:"name"`
+	// La fracción de la regla 2.8.1.22 de la RMF que lo pide.
+	Law string `json:"law"`
+}
+
+// CompanyFileBeneficialOwnerReason: CompanyFileBeneficialOwnerReason.
+type CompanyFileBeneficialOwnerReason struct {
+	// benefit (obtiene el beneficio), decisions (impone decisiones), votes (más del 15% de los votos), management (dirige la administración) o trust (es parte del fideicomiso).
+	//
+	// Valores: benefit, decisions, votes, management, trust.
+	Type string `json:"type"`
+	// El artículo o regla.
+	Law string `json:"law"`
+}
+
+// CompanyFileConfirmation: CompanyFileConfirmation.
+type CompanyFileConfirmation struct {
+	// La confirmación (ofc_…), para descargar su PDF.
+	ID string `json:"id"`
+	// Cuándo se confirmó.
+	ConfirmedOn string `json:"confirmed_on"`
+}
+
+// CompanyFileDuty: CompanyFileDuty.
+type CompanyFileDuty struct {
+	// Su clave, para marcarlo como presentado.
+	Key string `json:"key"`
+	// Qué pendiente es.
+	//
+	// Valores: confirm_owners, update_owners, complete_data, complete_chain, partners_notice, foreign_partners, registry_notice, reduction_notice, annual_meeting, notarize, partner_count, cash_notice, overdue_loan.
+	Type string `json:"type"`
+	// Qué hay que hacer.
+	Title string `json:"title"`
+	// Por qué y cómo.
+	Detail string `json:"detail"`
+	// Hasta cuándo, o null si la ley no da fecha.
+	DueOn *string `json:"due_on,omitempty"`
+	// El artículo o regla que lo pide.
+	Law string `json:"law"`
+	// true si se presenta fuera de Fiscalisto y se marca con POST /v1/company_file/filings; los demás desaparecen al completar el expediente.
+	Files bool `json:"files"`
+}
+
+// CompanyFileEntity: CompanyFileEntity.
+type CompanyFileEntity struct {
+	// La persona o empresa (lgp_…).
+	LegalParty string `json:"legal_party"`
+	// Su nombre.
+	Name string `json:"name"`
+	// Los datos que pide la regla 2.8.1.22 y todavía no tiene.
+	Missing []CompanyFileEntityMissingItem `json:"missing"`
+}
+
+// CompanyFileEntityMissingItem: CompanyFileEntityMissingItem.
+type CompanyFileEntityMissingItem struct {
+	// El campo de la persona (birth_date, tax_id…).
+	Field string `json:"field"`
+	// Cómo se llama en la app.
+	Name string `json:"name"`
+	// La fracción de la regla 2.8.1.22 de la RMF que lo pide.
+	Law string `json:"law"`
+}
+
+// CompanyFileFiling: CompanyFileFiling.
+type CompanyFileFiling struct {
+	// La clave del pendiente que se presentó.
+	Key string `json:"key"`
+	// Cuándo se presentó.
+	FiledOn string `json:"filed_on"`
+	// El folio del acuse, o null.
+	Receipt *string `json:"receipt,omitempty"`
+}
+
+// CompanyFileOpenChain: CompanyFileOpenChain.
+type CompanyFileOpenChain struct {
+	// La persona o empresa (lgp_…).
+	LegalParty string `json:"legal_party"`
+	// Su nombre.
+	Name string `json:"name"`
+	// De qué parte no se sabe de quién es.
+	MissingPercent float64 `json:"missing_percent"`
+}
+
+// CompanyFileShareClass: CompanyFileShareClass.
+type CompanyFileShareClass struct {
+	// Su nombre; vacío si solo hay una.
+	Name string `json:"name"`
+	// Lo que vale cada acción, en pesos, o null.
+	NominalValue *float64 `json:"nominal_value,omitempty"`
+	// Votos de cada acción.
+	VotesPerShare float64 `json:"votes_per_share"`
+	// Si es de la parte variable del capital.
+	Variable bool `json:"variable"`
+}
+
+// CompanyFileShareholder: CompanyFileShareholder.
+type CompanyFileShareholder struct {
+	// La persona o empresa (lgp_…).
+	LegalParty string `json:"legal_party"`
+	// Su nombre.
+	Name string `json:"name"`
+	// Cuántas acciones tiene; 0 en partes sociales.
+	Shares int64 `json:"shares"`
+	// Su parte del capital, en pesos.
+	Amount float64 `json:"amount"`
+	// Qué parte del capital es, de 0 a 100.
+	CapitalPercent float64 `json:"capital_percent"`
+	// Qué parte de los votos, como los cuenta la ley de su tipo de sociedad.
+	VotesPercent float64 `json:"votes_percent"`
+}
+
+// CompanyMeeting: Una asamblea o resolución por escrito.
+type CompanyMeeting struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// ordinary, extraordinary o written (resolución por escrito).
+	//
+	// Valores: ordinary, extraordinary, written.
+	Type string `json:"type"`
+	// scheduled, held o canceled.
+	//
+	// Valores: scheduled, held, canceled.
+	Status string `json:"status"`
+	// El día de la asamblea.
+	Date string `json:"date"`
+	// La hora, como 17:00, o null.
+	Time *string `json:"time,omitempty"`
+	// Dónde, o null.
+	Place *string `json:"place,omitempty"`
+	// El ejercicio cuyos resultados aprueba, o null.
+	Year *int64 `json:"year,omitempty"`
+	// 1 en primera convocatoria, 2 en segunda.
+	Call int64 `json:"call"`
+	// Cuándo se publicó la convocatoria, o null.
+	NoticedOn *string `json:"noticed_on,omitempty"`
+	// El último día para publicar la convocatoria según la ley o sus estatutos, o null.
+	NoticeBy *string `json:"notice_by,omitempty"`
+	// El orden del día.
+	Agenda []CompanyMeetingAgendaItem `json:"agenda"`
+	// Los socios que había ese día y si asistieron.
+	Attendees []CompanyMeetingAttendee `json:"attendees"`
+	// Quién presidió, o null.
+	Chair *string `json:"chair,omitempty"`
+	// Quién fue secretario, o null.
+	Secretary *string `json:"secretary,omitempty"`
+	// La escritura con que se protocolizó, o null.
+	Deed *string `json:"deed,omitempty"`
+	// Sus notas, o null.
+	Notes *string `json:"notes,omitempty"`
+	// Convocatoria, quórum, votos y protocolización contra la ley.
+	Checks []CompanyMeetingCheck `json:"checks"`
+	// Cuándo se registró.
+	CreatedAt string `json:"created_at"`
+	// Su último cambio.
+	UpdatedAt string `json:"updated_at"`
+}
+
+// CompanyMeetingAgendaItem: CompanyMeetingAgendaItem.
+type CompanyMeetingAgendaItem struct {
+	// El asunto.
+	//
+	// Valores: financial_statements, results, legal_reserve, dividends, administrators, compensation, share_capital, bylaws, dissolution, share_transfer, other.
+	Topic string `json:"topic"`
+	// Cómo dice el orden del día.
+	Text string `json:"text"`
+	// Qué se decidió, o null.
+	Resolution *string `json:"resolution,omitempty"`
+	// Votos a favor, de todos los de la sociedad, o null.
+	InFavorPercent *float64 `json:"in_favor_percent,omitempty"`
+}
+
+// CompanyMeetingAttendee: CompanyMeetingAttendee.
+type CompanyMeetingAttendee struct {
+	// La persona o empresa (lgp_…).
+	LegalParty string `json:"legal_party"`
+	// Su nombre ese día.
+	Name string `json:"name"`
+	// Su parte del capital ese día.
+	CapitalPercent float64 `json:"capital_percent"`
+	// Su parte de los votos ese día.
+	VotesPercent float64 `json:"votes_percent"`
+	// Si asistió.
+	Present bool `json:"present"`
+	// Quién lo representó, o null.
+	Proxy *string `json:"proxy,omitempty"`
+}
+
+// CompanyMeetingCheck: CompanyMeetingCheck.
+type CompanyMeetingCheck struct {
+	// ok, review (revíselo) o may_be_void (lo que se decida puede ser nulo).
+	//
+	// Valores: ok, review, may_be_void.
+	Result string `json:"result"`
+	// Qué se revisó.
+	Detail string `json:"detail"`
+	// El artículo.
+	Law string `json:"law"`
+}
+
+// CompanyMeetingList: Una página de la lista.
+type CompanyMeetingList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []CompanyMeeting `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
 // CompanyReport: El Reporte de la empresa de un emisor en un periodo: su salud fiscal, sus indicadores de riesgo, sus años, sus clientes y proveedores, sus socios y los avisos de sus contrapartes.
 type CompanyReport struct {
 	// Siempre company_report.
@@ -5107,6 +5439,44 @@ type CompanyReportYear struct {
 	Profit *float64 `json:"profit,omitempty"`
 	// Lo que queda, por ciento de ingresos.
 	Margin *float64 `json:"margin,omitempty"`
+}
+
+// CompanyRole: Un cargo en la empresa, con sus fechas.
+type CompanyRole struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// La persona o empresa (lgp_…).
+	LegalParty string `json:"legal_party"`
+	// Su nombre, o null.
+	Name *string `json:"name,omitempty"`
+	// administrator (administrador único o gerente), director (miembro del consejo), secretary, examiner (comisario) o legal_representative.
+	//
+	// Valores: administrator, director, secretary, examiner, legal_representative.
+	Role string `json:"role"`
+	// Desde cuándo, o null.
+	StartsOn *string `json:"starts_on,omitempty"`
+	// Hasta cuándo, o null si sigue.
+	EndsOn *string `json:"ends_on,omitempty"`
+	// Cuándo se registró.
+	CreatedAt string `json:"created_at"`
+}
+
+// CompanyRoleList: Una página de la lista.
+type CompanyRoleList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []CompanyRole `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
 }
 
 // ComparativeStatements: El estado de resultados y el balance general de un mes junto a los del mes anterior o del mismo mes del año anterior, con la variación y su porcentaje.
@@ -5379,6 +5749,12 @@ type ComplianceOpinion struct {
 	//
 	// Valores: sat_unavailable, sat_refused, account, internal.
 	LastErrorCause *string `json:"last_error_cause,omitempty"`
+}
+
+// ConfirmBeneficialOwnersParams: los campos de «Confirmar los beneficiarios controladores».
+type ConfirmBeneficialOwnersParams struct {
+	// El emisor (iss_…), que tiene que ser persona moral. Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
 }
 
 // ConnectIdseParams: los campos de «Conectar o actualizar el IDSE de un emisor».
@@ -6257,6 +6633,94 @@ type CreateClimateSurveyParamsQuestion struct {
 	Options []string `json:"options,omitempty"`
 	// Si es obligatoria (por omisión, sí).
 	Required *bool `json:"required,omitempty"`
+}
+
+// CreateCompanyFilingParams: los campos de «Marcar un aviso como presentado».
+type CreateCompanyFilingParams struct {
+	// El emisor (iss_…), que tiene que ser persona moral. Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// La key del pendiente, como viene en duties de GET /v1/company_file (los de files: true).
+	Key string `json:"key"`
+	// Cuándo se presentó. Por omisión, hoy.
+	FiledOn *string `json:"filed_on,omitempty"`
+	// El folio del acuse.
+	Receipt *string `json:"receipt,omitempty"`
+}
+
+// CreateCompanyMeetingParams: los campos de «Convocar o registrar una asamblea».
+type CreateCompanyMeetingParams struct {
+	// El emisor (iss_…), que tiene que ser persona moral. Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// ordinary, extraordinary o written (resolución unánime por escrito, sin asamblea).
+	//
+	// Valores: ordinary, extraordinary, written.
+	Type string `json:"type"`
+	// scheduled (por omisión), held (ya se celebró) o canceled.
+	//
+	// Valores: scheduled, held, canceled.
+	Status *string `json:"status,omitempty"`
+	// El día de la asamblea.
+	Date string `json:"date"`
+	// La hora, como 17:00.
+	Time *string `json:"time,omitempty"`
+	// Dónde.
+	Place *string `json:"place,omitempty"`
+	// El ejercicio cuyos resultados aprueba.
+	Year *int64 `json:"year,omitempty"`
+	// 1 en primera convocatoria (por omisión), 2 en segunda.
+	Call json.RawMessage `json:"call,omitempty"`
+	// Cuándo se publicó la convocatoria; null si no hubo.
+	NoticedOn *string `json:"noticed_on,omitempty"`
+	// El orden del día: reemplaza la lista.
+	Agenda []CreateCompanyMeetingParamsAgendaItem `json:"agenda,omitempty"`
+	// Los socios que asistieron: reemplaza la lista. Los demás con acciones ese día quedan como ausentes.
+	Present []CreateCompanyMeetingParamsPresentItem `json:"present,omitempty"`
+	// Quién presidió.
+	Chair *string `json:"chair,omitempty"`
+	// Quién fue secretario.
+	Secretary *string `json:"secretary,omitempty"`
+	// La escritura con que se protocolizó y su inscripción.
+	Deed *string `json:"deed,omitempty"`
+	// Sus notas.
+	Notes *string `json:"notes,omitempty"`
+}
+
+// CreateCompanyMeetingParamsAgendaItem: CreateCompanyMeetingParamsAgendaItem.
+type CreateCompanyMeetingParamsAgendaItem struct {
+	// El asunto: de él sale cuántos votos pide la ley y si hay que protocolizar el acta.
+	//
+	// Valores: financial_statements, results, legal_reserve, dividends, administrators, compensation, share_capital, bylaws, dissolution, share_transfer, other.
+	Topic string `json:"topic"`
+	// Con sus palabras; sin esto, el nombre del asunto.
+	Text *string `json:"text,omitempty"`
+	// Qué se decidió.
+	Resolution *string `json:"resolution,omitempty"`
+	// Votos a favor, de todos los votos de la sociedad.
+	InFavorPercent *float64 `json:"in_favor_percent,omitempty"`
+}
+
+// CreateCompanyMeetingParamsPresentItem: CreateCompanyMeetingParamsPresentItem.
+type CreateCompanyMeetingParamsPresentItem struct {
+	// Quién fue (lgp_…).
+	LegalParty string `json:"legal_party"`
+	// Quién lo representó, si no fue él.
+	Proxy *string `json:"proxy,omitempty"`
+}
+
+// CreateCompanyRoleParams: los campos de «Registrar un cargo».
+type CreateCompanyRoleParams struct {
+	// El emisor (iss_…), que tiene que ser persona moral. Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// Quién (lgp_…).
+	LegalParty string `json:"legal_party"`
+	// administrator (administrador único o gerente), director (miembro del consejo), secretary, examiner (comisario) o legal_representative.
+	//
+	// Valores: administrator, director, secretary, examiner, legal_representative.
+	Role string `json:"role"`
+	// Desde cuándo.
+	StartsOn *string `json:"starts_on,omitempty"`
+	// Hasta cuándo; null si sigue.
+	EndsOn *string `json:"ends_on,omitempty"`
 }
 
 // CreateConsolidationEliminationParams: los campos de «Capturar una eliminación de consolidación».
@@ -7447,6 +7911,74 @@ type CreateLedgerAccountParams struct {
 	Issuer *string `json:"issuer,omitempty"`
 }
 
+// CreateLegalPartyParams: los campos de «Agregar una persona al expediente».
+type CreateLegalPartyParams struct {
+	// El emisor (iss_…), que tiene que ser persona moral. Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// individual, company o trust (fideicomiso).
+	//
+	// Valores: individual, company, trust.
+	Type *string `json:"type,omitempty"`
+	// Nombre completo, razón social o número de fideicomiso.
+	Name string `json:"name"`
+	// Su RFC, si tiene.
+	TaxID *string `json:"tax_id,omitempty"`
+	// Alias, si usa uno.
+	Alias *string `json:"alias,omitempty"`
+	// Fecha de nacimiento.
+	BirthDate *string `json:"birth_date,omitempty"`
+	// Fecha de fallecimiento.
+	DeathDate *string `json:"death_date,omitempty"`
+	// female, male u other, como en su identificación.
+	//
+	// Valores: female, male, other.
+	Sex *string `json:"sex,omitempty"`
+	// País de nacimiento, en clave de tres letras (MEX, USA).
+	BirthCountry *string `json:"birth_country,omitempty"`
+	// Todas sus nacionalidades, en clave de tres letras.
+	Nationalities []string `json:"nationalities,omitempty"`
+	// CURP o su equivalente en otro país.
+	CURP *string `json:"curp,omitempty"`
+	// País donde es residente para efectos fiscales.
+	TaxResidenceCountry *string `json:"tax_residence_country,omitempty"`
+	// Qué identificación oficial es (INE, pasaporte…).
+	IDType *string `json:"id_type,omitempty"`
+	// El número de la identificación.
+	IDNumber *string `json:"id_number,omitempty"`
+	// Su número de identificación fiscal, si es de otro país y no tiene RFC.
+	ForeignTaxID *string `json:"foreign_tax_id,omitempty"`
+	// single, married, domestic_partnership (concubinato), divorced o widowed.
+	//
+	// Valores: single, married, domestic_partnership, divorced, widowed.
+	MaritalStatus *string `json:"marital_status,omitempty"`
+	// Nombre del cónyuge o concubino.
+	PartnerName *string `json:"partner_name,omitempty"`
+	// RFC del cónyuge o concubino.
+	PartnerTaxID *string `json:"partner_tax_id,omitempty"`
+	// Régimen del matrimonio: community_property (sociedad conyugal), separate_property (separación de bienes) u other.
+	//
+	// Valores: community_property, separate_property, other.
+	PropertyRegime *string `json:"property_regime,omitempty"`
+	// Su correo.
+	Email *string `json:"email,omitempty"`
+	// Su teléfono.
+	Phone *string `json:"phone,omitempty"`
+	// Domicilio particular.
+	HomeAddress *string `json:"home_address,omitempty"`
+	// Domicilio fiscal.
+	TaxAddress *string `json:"tax_address,omitempty"`
+	// Su relación con la empresa o el carácter con el que actúa.
+	Relationship *string `json:"relationship,omitempty"`
+	// Dónde están depositadas sus acciones, si no las guarda la empresa.
+	ShareCustody *string `json:"share_custody,omitempty"`
+	// País donde se constituyó, si es una empresa o fideicomiso.
+	IncorporationCountry *string `json:"incorporation_country,omitempty"`
+	// Quién la representa, si es una empresa o fideicomiso.
+	Representative *string `json:"representative,omitempty"`
+	// Por qué no hay personas físicas detrás de esta empresa (cotiza en bolsa, es del gobierno…): con esto la cadena termina en ella.
+	ChainEndReason *string `json:"chain_end_reason,omitempty"`
+}
+
 // CreateManualEntryParams: los campos de «Capturar una póliza».
 type CreateManualEntryParams struct {
 	// El emisor (iss_…). Por omisión, su único emisor.
@@ -7551,6 +8083,72 @@ type CreateOrgChartAreaParams struct {
 	Parent *string `json:"parent,omitempty"`
 	// Quien la encabeza (mem_…), o null.
 	Lead *string `json:"lead,omitempty"`
+}
+
+// CreateOwnershipLinkParams: los campos de «Decir quién está detrás de una empresa socia».
+type CreateOwnershipLinkParams struct {
+	// El emisor (iss_…), que tiene que ser persona moral. Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// Quién tiene la participación o el control (lgp_…).
+	Owner string `json:"owner"`
+	// De qué empresa o fideicomiso de la cadena (lgp_…); null: de la propia empresa.
+	Owned *string `json:"owned,omitempty"`
+	// Qué parte del capital tiene, de 0 a 100.
+	CapitalPercent *float64 `json:"capital_percent,omitempty"`
+	// Qué parte de los votos, solo si es distinta de la del capital.
+	VotesPercent *float64 `json:"votes_percent,omitempty"`
+	// Si manda sin ser socio: decisions (puede imponer decisiones o nombrar a la mayoría de quienes administran) o management (dirige la administración o la estrategia).
+	//
+	// Valores: decisions, management.
+	Control *string `json:"control,omitempty"`
+	// Desde cuándo.
+	StartsOn *string `json:"starts_on,omitempty"`
+	// Hasta cuándo; null si sigue.
+	EndsOn *string `json:"ends_on,omitempty"`
+	// Una nota suya.
+	Note *string `json:"note,omitempty"`
+}
+
+// CreatePartnerLoanParams: los campos de «Registrar un préstamo con un socio».
+type CreatePartnerLoanParams struct {
+	// El emisor (iss_…), que tiene que ser persona moral. Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// to_partner (la empresa le prestó a un socio), from_partner (un socio le prestó a la empresa) o future_capital (aportación para futuros aumentos de capital).
+	//
+	// Valores: to_partner, from_partner, future_capital.
+	Type string `json:"type"`
+	// El socio (lgp_…).
+	LegalParty string `json:"legal_party"`
+	// El monto, en pesos.
+	Amount float64 `json:"amount"`
+	// Cuándo se entregó el dinero.
+	Date string `json:"date"`
+	// Cuándo tiene que quedar pagado.
+	DueOn *string `json:"due_on,omitempty"`
+	// Interés mensual pactado: 1.38 es 1.38% al mes.
+	MonthlyRatePercent *float64 `json:"monthly_rate_percent,omitempty"`
+	// single (un solo pago al final, por omisión) o monthly.
+	//
+	// Valores: single, monthly.
+	Schedule *string `json:"schedule,omitempty"`
+	// true si es consecuencia normal de las operaciones de la empresa (LISR 140, fracción II, inciso a).
+	OrdinaryCourse *bool `json:"ordinary_course,omitempty"`
+	// true si se entregó en efectivo.
+	Cash *bool `json:"cash,omitempty"`
+	// Para qué es.
+	Purpose *string `json:"purpose,omitempty"`
+}
+
+// CreatePartnerLoanPaymentParams: los campos de «Registrar un pago del préstamo».
+type CreatePartnerLoanPaymentParams struct {
+	// Cuándo se pagó.
+	Date string `json:"date"`
+	// Cuánto fue a capital, en pesos.
+	Principal *float64 `json:"principal,omitempty"`
+	// Cuánto fue a interés, en pesos.
+	Interest *float64 `json:"interest,omitempty"`
+	// Una nota suya.
+	Note *string `json:"note,omitempty"`
 }
 
 // CreatePaymentParams: los campos de «Timbrar un complemento de pago».
@@ -10633,6 +11231,34 @@ type CreateSettlementParamsOperation struct {
 	OrderID *string `json:"order_id,omitempty"`
 }
 
+// CreateShareMovementParams: los campos de «Registrar un movimiento de capital».
+type CreateShareMovementParams struct {
+	// El emisor (iss_…), que tiene que ser persona moral. Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// incorporation (constitución), increase (aumento), reduction (disminución), transfer (venta, donación o herencia) o payment (pago de acciones suscritas).
+	//
+	// Valores: incorporation, increase, reduction, transfer, payment.
+	Type string `json:"type"`
+	// Cuándo fue.
+	Date string `json:"date"`
+	// Quién transmite o reduce (lgp_…), en transfer y reduction.
+	FromParty *string `json:"from_party,omitempty"`
+	// Quién recibe (lgp_…), en incorporation, increase y transfer; quién paga, en payment.
+	ToParty *string `json:"to_party,omitempty"`
+	// La serie; vacía si solo hay una.
+	ShareClass *string `json:"share_class,omitempty"`
+	// Cuántas acciones. Con valor nominal, de aquí sale el monto.
+	Shares *int64 `json:"shares,omitempty"`
+	// Capital en pesos, si son partes sociales o acciones sin valor nominal.
+	Amount *float64 `json:"amount,omitempty"`
+	// Cuánto se ha pagado, si no se pagó todo; null: todo.
+	PaidAmount *float64 `json:"paid_amount,omitempty"`
+	// La asamblea que lo aprobó (cmt_…).
+	Meeting *string `json:"meeting,omitempty"`
+	// Una nota suya.
+	Note *string `json:"note,omitempty"`
+}
+
 // CreateStockAdjustmentParams: los campos de «Ajustar existencias».
 type CreateStockAdjustmentParams struct {
 	// El emisor (iss_…). Por omisión, su único emisor.
@@ -11931,6 +12557,12 @@ type DecideSupplierPriceRequestParams struct {
 	Note *string `json:"note,omitempty"`
 }
 
+// DeleteCompanyFilingParams: los campos de «Volver a poner pendiente un aviso».
+type DeleteCompanyFilingParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+}
+
 // DeleteCostCenterParams: los campos de «Borrar un centro de costo».
 type DeleteCostCenterParams struct {
 	// Otro centro de costo (ccn_…) que se queda con sus facturas.
@@ -12203,6 +12835,12 @@ type DistributePtuParamsEmployee struct {
 	Temporary *bool `json:"temporary,omitempty"`
 	// El promedio de la PTU que recibió en los últimos tres años: su tope si le conviene más que tres meses de salario (LFT art. 127 fr. VIII).
 	AveragePtu *float64 `json:"average_ptu,omitempty"`
+}
+
+// DownloadCompanyFileParams: los campos de «Descargar el expediente completo».
+type DownloadCompanyFileParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
 }
 
 // DuplicateInvoiceParams: los campos de «Duplicar una factura en un borrador».
@@ -14575,6 +15213,14 @@ type GetAutomaticEntryParams struct {
 	Issuer *string `json:"issuer,omitempty"`
 }
 
+// GetBeneficialOwnersPdfParams: los campos de «Descargar los beneficiarios controladores».
+type GetBeneficialOwnersPdfParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Una confirmación (ofc_…) de confirmations. Por omisión, los de hoy.
+	Confirmation *string `json:"confirmation,omitempty"`
+}
+
 // GetBooksExportParams: los campos de «Descargar toda la contabilidad de un periodo».
 type GetBooksExportParams struct {
 	// El primer mes (AAAA-MM), de 2015-01 al mes actual.
@@ -14655,6 +15301,20 @@ type GetClosedPeriodParams struct {
 type GetCollectionSettingsParams struct {
 	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
+}
+
+// GetCompanyFileParams: los campos de «Ver el expediente de la empresa».
+type GetCompanyFileParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+}
+
+// GetCompanyMeetingDocumentParams: los campos de «Descargar un documento de la asamblea».
+type GetCompanyMeetingDocumentParams struct {
+	// notice (convocatoria), attendance (lista de asistencia) o minutes (acta, por omisión).
+	//
+	// Valores: notice, attendance, minutes.
+	Type *string `json:"type,omitempty"`
 }
 
 // GetCompanyReportParams: los campos de «Ver el reporte de la empresa».
@@ -14963,6 +15623,14 @@ type GetInvoiceXmlParams struct {
 	Issuer *string `json:"issuer,omitempty"`
 }
 
+// GetLegalReserveParams: los campos de «Ver la reserva legal».
+type GetLegalReserveParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+	// El ejercicio. Por omisión, el año pasado.
+	Year *int64 `json:"year,omitempty"`
+}
+
 // GetNonprofitAnnualReturnParams: los campos de «Calcular la declaración anual de una persona moral con fines no lucrativos».
 type GetNonprofitAnnualReturnParams struct {
 	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
@@ -15159,6 +15827,12 @@ type GetSettlementWithholdingsParams struct {
 	Issuer *string `json:"issuer,omitempty"`
 	// El año.
 	Year int64 `json:"year"`
+}
+
+// GetShareRegistryPdfParams: los campos de «Descargar el libro de socios».
+type GetShareRegistryPdfParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
 }
 
 // GetSupplierPortalSettingsParams: los campos de «Ver la configuración del portal».
@@ -20315,6 +20989,132 @@ type LedgerBankAccountList struct {
 	URL string `json:"url"`
 }
 
+// LegalParty: Una persona, empresa o fideicomiso del expediente, con los datos de la regla 2.8.1.22 de la RMF.
+type LegalParty struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// individual, company o trust (fideicomiso).
+	//
+	// Valores: individual, company, trust.
+	Type string `json:"type"`
+	// Nombre completo o razón social.
+	Name string `json:"name"`
+	// Su RFC, o null.
+	TaxID *string `json:"tax_id,omitempty"`
+	// Su alias, o null.
+	Alias *string `json:"alias,omitempty"`
+	// Fecha de nacimiento, o null.
+	BirthDate *string `json:"birth_date,omitempty"`
+	// Fecha de fallecimiento, o null.
+	DeathDate *string `json:"death_date,omitempty"`
+	// female, male, other o null.
+	//
+	// Valores: female, male, other.
+	Sex *string `json:"sex,omitempty"`
+	// País de nacimiento, en clave de tres letras, o null.
+	BirthCountry *string `json:"birth_country,omitempty"`
+	// Sus nacionalidades, en clave de tres letras, o null.
+	Nationalities []string `json:"nationalities,omitempty"`
+	// CURP o su equivalente en otro país, o null.
+	CURP *string `json:"curp,omitempty"`
+	// País donde es residente para efectos fiscales, o null.
+	TaxResidenceCountry *string `json:"tax_residence_country,omitempty"`
+	// Qué identificación oficial es, o null.
+	IDType *string `json:"id_type,omitempty"`
+	// El número de la identificación, o null.
+	IDNumber *string `json:"id_number,omitempty"`
+	// Su número de identificación fiscal en otro país, o null.
+	ForeignTaxID *string `json:"foreign_tax_id,omitempty"`
+	// single, married, domestic_partnership (concubinato), divorced, widowed o null.
+	//
+	// Valores: single, married, domestic_partnership, divorced, widowed.
+	MaritalStatus *string `json:"marital_status,omitempty"`
+	// Nombre del cónyuge o concubino, o null.
+	PartnerName *string `json:"partner_name,omitempty"`
+	// RFC del cónyuge o concubino, o null.
+	PartnerTaxID *string `json:"partner_tax_id,omitempty"`
+	// community_property (sociedad conyugal), separate_property (separación de bienes), other o null.
+	//
+	// Valores: community_property, separate_property, other.
+	PropertyRegime *string `json:"property_regime,omitempty"`
+	// Su correo, o null.
+	Email *string `json:"email,omitempty"`
+	// Su teléfono, o null.
+	Phone *string `json:"phone,omitempty"`
+	// Domicilio particular, o null.
+	HomeAddress *string `json:"home_address,omitempty"`
+	// Domicilio fiscal, o null.
+	TaxAddress *string `json:"tax_address,omitempty"`
+	// Su relación con la empresa, o null.
+	Relationship *string `json:"relationship,omitempty"`
+	// Dónde están depositadas sus acciones, o null.
+	ShareCustody *string `json:"share_custody,omitempty"`
+	// País donde se constituyó, si es una empresa, o null.
+	IncorporationCountry *string `json:"incorporation_country,omitempty"`
+	// Quién la representa, si es una empresa, o null.
+	Representative *string `json:"representative,omitempty"`
+	// Por qué no hay personas físicas detrás, si es una empresa, o null.
+	ChainEndReason *string `json:"chain_end_reason,omitempty"`
+	// Cuándo se agregó.
+	CreatedAt string `json:"created_at"`
+	// Su último cambio.
+	UpdatedAt string `json:"updated_at"`
+}
+
+// LegalPartyList: Una página de la lista.
+type LegalPartyList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []LegalParty `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// LegalReserve: La reserva legal de un ejercicio (LGSM 20).
+type LegalReserve struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// El ejercicio.
+	Year int64 `json:"year"`
+	// false si no hay pólizas de ese ejercicio: todo sale en 0.
+	HasBooks bool `json:"has_books"`
+	// La utilidad neta del ejercicio, en pesos; negativa si hubo pérdida.
+	Profit float64 `json:"profit"`
+	// El capital social al cierre del ejercicio, en pesos.
+	ShareCapital float64 `json:"share_capital"`
+	// El capital contable al cierre, en pesos.
+	Equity float64 `json:"equity"`
+	// Lo que ya tiene la reserva legal, en pesos.
+	Reserve float64 `json:"reserve"`
+	// Lo que tiene que juntar: la quinta parte del capital social.
+	Target float64 `json:"target"`
+	// Lo que hay que separar de la utilidad del ejercicio, en pesos.
+	SetAside float64 `json:"set_aside"`
+	// set_aside (hay que separar), complete (ya está completa), no_profit (no hubo utilidad), no_capital (falta el capital social) o not_required (su tipo de sociedad no la lleva).
+	//
+	// Valores: not_required, no_capital, no_profit, complete, set_aside.
+	Reason string `json:"reason"`
+	// Qué parte del capital social se han llevado las pérdidas, o null sin pólizas.
+	CapitalLostPercent *float64 `json:"capital_lost_percent,omitempty"`
+	// Si hay que reponer o reducir el capital antes de repartir dividendos (LGSM 18), o null sin pólizas.
+	BlocksDividends *bool `json:"blocks_dividends,omitempty"`
+	// Si ya se perdieron dos terceras partes del capital, causa de disolución (LGSM 229, fracción V), o null sin pólizas.
+	DissolutionCause *bool `json:"dissolution_cause,omitempty"`
+}
+
 // LinkPurchaseOrderInvoiceParams: los campos de «Vincular una factura a una orden».
 type LinkPurchaseOrderInvoiceParams struct {
 	// El folio fiscal de una factura recibida del proveedor de la orden a su RFC (GET /v1/purchase_orders/{id}/linkable_invoices).
@@ -20651,6 +21451,34 @@ type ListCollectionRemindersParams struct {
 	//
 	// Valores: upcoming, not_sent.
 	Status *string `json:"status,omitempty"`
+}
+
+// ListCompanyMeetingsParams: los campos de «Listar asambleas».
+type ListCompanyMeetingsParams struct {
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGte *string `json:"created[gte],omitempty"`
+	// Creados después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGt *string `json:"created[gt],omitempty"`
+	// Creados hasta, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLte *string `json:"created[lte],omitempty"`
+	// Creados antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLt *string `json:"created[lt],omitempty"`
+}
+
+// ListCompanyRolesParams: los campos de «Listar cargos».
+type ListCompanyRolesParams struct {
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGte *string `json:"created[gte],omitempty"`
+	// Creados después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGt *string `json:"created[gt],omitempty"`
+	// Creados hasta, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLte *string `json:"created[lte],omitempty"`
+	// Creados antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLt *string `json:"created[lt],omitempty"`
 }
 
 // ListConsolidationEliminationsParams: los campos de «Listar las eliminaciones de consolidación de un mes».
@@ -21193,6 +22021,20 @@ type ListLedgerBankAccountsParams struct {
 	Issuer *string `json:"issuer,omitempty"`
 }
 
+// ListLegalPartiesParams: los campos de «Listar personas del expediente».
+type ListLegalPartiesParams struct {
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGte *string `json:"created[gte],omitempty"`
+	// Creados después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGt *string `json:"created[gt],omitempty"`
+	// Creados hasta, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLte *string `json:"created[lte],omitempty"`
+	// Creados antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLt *string `json:"created[lt],omitempty"`
+}
+
 // ListManualEntriesParams: los campos de «Listar las pólizas capturadas».
 type ListManualEntriesParams struct {
 	// Cuántas por página, de 1 a 1,000. Por omisión 100.
@@ -21293,6 +22135,34 @@ type ListMaterialitySuppliersParams struct {
 
 // ListMembersParams: los campos de «Listar miembros».
 type ListMembersParams struct {
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGte *string `json:"created[gte],omitempty"`
+	// Creados después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGt *string `json:"created[gt],omitempty"`
+	// Creados hasta, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLte *string `json:"created[lte],omitempty"`
+	// Creados antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLt *string `json:"created[lt],omitempty"`
+}
+
+// ListOwnershipLinksParams: los campos de «Listar participaciones de la cadena».
+type ListOwnershipLinksParams struct {
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGte *string `json:"created[gte],omitempty"`
+	// Creados después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGt *string `json:"created[gt],omitempty"`
+	// Creados hasta, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLte *string `json:"created[lte],omitempty"`
+	// Creados antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLt *string `json:"created[lt],omitempty"`
+}
+
+// ListPartnerLoansParams: los campos de «Listar préstamos con socios».
+type ListPartnerLoansParams struct {
 	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
 	Issuer *string `json:"issuer,omitempty"`
 	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
@@ -22297,6 +23167,20 @@ type ListSettlementsParams struct {
 	DateLte *string `json:"date[lte],omitempty"`
 	// Pagadas antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
 	DateLt *string `json:"date[lt],omitempty"`
+	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGte *string `json:"created[gte],omitempty"`
+	// Creados después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGt *string `json:"created[gt],omitempty"`
+	// Creados hasta, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLte *string `json:"created[lte],omitempty"`
+	// Creados antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLt *string `json:"created[lt],omitempty"`
+}
+
+// ListShareMovementsParams: los campos de «Listar movimientos de capital».
+type ListShareMovementsParams struct {
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
 	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
 	CreatedGte *string `json:"created[gte],omitempty"`
 	// Creados después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
@@ -23665,6 +24549,54 @@ type OrgChartPeopleItem struct {
 	Title *string `json:"title,omitempty"`
 }
 
+// OwnershipLink: Quién está detrás de una empresa de la cadena, o quién manda sin ser socio.
+type OwnershipLink struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// Quién tiene la participación o el control (lgp_…).
+	Owner string `json:"owner"`
+	// Su nombre, o null.
+	OwnerName *string `json:"owner_name,omitempty"`
+	// De qué empresa de la cadena (lgp_…); de la propia empresa, o null.
+	Owned *string `json:"owned,omitempty"`
+	// El nombre de esa empresa, o null.
+	OwnedName *string `json:"owned_name,omitempty"`
+	// Qué parte del capital tiene, o null.
+	CapitalPercent *float64 `json:"capital_percent,omitempty"`
+	// Qué parte de los votos, si es distinta de la del capital, o null.
+	VotesPercent *float64 `json:"votes_percent,omitempty"`
+	// decisions (puede imponer decisiones), management (dirige la administración) o null.
+	//
+	// Valores: decisions, management.
+	Control *string `json:"control,omitempty"`
+	// Desde cuándo, o null.
+	StartsOn *string `json:"starts_on,omitempty"`
+	// Hasta cuándo, o null si sigue.
+	EndsOn *string `json:"ends_on,omitempty"`
+	// Su nota, o null.
+	Note *string `json:"note,omitempty"`
+	// Cuándo se registró.
+	CreatedAt string `json:"created_at"`
+}
+
+// OwnershipLinkList: Una página de la lista.
+type OwnershipLinkList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []OwnershipLink `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
 // PartnerClient: Un cliente que llegó con su enlace o su código: solo su alias, nunca su nombre, RFC ni correo.
 type PartnerClient struct {
 	// El id de la atribución (pat_…): identifica al cliente en esta API sin revelar quién es.
@@ -23765,6 +24697,106 @@ type PartnerLedgerEntryList struct {
 	HasMore bool `json:"has_more"`
 	// La ruta de esta lista.
 	URL string `json:"url"`
+}
+
+// PartnerLoan: Dinero entre la empresa y un socio: un préstamo o una aportación para futuros aumentos. Es un registro: no mueve dinero.
+type PartnerLoan struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// to_partner (la empresa le prestó a un socio), from_partner (un socio le prestó a la empresa) o future_capital (aportación para futuros aumentos de capital).
+	//
+	// Valores: to_partner, from_partner, future_capital.
+	Type string `json:"type"`
+	// La persona o empresa (lgp_…).
+	LegalParty string `json:"legal_party"`
+	// Su nombre.
+	Name string `json:"name"`
+	// El monto, en pesos.
+	Amount float64 `json:"amount"`
+	// Cuándo se entregó.
+	Date string `json:"date"`
+	// Cuándo tiene que quedar pagado, o null.
+	DueOn *string `json:"due_on,omitempty"`
+	// Interés mensual pactado, en porcentaje.
+	MonthlyRatePercent float64 `json:"monthly_rate_percent"`
+	// single (al final) o monthly.
+	//
+	// Valores: single, monthly.
+	Schedule string `json:"schedule"`
+	// Si es consecuencia normal de las operaciones de la empresa.
+	OrdinaryCourse bool `json:"ordinary_course"`
+	// Si se entregó en efectivo.
+	Cash bool `json:"cash"`
+	// Para qué es, o null.
+	Purpose *string `json:"purpose,omitempty"`
+	// El capital que falta por pagar, en pesos.
+	Balance float64 `json:"balance"`
+	// El interés ganado hasta hoy que no se ha pagado, en pesos.
+	InterestDue float64 `json:"interest_due"`
+	// Lo que ya debía estar pagado y no lo está, en pesos.
+	OverdueAmount float64 `json:"overdue_amount"`
+	// Desde cuándo hay algo vencido, o null.
+	OverdueSince *string `json:"overdue_since,omitempty"`
+	// Si hoy se consideraría dividendo por faltarle un requisito (LISR 140, fracción II).
+	Dividend bool `json:"dividend"`
+	// Lo que tiene que cumplir para no ser dividendo.
+	Requirements []PartnerLoanRequirement `json:"requirements"`
+	// Lo más que pagaría la empresa de ISR si fuera dividendo que no viene de CUFIN (LISR 10), en pesos.
+	CorporateTax float64 `json:"corporate_tax"`
+	// El 10% que se retendría al socio si fuera dividendo, en pesos.
+	WithholdingTax float64 `json:"withholding_tax"`
+	// Si en una persona moral no lucrativa sería remanente distribuible (LISR 79).
+	DistributableRemainder bool `json:"distributable_remainder"`
+	// Hasta cuándo avisar al SAT de lo recibido en efectivo por más de $600,000 (LISR 76, fracción XVI), o null.
+	CashNoticeBy *string `json:"cash_notice_by,omitempty"`
+	// Lo que se ha pagado.
+	Payments []PartnerLoanPayment `json:"payments"`
+	// Cuándo se registró.
+	CreatedAt string `json:"created_at"`
+	// Su último cambio.
+	UpdatedAt string `json:"updated_at"`
+}
+
+// PartnerLoanList: Una página de la lista.
+type PartnerLoanList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []PartnerLoan `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// PartnerLoanPayment: PartnerLoanPayment.
+type PartnerLoanPayment struct {
+	// El pago (plp_…).
+	ID string `json:"id"`
+	// Cuándo se pagó.
+	Date string `json:"date"`
+	// Cuánto fue a capital, en pesos.
+	Principal float64 `json:"principal"`
+	// Cuánto fue a interés, en pesos.
+	Interest float64 `json:"interest"`
+	// Su nota, o null.
+	Note *string `json:"note,omitempty"`
+}
+
+// PartnerLoanRequirement: PartnerLoanRequirement.
+type PartnerLoanRequirement struct {
+	// Si lo cumple.
+	Met bool `json:"met"`
+	// Qué pide la ley.
+	Detail string `json:"detail"`
+	// El inciso.
+	Law string `json:"law"`
 }
 
 // PartnerPayout: Un pago mensual de comisiones al socio, por SPEI.
@@ -33869,6 +34901,58 @@ type SettlementWithholdingsMonthReported struct {
 	IVA float64 `json:"iva"`
 }
 
+// ShareMovement: Un movimiento del capital social.
+type ShareMovement struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// incorporation, increase, reduction, transfer o payment.
+	//
+	// Valores: incorporation, increase, reduction, transfer, payment.
+	Type string `json:"type"`
+	// Cuándo fue.
+	Date string `json:"date"`
+	// Quién transmite o reduce (lgp_…), o null.
+	FromParty *string `json:"from_party,omitempty"`
+	// Su nombre, o null.
+	FromName *string `json:"from_name,omitempty"`
+	// Quién recibe o paga (lgp_…), o null.
+	ToParty *string `json:"to_party,omitempty"`
+	// Su nombre, o null.
+	ToName *string `json:"to_name,omitempty"`
+	// La serie; vacía si solo hay una.
+	ShareClass string `json:"share_class"`
+	// Cuántas acciones; 0 en partes sociales.
+	Shares int64 `json:"shares"`
+	// Capital social, en pesos.
+	Amount float64 `json:"amount"`
+	// Cuánto se había pagado en ese momento, en pesos.
+	PaidAmount float64 `json:"paid_amount"`
+	// La asamblea que lo aprobó (cmt_…), o null.
+	Meeting *string `json:"meeting,omitempty"`
+	// Su nota, o null.
+	Note *string `json:"note,omitempty"`
+	// Cuándo se registró.
+	CreatedAt string `json:"created_at"`
+}
+
+// ShareMovementList: Una página de la lista.
+type ShareMovementList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []ShareMovement `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
 // SignEfirmaParams: los campos de «Firmar el contrato con el PAC».
 type SignEfirmaParams struct {
 	// El archivo .cer en base64 (puede traer el prefijo data:).
@@ -33879,6 +34963,46 @@ type SignEfirmaParams struct {
 	Password string `json:"password"`
 	// true para guardarla (cifrada) y poder pedir al SAT las facturas del emisor con POST /v1/sat_downloads. Sin esto solo firma el contrato con el PAC y no se guarda.
 	KeepForDownloads *bool `json:"keep_for_downloads,omitempty"`
+}
+
+// StartCompanyFileParams: los campos de «Iniciar el expediente».
+type StartCompanyFileParams struct {
+	// El emisor (iss_…), que tiene que ser persona moral. Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// Tipo de sociedad: sa, sapi, srl, sas, sc, ac, cooperative u other. De él salen las reglas de votos, asambleas y reserva legal.
+	//
+	// Valores: sa, sapi, srl, sas, sc, ac, cooperative, other.
+	Type string `json:"type"`
+	// true si es de capital variable (de C.V.).
+	VariableCapital *bool `json:"variable_capital,omitempty"`
+	// La fecha de la escritura constitutiva.
+	IncorporatedOn string `json:"incorporated_on"`
+	// sole (administrador único o gerente) o board (consejo).
+	//
+	// Valores: sole, board.
+	Administration *string `json:"administration,omitempty"`
+	// Lo que vale cada acción, en pesos, en una sociedad por acciones.
+	NominalValue *float64 `json:"nominal_value,omitempty"`
+	// Los socios desde la constitución y quien la administra.
+	People []StartCompanyFileParamsPeopleItem `json:"people"`
+}
+
+// StartCompanyFileParamsPeopleItem: StartCompanyFileParamsPeopleItem.
+type StartCompanyFileParamsPeopleItem struct {
+	// individual, company o trust (fideicomiso).
+	//
+	// Valores: individual, company, trust.
+	Type *string `json:"type,omitempty"`
+	// Nombre completo, razón social o número de fideicomiso.
+	Name string `json:"name"`
+	// Su RFC, si tiene.
+	TaxID *string `json:"tax_id,omitempty"`
+	// Cuántas acciones tiene, en una sociedad por acciones.
+	Shares *int64 `json:"shares,omitempty"`
+	// Su parte del capital en pesos, si son partes sociales o acciones sin valor nominal.
+	Amount *float64 `json:"amount,omitempty"`
+	// true si es administrador único, gerente o miembro del consejo.
+	Administers *bool `json:"administers,omitempty"`
 }
 
 // StartProductionOrderParams: los campos de «Iniciar una orden de producción».
@@ -36263,6 +37387,122 @@ type UpdateCollectionSettingsParamsTemplatesThankYou struct {
 	Body string `json:"body"`
 }
 
+// UpdateCompanyFileParams: los campos de «Actualizar los datos de la sociedad».
+type UpdateCompanyFileParams struct {
+	// El emisor (iss_…), que tiene que ser persona moral. Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// Tipo de sociedad: sa, sapi, srl, sas, sc, ac, cooperative u other. De él salen las reglas de votos, asambleas y reserva legal.
+	//
+	// Valores: sa, sapi, srl, sas, sc, ac, cooperative, other.
+	Type *string `json:"type,omitempty"`
+	// true si es de capital variable (de C.V.).
+	VariableCapital *bool `json:"variable_capital,omitempty"`
+	// La fecha de la escritura constitutiva.
+	IncorporatedOn *string `json:"incorporated_on,omitempty"`
+	// Número de escritura, notario y fecha, como quiera que salgan.
+	Deed *string `json:"deed,omitempty"`
+	// Folio mercantil electrónico.
+	Registry *string `json:"registry,omitempty"`
+	// sole (administrador único o gerente) o board (consejo).
+	//
+	// Valores: sole, board.
+	Administration *string `json:"administration,omitempty"`
+	// Las series de acciones: reemplaza la lista. Una con movimientos no se puede quitar.
+	ShareClasses []UpdateCompanyFileParamsShareClass `json:"share_classes,omitempty"`
+	// Dónde se guardan los títulos (regla 2.8.1.22, fracción XVII).
+	ShareCustody *string `json:"share_custody,omitempty"`
+	// Días antes de la asamblea que piden sus estatutos para convocar; null: los de la ley.
+	NoticeDays *int64 `json:"notice_days,omitempty"`
+	// true si sus estatutos permiten resoluciones unánimes fuera de asamblea (LGSM 178).
+	WrittenResolutions *bool `json:"written_resolutions,omitempty"`
+	// Cómo identifica la empresa a sus beneficiarios controladores (regla 2.8.1.21); null: el modelo de Fiscalisto.
+	Procedure *string `json:"procedure,omitempty"`
+}
+
+// UpdateCompanyFileParamsShareClass: UpdateCompanyFileParamsShareClass.
+type UpdateCompanyFileParamsShareClass struct {
+	// Su nombre, como A o B; vacío si solo hay una.
+	Name *string `json:"name,omitempty"`
+	// Lo que vale cada acción, en pesos; null si no tienen valor nominal o son partes sociales.
+	NominalValue *float64 `json:"nominal_value,omitempty"`
+	// Votos de cada acción en todos los asuntos; 0 si tiene voto limitado.
+	VotesPerShare *float64 `json:"votes_per_share,omitempty"`
+	// true si es de la parte variable del capital.
+	Variable *bool `json:"variable,omitempty"`
+}
+
+// UpdateCompanyMeetingParams: los campos de «Actualizar una asamblea».
+type UpdateCompanyMeetingParams struct {
+	// ordinary, extraordinary o written (resolución unánime por escrito, sin asamblea).
+	//
+	// Valores: ordinary, extraordinary, written.
+	Type *string `json:"type,omitempty"`
+	// scheduled (por omisión), held (ya se celebró) o canceled.
+	//
+	// Valores: scheduled, held, canceled.
+	Status *string `json:"status,omitempty"`
+	// El día de la asamblea.
+	Date *string `json:"date,omitempty"`
+	// La hora, como 17:00.
+	Time *string `json:"time,omitempty"`
+	// Dónde.
+	Place *string `json:"place,omitempty"`
+	// El ejercicio cuyos resultados aprueba.
+	Year *int64 `json:"year,omitempty"`
+	// 1 en primera convocatoria (por omisión), 2 en segunda.
+	Call json.RawMessage `json:"call,omitempty"`
+	// Cuándo se publicó la convocatoria; null si no hubo.
+	NoticedOn *string `json:"noticed_on,omitempty"`
+	// El orden del día: reemplaza la lista.
+	Agenda []UpdateCompanyMeetingParamsAgendaItem `json:"agenda,omitempty"`
+	// Los socios que asistieron: reemplaza la lista. Los demás con acciones ese día quedan como ausentes.
+	Present []UpdateCompanyMeetingParamsPresentItem `json:"present,omitempty"`
+	// Quién presidió.
+	Chair *string `json:"chair,omitempty"`
+	// Quién fue secretario.
+	Secretary *string `json:"secretary,omitempty"`
+	// La escritura con que se protocolizó y su inscripción.
+	Deed *string `json:"deed,omitempty"`
+	// Sus notas.
+	Notes *string `json:"notes,omitempty"`
+}
+
+// UpdateCompanyMeetingParamsAgendaItem: UpdateCompanyMeetingParamsAgendaItem.
+type UpdateCompanyMeetingParamsAgendaItem struct {
+	// El asunto: de él sale cuántos votos pide la ley y si hay que protocolizar el acta.
+	//
+	// Valores: financial_statements, results, legal_reserve, dividends, administrators, compensation, share_capital, bylaws, dissolution, share_transfer, other.
+	Topic string `json:"topic"`
+	// Con sus palabras; sin esto, el nombre del asunto.
+	Text *string `json:"text,omitempty"`
+	// Qué se decidió.
+	Resolution *string `json:"resolution,omitempty"`
+	// Votos a favor, de todos los votos de la sociedad.
+	InFavorPercent *float64 `json:"in_favor_percent,omitempty"`
+}
+
+// UpdateCompanyMeetingParamsPresentItem: UpdateCompanyMeetingParamsPresentItem.
+type UpdateCompanyMeetingParamsPresentItem struct {
+	// Quién fue (lgp_…).
+	LegalParty string `json:"legal_party"`
+	// Quién lo representó, si no fue él.
+	Proxy *string `json:"proxy,omitempty"`
+}
+
+// UpdateCompanyRoleParams: los campos de «Actualizar un cargo».
+type UpdateCompanyRoleParams struct {
+	// Quién (lgp_…).
+	LegalParty *string `json:"legal_party,omitempty"`
+	// administrator (administrador único o gerente), director (miembro del consejo), secretary, examiner (comisario) o legal_representative.
+	//
+	// Valores: administrator, director, secretary, examiner, legal_representative.
+	Role *string `json:"role,omitempty"`
+	// Desde cuándo.
+	StartsOn *string `json:"starts_on,omitempty"`
+	// Hasta cuándo; null si sigue.
+	EndsOn *string `json:"ends_on,omitempty"`
+}
+
 // UpdateConsolidationEliminationParams: los campos de «Cambiar una eliminación de consolidación».
 type UpdateConsolidationEliminationParams struct {
 	// El mes (AAAA-MM) a cuyo cierre se elimina.
@@ -38395,6 +39635,72 @@ type UpdateLedgerBankAccountParams struct {
 	Name *string `json:"name,omitempty"`
 }
 
+// UpdateLegalPartyParams: los campos de «Actualizar una persona del expediente».
+type UpdateLegalPartyParams struct {
+	// Nombre completo, razón social o número de fideicomiso.
+	Name *string `json:"name,omitempty"`
+	// Su RFC, si tiene.
+	TaxID *string `json:"tax_id,omitempty"`
+	// Alias, si usa uno.
+	Alias *string `json:"alias,omitempty"`
+	// Fecha de nacimiento.
+	BirthDate *string `json:"birth_date,omitempty"`
+	// Fecha de fallecimiento.
+	DeathDate *string `json:"death_date,omitempty"`
+	// female, male u other, como en su identificación.
+	//
+	// Valores: female, male, other.
+	Sex *string `json:"sex,omitempty"`
+	// País de nacimiento, en clave de tres letras (MEX, USA).
+	BirthCountry *string `json:"birth_country,omitempty"`
+	// Todas sus nacionalidades, en clave de tres letras.
+	Nationalities []string `json:"nationalities,omitempty"`
+	// CURP o su equivalente en otro país.
+	CURP *string `json:"curp,omitempty"`
+	// País donde es residente para efectos fiscales.
+	TaxResidenceCountry *string `json:"tax_residence_country,omitempty"`
+	// Qué identificación oficial es (INE, pasaporte…).
+	IDType *string `json:"id_type,omitempty"`
+	// El número de la identificación.
+	IDNumber *string `json:"id_number,omitempty"`
+	// Su número de identificación fiscal, si es de otro país y no tiene RFC.
+	ForeignTaxID *string `json:"foreign_tax_id,omitempty"`
+	// single, married, domestic_partnership (concubinato), divorced o widowed.
+	//
+	// Valores: single, married, domestic_partnership, divorced, widowed.
+	MaritalStatus *string `json:"marital_status,omitempty"`
+	// Nombre del cónyuge o concubino.
+	PartnerName *string `json:"partner_name,omitempty"`
+	// RFC del cónyuge o concubino.
+	PartnerTaxID *string `json:"partner_tax_id,omitempty"`
+	// Régimen del matrimonio: community_property (sociedad conyugal), separate_property (separación de bienes) u other.
+	//
+	// Valores: community_property, separate_property, other.
+	PropertyRegime *string `json:"property_regime,omitempty"`
+	// Su correo.
+	Email *string `json:"email,omitempty"`
+	// Su teléfono.
+	Phone *string `json:"phone,omitempty"`
+	// Domicilio particular.
+	HomeAddress *string `json:"home_address,omitempty"`
+	// Domicilio fiscal.
+	TaxAddress *string `json:"tax_address,omitempty"`
+	// Su relación con la empresa o el carácter con el que actúa.
+	Relationship *string `json:"relationship,omitempty"`
+	// Dónde están depositadas sus acciones, si no las guarda la empresa.
+	ShareCustody *string `json:"share_custody,omitempty"`
+	// País donde se constituyó, si es una empresa o fideicomiso.
+	IncorporationCountry *string `json:"incorporation_country,omitempty"`
+	// Quién la representa, si es una empresa o fideicomiso.
+	Representative *string `json:"representative,omitempty"`
+	// Por qué no hay personas físicas detrás de esta empresa (cotiza en bolsa, es del gobierno…): con esto la cadena termina en ella.
+	ChainEndReason *string `json:"chain_end_reason,omitempty"`
+	// individual, company o trust (fideicomiso).
+	//
+	// Valores: individual, company, trust.
+	Type *string `json:"type,omitempty"`
+}
+
 // UpdateManualEntryParams: los campos de «Corregir una póliza capturada».
 type UpdateManualEntryParams struct {
 	// La fecha de la póliza (AAAA-MM-DD).
@@ -38573,6 +39879,56 @@ type UpdateOrgChartPersonParams struct {
 	Area *string `json:"area,omitempty"`
 	// Su puesto («Gerente de compras»), o null.
 	Title *string `json:"title,omitempty"`
+}
+
+// UpdateOwnershipLinkParams: los campos de «Actualizar una participación».
+type UpdateOwnershipLinkParams struct {
+	// Quién tiene la participación o el control (lgp_…).
+	Owner *string `json:"owner,omitempty"`
+	// De qué empresa o fideicomiso de la cadena (lgp_…); null: de la propia empresa.
+	Owned *string `json:"owned,omitempty"`
+	// Qué parte del capital tiene, de 0 a 100.
+	CapitalPercent *float64 `json:"capital_percent,omitempty"`
+	// Qué parte de los votos, solo si es distinta de la del capital.
+	VotesPercent *float64 `json:"votes_percent,omitempty"`
+	// Si manda sin ser socio: decisions (puede imponer decisiones o nombrar a la mayoría de quienes administran) o management (dirige la administración o la estrategia).
+	//
+	// Valores: decisions, management.
+	Control *string `json:"control,omitempty"`
+	// Desde cuándo.
+	StartsOn *string `json:"starts_on,omitempty"`
+	// Hasta cuándo; null si sigue.
+	EndsOn *string `json:"ends_on,omitempty"`
+	// Una nota suya.
+	Note *string `json:"note,omitempty"`
+}
+
+// UpdatePartnerLoanParams: los campos de «Corregir un préstamo».
+type UpdatePartnerLoanParams struct {
+	// to_partner (la empresa le prestó a un socio), from_partner (un socio le prestó a la empresa) o future_capital (aportación para futuros aumentos de capital).
+	//
+	// Valores: to_partner, from_partner, future_capital.
+	Type *string `json:"type,omitempty"`
+	// El socio (lgp_…).
+	LegalParty *string `json:"legal_party,omitempty"`
+	// El monto, en pesos.
+	Amount *float64 `json:"amount,omitempty"`
+	// Cuándo se entregó el dinero.
+	Date *string `json:"date,omitempty"`
+	// Cuándo tiene que quedar pagado.
+	DueOn *string `json:"due_on,omitempty"`
+	// Interés mensual pactado: 1.38 es 1.38% al mes.
+	MonthlyRatePercent *float64 `json:"monthly_rate_percent,omitempty"`
+	// single (un solo pago al final, por omisión) o monthly.
+	//
+	// Valores: single, monthly.
+	Schedule *string `json:"schedule,omitempty"`
+	// true si es consecuencia normal de las operaciones de la empresa (LISR 140, fracción II, inciso a).
+	OrdinaryCourse *bool `json:"ordinary_course,omitempty"`
+	// true si se entregó en efectivo.
+	Cash *bool `json:"cash,omitempty"`
+	// Para qué es.
+	Purpose *string `json:"purpose,omitempty"`
 }
 
 // UpdatePayrollTaxSettingsParams: los campos de «Qué no grava el impuesto sobre nómina».
@@ -40541,6 +41897,32 @@ type UpdateSelfInvoicingParamsPortalStyleWays struct {
 	Abroad *bool `json:"abroad,omitempty"`
 	// Ofrecer «No tengo RFC»: facturar a nombre de la persona con XAXX010101000, régimen 616, uso S01 y el CP del emisor. `false` por omisión.
 	Norfc *bool `json:"norfc,omitempty"`
+}
+
+// UpdateShareMovementParams: los campos de «Corregir un movimiento de capital».
+type UpdateShareMovementParams struct {
+	// incorporation (constitución), increase (aumento), reduction (disminución), transfer (venta, donación o herencia) o payment (pago de acciones suscritas).
+	//
+	// Valores: incorporation, increase, reduction, transfer, payment.
+	Type *string `json:"type,omitempty"`
+	// Cuándo fue.
+	Date *string `json:"date,omitempty"`
+	// Quién transmite o reduce (lgp_…), en transfer y reduction.
+	FromParty *string `json:"from_party,omitempty"`
+	// Quién recibe (lgp_…), en incorporation, increase y transfer; quién paga, en payment.
+	ToParty *string `json:"to_party,omitempty"`
+	// La serie; vacía si solo hay una.
+	ShareClass *string `json:"share_class,omitempty"`
+	// Cuántas acciones. Con valor nominal, de aquí sale el monto.
+	Shares *int64 `json:"shares,omitempty"`
+	// Capital en pesos, si son partes sociales o acciones sin valor nominal.
+	Amount *float64 `json:"amount,omitempty"`
+	// Cuánto se ha pagado, si no se pagó todo; null: todo.
+	PaidAmount *float64 `json:"paid_amount,omitempty"`
+	// La asamblea que lo aprobó (cmt_…).
+	Meeting *string `json:"meeting,omitempty"`
+	// Una nota suya.
+	Note *string `json:"note,omitempty"`
 }
 
 // UpdateStoreConnectionParams: los campos de «Cambiar cómo se vuelven tickets sus pedidos».

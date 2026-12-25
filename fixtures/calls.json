@@ -3215,6 +3215,358 @@
 		"java": "satReviews.downloadAnswer",
 		"ruby": "sat_reviews.download_answer"
 	},
+	"GET /v1/company_file": {
+		"python": "company_file.get",
+		"php": "companyFile->get",
+		"dotnet": "CompanyFile.GetAsync",
+		"go": "CompanyFile.Get",
+		"java": "companyFile.get",
+		"ruby": "company_file.get"
+	},
+	"POST /v1/company_file": {
+		"python": "company_file.update",
+		"php": "companyFile->update",
+		"dotnet": "CompanyFile.UpdateAsync",
+		"go": "CompanyFile.Update",
+		"java": "companyFile.update",
+		"ruby": "company_file.update"
+	},
+	"POST /v1/company_file/start": {
+		"python": "company_file.start",
+		"php": "companyFile->start",
+		"dotnet": "CompanyFile.StartAsync",
+		"go": "CompanyFile.Start",
+		"java": "companyFile.start",
+		"ruby": "company_file.start"
+	},
+	"POST /v1/company_file/confirm": {
+		"python": "company_file.confirm",
+		"php": "companyFile->confirm",
+		"dotnet": "CompanyFile.ConfirmAsync",
+		"go": "CompanyFile.Confirm",
+		"java": "companyFile.confirm",
+		"ruby": "company_file.confirm"
+	},
+	"GET /v1/company_file/beneficial_owners/pdf": {
+		"python": "company_file.beneficial_owners_pdf",
+		"php": "companyFile->beneficialOwnersPdf",
+		"dotnet": "CompanyFile.BeneficialOwnersPdfAsync",
+		"go": "CompanyFile.BeneficialOwnersPDF",
+		"java": "companyFile.beneficialOwnersPdf",
+		"ruby": "company_file.beneficial_owners_pdf"
+	},
+	"GET /v1/company_file/share_registry/pdf": {
+		"python": "company_file.share_registry_pdf",
+		"php": "companyFile->shareRegistryPdf",
+		"dotnet": "CompanyFile.ShareRegistryPdfAsync",
+		"go": "CompanyFile.ShareRegistryPDF",
+		"java": "companyFile.shareRegistryPdf",
+		"ruby": "company_file.share_registry_pdf"
+	},
+	"GET /v1/company_file/download": {
+		"python": "company_file.download",
+		"php": "companyFile->download",
+		"dotnet": "CompanyFile.DownloadAsync",
+		"go": "CompanyFile.Download",
+		"java": "companyFile.download",
+		"ruby": "company_file.download"
+	},
+	"POST /v1/company_file/filings": {
+		"python": "company_file.create_filing",
+		"php": "companyFile->createFiling",
+		"dotnet": "CompanyFile.CreateFilingAsync",
+		"go": "CompanyFile.CreateFiling",
+		"java": "companyFile.createFiling",
+		"ruby": "company_file.create_filing"
+	},
+	"DELETE /v1/company_file/filings/{id}": {
+		"python": "company_file.delete_filing",
+		"php": "companyFile->deleteFiling",
+		"dotnet": "CompanyFile.DeleteFilingAsync",
+		"go": "CompanyFile.DeleteFiling",
+		"java": "companyFile.deleteFiling",
+		"ruby": "company_file.delete_filing"
+	},
+	"GET /v1/legal_reserve": {
+		"python": "legal_reserve.get",
+		"php": "legalReserve->get",
+		"dotnet": "LegalReserve.GetAsync",
+		"go": "LegalReserve.Get",
+		"java": "legalReserve.get",
+		"ruby": "legal_reserve.get"
+	},
+	"POST /v1/legal_parties": {
+		"python": "legal_parties.create",
+		"php": "legalParties->create",
+		"dotnet": "LegalParties.CreateAsync",
+		"go": "LegalParties.Create",
+		"java": "legalParties.create",
+		"ruby": "legal_parties.create"
+	},
+	"GET /v1/legal_parties": {
+		"python": "legal_parties.list",
+		"php": "legalParties->list",
+		"dotnet": "LegalParties.ListAsync",
+		"go": "LegalParties.List",
+		"java": "legalParties.list",
+		"ruby": "legal_parties.list"
+	},
+	"GET /v1/legal_parties/{id}": {
+		"python": "legal_parties.get",
+		"php": "legalParties->get",
+		"dotnet": "LegalParties.GetAsync",
+		"go": "LegalParties.Get",
+		"java": "legalParties.get",
+		"ruby": "legal_parties.get"
+	},
+	"POST /v1/legal_parties/{id}": {
+		"python": "legal_parties.update",
+		"php": "legalParties->update",
+		"dotnet": "LegalParties.UpdateAsync",
+		"go": "LegalParties.Update",
+		"java": "legalParties.update",
+		"ruby": "legal_parties.update"
+	},
+	"DELETE /v1/legal_parties/{id}": {
+		"python": "legal_parties.delete",
+		"php": "legalParties->delete",
+		"dotnet": "LegalParties.DeleteAsync",
+		"go": "LegalParties.Delete",
+		"java": "legalParties.delete",
+		"ruby": "legal_parties.delete"
+	},
+	"POST /v1/share_movements": {
+		"python": "share_movements.create",
+		"php": "shareMovements->create",
+		"dotnet": "ShareMovements.CreateAsync",
+		"go": "ShareMovements.Create",
+		"java": "shareMovements.create",
+		"ruby": "share_movements.create"
+	},
+	"GET /v1/share_movements": {
+		"python": "share_movements.list",
+		"php": "shareMovements->list",
+		"dotnet": "ShareMovements.ListAsync",
+		"go": "ShareMovements.List",
+		"java": "shareMovements.list",
+		"ruby": "share_movements.list"
+	},
+	"GET /v1/share_movements/{id}": {
+		"python": "share_movements.get",
+		"php": "shareMovements->get",
+		"dotnet": "ShareMovements.GetAsync",
+		"go": "ShareMovements.Get",
+		"java": "shareMovements.get",
+		"ruby": "share_movements.get"
+	},
+	"POST /v1/share_movements/{id}": {
+		"python": "share_movements.update",
+		"php": "shareMovements->update",
+		"dotnet": "ShareMovements.UpdateAsync",
+		"go": "ShareMovements.Update",
+		"java": "shareMovements.update",
+		"ruby": "share_movements.update"
+	},
+	"DELETE /v1/share_movements/{id}": {
+		"python": "share_movements.delete",
+		"php": "shareMovements->delete",
+		"dotnet": "ShareMovements.DeleteAsync",
+		"go": "ShareMovements.Delete",
+		"java": "shareMovements.delete",
+		"ruby": "share_movements.delete"
+	},
+	"POST /v1/ownership_links": {
+		"python": "ownership_links.create",
+		"php": "ownershipLinks->create",
+		"dotnet": "OwnershipLinks.CreateAsync",
+		"go": "OwnershipLinks.Create",
+		"java": "ownershipLinks.create",
+		"ruby": "ownership_links.create"
+	},
+	"GET /v1/ownership_links": {
+		"python": "ownership_links.list",
+		"php": "ownershipLinks->list",
+		"dotnet": "OwnershipLinks.ListAsync",
+		"go": "OwnershipLinks.List",
+		"java": "ownershipLinks.list",
+		"ruby": "ownership_links.list"
+	},
+	"GET /v1/ownership_links/{id}": {
+		"python": "ownership_links.get",
+		"php": "ownershipLinks->get",
+		"dotnet": "OwnershipLinks.GetAsync",
+		"go": "OwnershipLinks.Get",
+		"java": "ownershipLinks.get",
+		"ruby": "ownership_links.get"
+	},
+	"POST /v1/ownership_links/{id}": {
+		"python": "ownership_links.update",
+		"php": "ownershipLinks->update",
+		"dotnet": "OwnershipLinks.UpdateAsync",
+		"go": "OwnershipLinks.Update",
+		"java": "ownershipLinks.update",
+		"ruby": "ownership_links.update"
+	},
+	"DELETE /v1/ownership_links/{id}": {
+		"python": "ownership_links.delete",
+		"php": "ownershipLinks->delete",
+		"dotnet": "OwnershipLinks.DeleteAsync",
+		"go": "OwnershipLinks.Delete",
+		"java": "ownershipLinks.delete",
+		"ruby": "ownership_links.delete"
+	},
+	"POST /v1/company_roles": {
+		"python": "company_roles.create",
+		"php": "companyRoles->create",
+		"dotnet": "CompanyRoles.CreateAsync",
+		"go": "CompanyRoles.Create",
+		"java": "companyRoles.create",
+		"ruby": "company_roles.create"
+	},
+	"GET /v1/company_roles": {
+		"python": "company_roles.list",
+		"php": "companyRoles->list",
+		"dotnet": "CompanyRoles.ListAsync",
+		"go": "CompanyRoles.List",
+		"java": "companyRoles.list",
+		"ruby": "company_roles.list"
+	},
+	"GET /v1/company_roles/{id}": {
+		"python": "company_roles.get",
+		"php": "companyRoles->get",
+		"dotnet": "CompanyRoles.GetAsync",
+		"go": "CompanyRoles.Get",
+		"java": "companyRoles.get",
+		"ruby": "company_roles.get"
+	},
+	"POST /v1/company_roles/{id}": {
+		"python": "company_roles.update",
+		"php": "companyRoles->update",
+		"dotnet": "CompanyRoles.UpdateAsync",
+		"go": "CompanyRoles.Update",
+		"java": "companyRoles.update",
+		"ruby": "company_roles.update"
+	},
+	"DELETE /v1/company_roles/{id}": {
+		"python": "company_roles.delete",
+		"php": "companyRoles->delete",
+		"dotnet": "CompanyRoles.DeleteAsync",
+		"go": "CompanyRoles.Delete",
+		"java": "companyRoles.delete",
+		"ruby": "company_roles.delete"
+	},
+	"POST /v1/company_meetings": {
+		"python": "company_meetings.create",
+		"php": "companyMeetings->create",
+		"dotnet": "CompanyMeetings.CreateAsync",
+		"go": "CompanyMeetings.Create",
+		"java": "companyMeetings.create",
+		"ruby": "company_meetings.create"
+	},
+	"GET /v1/company_meetings": {
+		"python": "company_meetings.list",
+		"php": "companyMeetings->list",
+		"dotnet": "CompanyMeetings.ListAsync",
+		"go": "CompanyMeetings.List",
+		"java": "companyMeetings.list",
+		"ruby": "company_meetings.list"
+	},
+	"GET /v1/company_meetings/{id}": {
+		"python": "company_meetings.get",
+		"php": "companyMeetings->get",
+		"dotnet": "CompanyMeetings.GetAsync",
+		"go": "CompanyMeetings.Get",
+		"java": "companyMeetings.get",
+		"ruby": "company_meetings.get"
+	},
+	"POST /v1/company_meetings/{id}": {
+		"python": "company_meetings.update",
+		"php": "companyMeetings->update",
+		"dotnet": "CompanyMeetings.UpdateAsync",
+		"go": "CompanyMeetings.Update",
+		"java": "companyMeetings.update",
+		"ruby": "company_meetings.update"
+	},
+	"DELETE /v1/company_meetings/{id}": {
+		"python": "company_meetings.delete",
+		"php": "companyMeetings->delete",
+		"dotnet": "CompanyMeetings.DeleteAsync",
+		"go": "CompanyMeetings.Delete",
+		"java": "companyMeetings.delete",
+		"ruby": "company_meetings.delete"
+	},
+	"GET /v1/company_meetings/{id}/document": {
+		"python": "company_meetings.document",
+		"php": "companyMeetings->document",
+		"dotnet": "CompanyMeetings.DocumentAsync",
+		"go": "CompanyMeetings.Document",
+		"java": "companyMeetings.document",
+		"ruby": "company_meetings.document"
+	},
+	"POST /v1/partner_loans": {
+		"python": "partner_loans.create",
+		"php": "partnerLoans->create",
+		"dotnet": "PartnerLoans.CreateAsync",
+		"go": "PartnerLoans.Create",
+		"java": "partnerLoans.create",
+		"ruby": "partner_loans.create"
+	},
+	"GET /v1/partner_loans": {
+		"python": "partner_loans.list",
+		"php": "partnerLoans->list",
+		"dotnet": "PartnerLoans.ListAsync",
+		"go": "PartnerLoans.List",
+		"java": "partnerLoans.list",
+		"ruby": "partner_loans.list"
+	},
+	"GET /v1/partner_loans/{id}": {
+		"python": "partner_loans.get",
+		"php": "partnerLoans->get",
+		"dotnet": "PartnerLoans.GetAsync",
+		"go": "PartnerLoans.Get",
+		"java": "partnerLoans.get",
+		"ruby": "partner_loans.get"
+	},
+	"POST /v1/partner_loans/{id}": {
+		"python": "partner_loans.update",
+		"php": "partnerLoans->update",
+		"dotnet": "PartnerLoans.UpdateAsync",
+		"go": "PartnerLoans.Update",
+		"java": "partnerLoans.update",
+		"ruby": "partner_loans.update"
+	},
+	"DELETE /v1/partner_loans/{id}": {
+		"python": "partner_loans.delete",
+		"php": "partnerLoans->delete",
+		"dotnet": "PartnerLoans.DeleteAsync",
+		"go": "PartnerLoans.Delete",
+		"java": "partnerLoans.delete",
+		"ruby": "partner_loans.delete"
+	},
+	"POST /v1/partner_loans/{id}/payments": {
+		"python": "partner_loans.create_payment",
+		"php": "partnerLoans->createPayment",
+		"dotnet": "PartnerLoans.CreatePaymentAsync",
+		"go": "PartnerLoans.CreatePayment",
+		"java": "partnerLoans.createPayment",
+		"ruby": "partner_loans.create_payment"
+	},
+	"DELETE /v1/partner_loans/{id}/payments/{payment}": {
+		"python": "partner_loans.delete_payment",
+		"php": "partnerLoans->deletePayment",
+		"dotnet": "PartnerLoans.DeletePaymentAsync",
+		"go": "PartnerLoans.DeletePayment",
+		"java": "partnerLoans.deletePayment",
+		"ruby": "partner_loans.delete_payment"
+	},
+	"GET /v1/partner_loans/{id}/contract": {
+		"python": "partner_loans.contract",
+		"php": "partnerLoans->contract",
+		"dotnet": "PartnerLoans.ContractAsync",
+		"go": "PartnerLoans.Contract",
+		"java": "partnerLoans.contract",
+		"ruby": "partner_loans.contract"
+	},
 	"GET /v1/sat_risk_check": {
 		"python": "sat_risk_check.get",
 		"php": "satRiskCheck->get",

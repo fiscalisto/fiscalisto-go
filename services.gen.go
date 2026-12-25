@@ -183,6 +183,22 @@ type services struct {
 	// Cumplimiento SAT.
 	SatReviews *SatReviewsService
 	// Cumplimiento SAT.
+	CompanyFile *CompanyFileService
+	// Cumplimiento SAT.
+	LegalReserve *LegalReserveService
+	// Cumplimiento SAT.
+	LegalParties *LegalPartiesService
+	// Cumplimiento SAT.
+	ShareMovements *ShareMovementsService
+	// Cumplimiento SAT.
+	OwnershipLinks *OwnershipLinksService
+	// Cumplimiento SAT.
+	CompanyRoles *CompanyRolesService
+	// Cumplimiento SAT.
+	CompanyMeetings *CompanyMeetingsService
+	// Cumplimiento SAT.
+	PartnerLoans *PartnerLoansService
+	// Cumplimiento SAT.
 	SatRiskCheck *SatRiskCheckService
 	// Cumplimiento SAT.
 	TaxDiscrepancy *TaxDiscrepancyService
@@ -458,6 +474,14 @@ func (s *services) init(c *Client) {
 	s.MaterialityEvidenceRequests = &MaterialityEvidenceRequestsService{c}
 	s.MaterialityDossiers = &MaterialityDossiersService{c}
 	s.SatReviews = &SatReviewsService{c}
+	s.CompanyFile = &CompanyFileService{c}
+	s.LegalReserve = &LegalReserveService{c}
+	s.LegalParties = &LegalPartiesService{c}
+	s.ShareMovements = &ShareMovementsService{c}
+	s.OwnershipLinks = &OwnershipLinksService{c}
+	s.CompanyRoles = &CompanyRolesService{c}
+	s.CompanyMeetings = &CompanyMeetingsService{c}
+	s.PartnerLoans = &PartnerLoansService{c}
 	s.SatRiskCheck = &SatRiskCheckService{c}
 	s.TaxDiscrepancy = &TaxDiscrepancyService{c}
 	s.Warehouses = &WarehousesService{c}
@@ -6963,6 +6987,672 @@ func (s *SatReviewsService) ArmAnswer(ctx context.Context, id string, opts ...Re
 // https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/download-sat-review-answer
 func (s *SatReviewsService) DownloadAnswer(ctx context.Context, id string, opts ...RequestOption) ([]byte, error) {
 	return s.c.raw(ctx, "GET", "/v1/sat_reviews/"+url.PathEscape(id)+"/answer", nil, nil, false, opts)
+}
+
+// CompanyFileService: Cumplimiento SAT (client.CompanyFile).
+type CompanyFileService struct{ c *Client }
+
+// Get: Ver el expediente de la empresa
+//
+// Como Expediente de la empresa: los datos de la sociedad, sus socios y capital social, quiénes son sus beneficiarios controladores hoy y por qué (CFF 32-B Ter y regla 2.8.1.20 de la RMF), qué datos les faltan y sus pendientes, cada uno con su fecha y su artículo. started es false mientras no se ha capturado nada: empiece con POST /v1/company_file/start.
+//
+// GET /v1/company_file
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/get-company-file
+func (s *CompanyFileService) Get(ctx context.Context, params *GetCompanyFileParams, opts ...RequestOption) (*CompanyFile, error) {
+	out := new(CompanyFile)
+	if err := s.c.do(ctx, "GET", "/v1/company_file", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Update: Actualizar los datos de la sociedad
+//
+// Cambia solo lo que manda: tipo, escritura, folio mercantil, administración, series de acciones, días de convocatoria de sus estatutos o su procedimiento para identificar a los beneficiarios controladores. share_classes reemplaza la lista.
+//
+// POST /v1/company_file
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/update-company-file
+func (s *CompanyFileService) Update(ctx context.Context, params *UpdateCompanyFileParams, opts ...RequestOption) (*CompanyFile, error) {
+	out := new(CompanyFile)
+	if err := s.c.do(ctx, "POST", "/v1/company_file", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Start: Iniciar el expediente
+//
+// Como «Iniciar expediente»: guarda de una vez el tipo de sociedad, la constitución, los socios con lo que tienen desde entonces y quién la administra. Solo cuando el expediente está vacío; después, use /v1/legal_parties y /v1/share_movements. En una sociedad por acciones dé shares y nominal_value; en las demás, amount.
+//
+// POST /v1/company_file/start
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/start-company-file
+func (s *CompanyFileService) Start(ctx context.Context, params *StartCompanyFileParams, opts ...RequestOption) (*CompanyFile, error) {
+	out := new(CompanyFile)
+	if err := s.c.do(ctx, "POST", "/v1/company_file/start", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Confirm: Confirmar los beneficiarios controladores
+//
+// Como «Confirmar»: deja constancia de quiénes son hoy, con sus datos como están, como parte de la contabilidad (CFF 32-B Ter y 32-B Quinquies). Si algo cambia después, changed_on dice desde cuándo: hay 15 días naturales para actualizarlos. No manda nada al SAT.
+//
+// POST /v1/company_file/confirm
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/confirm-beneficial-owners
+func (s *CompanyFileService) Confirm(ctx context.Context, params *ConfirmBeneficialOwnersParams, opts ...RequestOption) (*CompanyFile, error) {
+	out := new(CompanyFile)
+	if err := s.c.do(ctx, "POST", "/v1/company_file/confirm", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// BeneficialOwnersPdf: Descargar los beneficiarios controladores
+//
+// El PDF que pide el SAT: cada beneficiario controlador con los datos de la regla 2.8.1.22, su cadena y el procedimiento con que se identificó. Con confirmation, como estaba ese día. Queda en la bitácora.
+//
+// GET /v1/company_file/beneficial_owners/pdf
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/get-beneficial-owners-pdf
+func (s *CompanyFileService) BeneficialOwnersPDF(ctx context.Context, params *GetBeneficialOwnersPdfParams, opts ...RequestOption) ([]byte, error) {
+	return s.c.raw(ctx, "GET", "/v1/company_file/beneficial_owners/pdf", nil, params, false, opts)
+}
+
+// ShareRegistryPdf: Descargar el libro de socios
+//
+// El PDF del registro de acciones o libro de socios (LGSM 73 y 128) y del libro de variaciones de capital (LGSM 219). Queda en la bitácora.
+//
+// GET /v1/company_file/share_registry/pdf
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/get-share-registry-pdf
+func (s *CompanyFileService) ShareRegistryPDF(ctx context.Context, params *GetShareRegistryPdfParams, opts ...RequestOption) ([]byte, error) {
+	return s.c.raw(ctx, "GET", "/v1/company_file/share_registry/pdf", nil, params, false, opts)
+}
+
+// Download: Descargar el expediente completo
+//
+// Un ZIP con los PDF, las actas, los contratos y los documentos que se subieron en la app. Queda en la bitácora.
+//
+// GET /v1/company_file/download
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/download-company-file
+func (s *CompanyFileService) Download(ctx context.Context, params *DownloadCompanyFileParams, opts ...RequestOption) ([]byte, error) {
+	return s.c.raw(ctx, "GET", "/v1/company_file/download", nil, params, false, opts)
+}
+
+// CreateFiling: Marcar un aviso como presentado
+//
+// Como «Ya lo presenté»: el pendiente deja de pedirse y de avisarse. Fiscalisto no presenta nada: el aviso se hace en el SAT o en la Secretaría de Economía.
+//
+// POST /v1/company_file/filings
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/create-company-filing
+func (s *CompanyFileService) CreateFiling(ctx context.Context, params *CreateCompanyFilingParams, opts ...RequestOption) (*CompanyFile, error) {
+	out := new(CompanyFile)
+	if err := s.c.do(ctx, "POST", "/v1/company_file/filings", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// DeleteFiling: Volver a poner pendiente un aviso
+//
+// Quita la marca de presentado; {id} es su key, como viene en filings.
+//
+// DELETE /v1/company_file/filings/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/delete-company-filing
+func (s *CompanyFileService) DeleteFiling(ctx context.Context, id string, params *DeleteCompanyFilingParams, opts ...RequestOption) (*Deleted, error) {
+	out := new(Deleted)
+	if err := s.c.do(ctx, "DELETE", "/v1/company_file/filings/"+url.PathEscape(id), nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// LegalReserveService: Cumplimiento SAT (client.LegalReserve).
+type LegalReserveService struct{ c *Client }
+
+// Get: Ver la reserva legal
+//
+// Cuánto debe separar la asamblea de la utilidad de un ejercicio para la reserva legal: 5% cada año hasta juntar la quinta parte del capital social (LGSM 20), con lo que dicen sus pólizas, y si las pérdidas impiden repartir dividendos (LGSM 18). Es un cálculo: no crea la póliza.
+//
+// GET /v1/legal_reserve
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/get-legal-reserve
+func (s *LegalReserveService) Get(ctx context.Context, params *GetLegalReserveParams, opts ...RequestOption) (*LegalReserve, error) {
+	out := new(LegalReserve)
+	if err := s.c.do(ctx, "GET", "/v1/legal_reserve", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// LegalPartiesService: Cumplimiento SAT (client.LegalParties).
+type LegalPartiesService struct{ c *Client }
+
+// Create: Agregar una persona al expediente
+//
+// Un socio, beneficiario controlador, administrador o empresa de la cadena, con lo que pide la regla 2.8.1.22 de la RMF. Mande lo que tenga: GET /v1/company_file dice qué falta. Lo que tiene de la empresa va en /v1/share_movements, y quién está detrás de una empresa, en /v1/ownership_links.
+//
+// POST /v1/legal_parties
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/create-legal-party
+func (s *LegalPartiesService) Create(ctx context.Context, params *CreateLegalPartyParams, opts ...RequestOption) (*LegalParty, error) {
+	out := new(LegalParty)
+	if err := s.c.do(ctx, "POST", "/v1/legal_parties", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// List: Listar personas del expediente
+//
+// Socios, beneficiarios controladores, administradores y las empresas o fideicomisos de la cadena. Una página.
+//
+// GET /v1/legal_parties
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/list-legal-parties
+func (s *LegalPartiesService) List(ctx context.Context, params *ListLegalPartiesParams, opts ...RequestOption) (*LegalPartyList, error) {
+	out := new(LegalPartyList)
+	if err := s.c.do(ctx, "GET", "/v1/legal_parties", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Get: Ver una persona del expediente
+//
+// Una persona, empresa o fideicomiso con sus datos.
+//
+// GET /v1/legal_parties/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/get-legal-party
+func (s *LegalPartiesService) Get(ctx context.Context, id string, opts ...RequestOption) (*LegalParty, error) {
+	out := new(LegalParty)
+	if err := s.c.do(ctx, "GET", "/v1/legal_parties/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Update: Actualizar una persona del expediente
+//
+// Cambia solo lo que manda; null borra el dato.
+//
+// POST /v1/legal_parties/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/update-legal-party
+func (s *LegalPartiesService) Update(ctx context.Context, id string, params *UpdateLegalPartyParams, opts ...RequestOption) (*LegalParty, error) {
+	out := new(LegalParty)
+	if err := s.c.do(ctx, "POST", "/v1/legal_parties/"+url.PathEscape(id), params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Delete: Quitar una persona del expediente
+//
+// Solo si se agregó por error: una persona con movimientos, participaciones, cargos o préstamos no se puede quitar. Si dejó de ser socia, registre la transmisión.
+//
+// DELETE /v1/legal_parties/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/delete-legal-party
+func (s *LegalPartiesService) Delete(ctx context.Context, id string, opts ...RequestOption) (*Deleted, error) {
+	out := new(Deleted)
+	if err := s.c.do(ctx, "DELETE", "/v1/legal_parties/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ShareMovementsService: Cumplimiento SAT (client.ShareMovements).
+type ShareMovementsService struct{ c *Client }
+
+// Create: Registrar un movimiento de capital
+//
+// Una constitución, aumento, disminución, transmisión de acciones o partes sociales, o el pago de acciones suscritas. Un cambio de socios trae avisos (al RFC en 30 días hábiles, a la Secretaría de Economía): vea duties en GET /v1/company_file.
+//
+// POST /v1/share_movements
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/create-share-movement
+func (s *ShareMovementsService) Create(ctx context.Context, params *CreateShareMovementParams, opts ...RequestOption) (*ShareMovement, error) {
+	out := new(ShareMovement)
+	if err := s.c.do(ctx, "POST", "/v1/share_movements", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// List: Listar movimientos de capital
+//
+// Todos los movimientos del capital social, del más antiguo al más reciente: de ellos salen los socios, sus porcentajes y los libros. Una página.
+//
+// GET /v1/share_movements
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/list-share-movements
+func (s *ShareMovementsService) List(ctx context.Context, params *ListShareMovementsParams, opts ...RequestOption) (*ShareMovementList, error) {
+	out := new(ShareMovementList)
+	if err := s.c.do(ctx, "GET", "/v1/share_movements", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Get: Ver un movimiento de capital
+//
+// Un movimiento del capital social.
+//
+// GET /v1/share_movements/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/get-share-movement
+func (s *ShareMovementsService) Get(ctx context.Context, id string, opts ...RequestOption) (*ShareMovement, error) {
+	out := new(ShareMovement)
+	if err := s.c.do(ctx, "GET", "/v1/share_movements/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Update: Corregir un movimiento de capital
+//
+// Cambia solo lo que manda. No se guarda si después alguien quedaría con menos acciones de las que transmitió.
+//
+// POST /v1/share_movements/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/update-share-movement
+func (s *ShareMovementsService) Update(ctx context.Context, id string, params *UpdateShareMovementParams, opts ...RequestOption) (*ShareMovement, error) {
+	out := new(ShareMovement)
+	if err := s.c.do(ctx, "POST", "/v1/share_movements/"+url.PathEscape(id), params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Delete: Borrar un movimiento de capital
+//
+// Solo si se capturó por error; sus documentos se conservan. No se puede si los movimientos que siguen dejan de cuadrar.
+//
+// DELETE /v1/share_movements/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/delete-share-movement
+func (s *ShareMovementsService) Delete(ctx context.Context, id string, opts ...RequestOption) (*Deleted, error) {
+	out := new(Deleted)
+	if err := s.c.do(ctx, "DELETE", "/v1/share_movements/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// OwnershipLinksService: Cumplimiento SAT (client.OwnershipLinks).
+type OwnershipLinksService struct{ c *Client }
+
+// Create: Decir quién está detrás de una empresa socia
+//
+// Cuánto tiene una persona (owner) de otra empresa de la cadena (owned), o el control que ejerce sin ser socia de la empresa (owned null y control). Lo que un socio tiene directamente de la empresa va en /v1/share_movements.
+//
+// POST /v1/ownership_links
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/create-ownership-link
+func (s *OwnershipLinksService) Create(ctx context.Context, params *CreateOwnershipLinkParams, opts ...RequestOption) (*OwnershipLink, error) {
+	out := new(OwnershipLink)
+	if err := s.c.do(ctx, "POST", "/v1/ownership_links", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// List: Listar participaciones de la cadena
+//
+// Quién está detrás de cada empresa o fideicomiso socio, y quién manda sin ser socio. Una página.
+//
+// GET /v1/ownership_links
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/list-ownership-links
+func (s *OwnershipLinksService) List(ctx context.Context, params *ListOwnershipLinksParams, opts ...RequestOption) (*OwnershipLinkList, error) {
+	out := new(OwnershipLinkList)
+	if err := s.c.do(ctx, "GET", "/v1/ownership_links", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Get: Ver una participación
+//
+// Una participación o control de la cadena.
+//
+// GET /v1/ownership_links/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/get-ownership-link
+func (s *OwnershipLinksService) Get(ctx context.Context, id string, opts ...RequestOption) (*OwnershipLink, error) {
+	out := new(OwnershipLink)
+	if err := s.c.do(ctx, "GET", "/v1/ownership_links/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Update: Actualizar una participación
+//
+// Cambia solo lo que manda. Si terminó, dé ends_on en vez de borrarla.
+//
+// POST /v1/ownership_links/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/update-ownership-link
+func (s *OwnershipLinksService) Update(ctx context.Context, id string, params *UpdateOwnershipLinkParams, opts ...RequestOption) (*OwnershipLink, error) {
+	out := new(OwnershipLink)
+	if err := s.c.do(ctx, "POST", "/v1/ownership_links/"+url.PathEscape(id), params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Delete: Borrar una participación
+//
+// Solo si se capturó por error; si terminó, dé ends_on.
+//
+// DELETE /v1/ownership_links/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/delete-ownership-link
+func (s *OwnershipLinksService) Delete(ctx context.Context, id string, opts ...RequestOption) (*Deleted, error) {
+	out := new(Deleted)
+	if err := s.c.do(ctx, "DELETE", "/v1/ownership_links/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// CompanyRolesService: Cumplimiento SAT (client.CompanyRoles).
+type CompanyRolesService struct{ c *Client }
+
+// Create: Registrar un cargo
+//
+// Administrador único o gerente, miembro del consejo, secretario, comisario o representante legal. Quien administra es el beneficiario controlador cuando no resulta nadie más (regla 2.8.1.20).
+//
+// POST /v1/company_roles
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/create-company-role
+func (s *CompanyRolesService) Create(ctx context.Context, params *CreateCompanyRoleParams, opts ...RequestOption) (*CompanyRole, error) {
+	out := new(CompanyRole)
+	if err := s.c.do(ctx, "POST", "/v1/company_roles", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// List: Listar cargos
+//
+// Quién administra, vigila y representa a la empresa, con sus fechas. Una página.
+//
+// GET /v1/company_roles
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/list-company-roles
+func (s *CompanyRolesService) List(ctx context.Context, params *ListCompanyRolesParams, opts ...RequestOption) (*CompanyRoleList, error) {
+	out := new(CompanyRoleList)
+	if err := s.c.do(ctx, "GET", "/v1/company_roles", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Get: Ver un cargo
+//
+// Un cargo en la empresa.
+//
+// GET /v1/company_roles/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/get-company-role
+func (s *CompanyRolesService) Get(ctx context.Context, id string, opts ...RequestOption) (*CompanyRole, error) {
+	out := new(CompanyRole)
+	if err := s.c.do(ctx, "GET", "/v1/company_roles/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Update: Actualizar un cargo
+//
+// Cambia solo lo que manda. Cuando termina, dé ends_on.
+//
+// POST /v1/company_roles/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/update-company-role
+func (s *CompanyRolesService) Update(ctx context.Context, id string, params *UpdateCompanyRoleParams, opts ...RequestOption) (*CompanyRole, error) {
+	out := new(CompanyRole)
+	if err := s.c.do(ctx, "POST", "/v1/company_roles/"+url.PathEscape(id), params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Delete: Borrar un cargo
+//
+// Solo si se capturó por error; si terminó, dé ends_on.
+//
+// DELETE /v1/company_roles/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/delete-company-role
+func (s *CompanyRolesService) Delete(ctx context.Context, id string, opts ...RequestOption) (*Deleted, error) {
+	out := new(Deleted)
+	if err := s.c.do(ctx, "DELETE", "/v1/company_roles/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// CompanyMeetingsService: Cumplimiento SAT (client.CompanyMeetings).
+type CompanyMeetingsService struct{ c *Client }
+
+// Create: Convocar o registrar una asamblea
+//
+// Fecha, orden del día, quién asistió y qué se decidió. checks dice si la convocatoria, el quórum y los votos cumplen la ley de su tipo de sociedad (LGSM 186 a 194; 77 a 83 en una S. de R.L.; 268 a 273 en una S.A.S.) o sus estatutos.
+//
+// POST /v1/company_meetings
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/create-company-meeting
+func (s *CompanyMeetingsService) Create(ctx context.Context, params *CreateCompanyMeetingParams, opts ...RequestOption) (*CompanyMeeting, error) {
+	out := new(CompanyMeeting)
+	if err := s.c.do(ctx, "POST", "/v1/company_meetings", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// List: Listar asambleas
+//
+// Las asambleas y resoluciones por escrito, primero las más recientes. Una página, hasta 500.
+//
+// GET /v1/company_meetings
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/list-company-meetings
+func (s *CompanyMeetingsService) List(ctx context.Context, params *ListCompanyMeetingsParams, opts ...RequestOption) (*CompanyMeetingList, error) {
+	out := new(CompanyMeetingList)
+	if err := s.c.do(ctx, "GET", "/v1/company_meetings", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Get: Ver una asamblea
+//
+// Una asamblea con su revisión contra la ley.
+//
+// GET /v1/company_meetings/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/get-company-meeting
+func (s *CompanyMeetingsService) Get(ctx context.Context, id string, opts ...RequestOption) (*CompanyMeeting, error) {
+	out := new(CompanyMeeting)
+	if err := s.c.do(ctx, "GET", "/v1/company_meetings/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Update: Actualizar una asamblea
+//
+// Cambia solo lo que manda; agenda y present reemplazan la lista. Al celebrarse, mande status held con las resoluciones y quién asistió.
+//
+// POST /v1/company_meetings/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/update-company-meeting
+func (s *CompanyMeetingsService) Update(ctx context.Context, id string, params *UpdateCompanyMeetingParams, opts ...RequestOption) (*CompanyMeeting, error) {
+	out := new(CompanyMeeting)
+	if err := s.c.do(ctx, "POST", "/v1/company_meetings/"+url.PathEscape(id), params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Delete: Borrar una asamblea
+//
+// Solo si se capturó por error; si no se celebró, use status canceled. No se puede si aprobó movimientos de capital.
+//
+// DELETE /v1/company_meetings/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/delete-company-meeting
+func (s *CompanyMeetingsService) Delete(ctx context.Context, id string, opts ...RequestOption) (*Deleted, error) {
+	out := new(Deleted)
+	if err := s.c.do(ctx, "DELETE", "/v1/company_meetings/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Document: Descargar un documento de la asamblea
+//
+// Un borrador en Word de la convocatoria, la lista de asistencia o el acta, con lo capturado. Queda en la bitácora.
+//
+// GET /v1/company_meetings/{id}/document
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/get-company-meeting-document
+func (s *CompanyMeetingsService) Document(ctx context.Context, id string, params *GetCompanyMeetingDocumentParams, opts ...RequestOption) (string, error) {
+	b, err := s.c.raw(ctx, "GET", "/v1/company_meetings/"+url.PathEscape(id)+"/document", nil, params, false, opts)
+	return string(b), err
+}
+
+// PartnerLoansService: Cumplimiento SAT (client.PartnerLoans).
+type PartnerLoansService struct{ c *Client }
+
+// Create: Registrar un préstamo con un socio
+//
+// Un préstamo de la empresa a un socio, de un socio a la empresa, o una aportación para futuros aumentos de capital. dividend dice si hoy se consideraría dividendo porque le falta un requisito de la fracción II del artículo 140 de la LISR, y cash_notice_by hasta cuándo avisar al SAT si se recibieron más de $600,000 en efectivo. Es un registro: no mueve dinero.
+//
+// POST /v1/partner_loans
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/create-partner-loan
+func (s *PartnerLoansService) Create(ctx context.Context, params *CreatePartnerLoanParams, opts ...RequestOption) (*PartnerLoan, error) {
+	out := new(PartnerLoan)
+	if err := s.c.do(ctx, "POST", "/v1/partner_loans", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// List: Listar préstamos con socios
+//
+// Los préstamos entre la empresa y sus socios y las aportaciones para futuros aumentos, primero los más recientes. Una página, hasta 500.
+//
+// GET /v1/partner_loans
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/list-partner-loans
+func (s *PartnerLoansService) List(ctx context.Context, params *ListPartnerLoansParams, opts ...RequestOption) (*PartnerLoanList, error) {
+	out := new(PartnerLoanList)
+	if err := s.c.do(ctx, "GET", "/v1/partner_loans", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Get: Ver un préstamo con un socio
+//
+// Un préstamo con lo que falta por pagar y su revisión contra la LISR.
+//
+// GET /v1/partner_loans/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/get-partner-loan
+func (s *PartnerLoansService) Get(ctx context.Context, id string, opts ...RequestOption) (*PartnerLoan, error) {
+	out := new(PartnerLoan)
+	if err := s.c.do(ctx, "GET", "/v1/partner_loans/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Update: Corregir un préstamo
+//
+// Cambia solo lo que manda.
+//
+// POST /v1/partner_loans/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/update-partner-loan
+func (s *PartnerLoansService) Update(ctx context.Context, id string, params *UpdatePartnerLoanParams, opts ...RequestOption) (*PartnerLoan, error) {
+	out := new(PartnerLoan)
+	if err := s.c.do(ctx, "POST", "/v1/partner_loans/"+url.PathEscape(id), params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Delete: Borrar un préstamo
+//
+// Solo si se capturó por error: borra también sus pagos. Sus documentos se conservan.
+//
+// DELETE /v1/partner_loans/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/delete-partner-loan
+func (s *PartnerLoansService) Delete(ctx context.Context, id string, opts ...RequestOption) (*Deleted, error) {
+	out := new(Deleted)
+	if err := s.c.do(ctx, "DELETE", "/v1/partner_loans/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// CreatePayment: Registrar un pago del préstamo
+//
+// Cuánto se pagó de capital y cuánto de interés. Contesta el préstamo. Es un registro: no mueve dinero.
+//
+// POST /v1/partner_loans/{id}/payments
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/create-partner-loan-payment
+func (s *PartnerLoansService) CreatePayment(ctx context.Context, id string, params *CreatePartnerLoanPaymentParams, opts ...RequestOption) (*PartnerLoan, error) {
+	out := new(PartnerLoan)
+	if err := s.c.do(ctx, "POST", "/v1/partner_loans/"+url.PathEscape(id)+"/payments", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// DeletePayment: Borrar un pago del préstamo
+//
+// Solo si se capturó por error. Contesta el préstamo sin ese pago.
+//
+// DELETE /v1/partner_loans/{id}/payments/{payment}
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/delete-partner-loan-payment
+func (s *PartnerLoansService) DeletePayment(ctx context.Context, id string, payment string, opts ...RequestOption) (*PartnerLoan, error) {
+	out := new(PartnerLoan)
+	if err := s.c.do(ctx, "DELETE", "/v1/partner_loans/"+url.PathEscape(id)+"/payments/"+url.PathEscape(payment), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Contract: Descargar el contrato del préstamo
+//
+// Un borrador en Word del contrato de mutuo, con las condiciones capturadas. Queda en la bitácora.
+//
+// GET /v1/partner_loans/{id}/contract
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/get-partner-loan-contract
+func (s *PartnerLoansService) Contract(ctx context.Context, id string, opts ...RequestOption) (string, error) {
+	b, err := s.c.raw(ctx, "GET", "/v1/partner_loans/"+url.PathEscape(id)+"/contract", nil, nil, false, opts)
+	return string(b), err
 }
 
 // SatRiskCheckService: Cumplimiento SAT (client.SatRiskCheck).
