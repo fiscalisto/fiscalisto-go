@@ -116,6 +116,8 @@ const (
 	CodeEfirmaRequired = "efirma_required"
 	// No se pudo mandar el correo; lo demás sí se hizo: el comprobante está timbrado o la cotización quedó enviada (su url funciona). Repita el envío con su ruta /send.
 	CodeEmailFailed = "email_failed"
+	// Ya hay un empleado con ese RFC o ese número en el emisor. employee es su id (emp_…): úselo, o cámbielo con POST /v1/employees/{id}.
+	CodeEmployeeExists = "employee_exists"
 	// Ese webhook está apagado, así que no se le puede reenviar un evento. Enciéndalo con disabled: false y reenvíe.
 	CodeEndpointDisabled = "endpoint_disabled"
 	// Ya hay un webhook con esa dirección en este modo; el mensaje dice cuál. Cámbielo en vez de crear otro.
@@ -142,6 +144,10 @@ const (
 	CodeFeatureNotInPlan = "feature_not_in_plan"
 	// El hallazgo ya no aplica: lo que lo causó cambió (status resolved). No hay nada que revisar.
 	CodeFindingResolved = "finding_resolved"
+	// La factura global no se timbró: el mensaje dice por qué. Sus tickets siguen pendientes; corrija y genérela de nuevo.
+	CodeGlobalInvoiceFailed = "global_invoice_failed"
+	// La factura global no se puede generar: el periodo no ha terminado, no tiene tickets sin facturar, o la que quiere reintentar no está pendiente. El mensaje dice cuál.
+	CodeGlobalInvoiceInvalid = "global_invoice_invalid"
 	// Idempotency-Key es de 1 a 255 caracteres ASCII, sin acentos ni ñ: el id de su pedido o un UUID. Lo que timbra o prepara un pago pide 8 o más: el mensaje dice cuántos llegaron.
 	CodeIdempotencyKeyInvalid = "idempotency_key_invalid"
 	// Lo que timbra exige el encabezado Idempotency-Key (8 a 255 caracteres, uno nuevo por comprobante). Así un reintento nunca timbra dos veces.

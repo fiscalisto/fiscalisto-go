@@ -379,6 +379,8 @@ type AnnualReturn struct {
 	TaxableIncome float64 `json:"taxable_income"`
 	// Los ingresos nominales del artículo 14: los acumulables sin el ajuste anual por inflación acumulable.
 	NominalIncome float64 `json:"nominal_income"`
+	// Las notas de crédito emitidas en el ejercicio, sin las que aplican un anticipo: no bajan `taxable_income` y ya están en `deductions` (artículo 25, fracción I).
+	CreditNotes float64 `json:"credit_notes"`
 	// Las deducciones autorizadas, después del límite del artículo 78-B.
 	Deductions float64 `json:"deductions"`
 	// true si le aplican los límites del Capítulo X (desde 2027: más de $50 millones de ingresos, con utilidad fiscal y sin excepción del artículo 78-E).
@@ -409,6 +411,8 @@ type AnnualReturn struct {
 	WithheldTax float64 `json:"withheld_tax"`
 	// Positivo: ISR a cargo. Negativo: saldo a favor.
 	Balance float64 `json:"balance"`
+	// Lo que sus libros sugieren revisar antes de declarar, en español: compras deducidas sin inventario final, ISR retenido por el banco sin constancia, anticipos a socios sin capturar, donativos o activos fijos vendidos. No cambia ningún importe. Vacío si no hay nada.
+	Notices []string `json:"notices"`
 	// El coeficiente de utilidad para los pagos provisionales del año siguiente (artículo 14), al diezmilésimo. null sin utilidad fiscal: se usa el del último ejercicio que la tuvo, de hasta cinco años atrás. De 2027 a 2030 la utilidad fiscal con que se calcula suma la deducción inmediata del Plan México (immediate_deduction).
 	ProfitRatio *float64 `json:"profit_ratio,omitempty"`
 	// La deducción inmediata del Plan México de bienes nuevos de activo fijo del ejercicio, actualizada (disposiciones transitorias de la Ley del ISR, DOF 13-11-2026, Artículo Tercero A fr. I inciso b): ya está en deductions. 0 sin ella.
@@ -419,6 +423,12 @@ type AnnualReturn struct {
 	Ptu AnnualReturnPtu `json:"ptu"`
 	// El ISR del artículo 10 (dividendos que no salieron de la CUFIN, de este año y los dos anteriores) acreditado contra el ISR del ejercicio; ya restado en balance.
 	DividendTaxCredited float64 `json:"dividend_tax_credited"`
+	// El ISR pagado en el extranjero (artículo 5), capturado con foreign_tax.
+	ForeignTax AnnualReturnForeignTax `json:"foreign_tax"`
+	// Si es una declaración complementaria (CFF, artículo 32), la diferencia con lo ya pagado; null si es la normal.
+	Amendment *AnnualReturnAmendment `json:"amendment,omitempty"`
+	// Lo que se paga el día payment_date si la anual ya venció; null sin payment_date, a tiempo o sin saldo a cargo. Es un estimado: el portal del SAT da la cifra final.
+	LatePayment *AnnualReturnLatePayment `json:"late_payment,omitempty"`
 	// Los estímulos fiscales capturados con tax_incentives: deducciones adicionales (LISR art. 186, Plan México, LIF 2026 art. 20 apartado A fr. VIII), estímulos de la LIF acreditables contra el ISR del ejercicio y créditos del Título VII.
 	TaxIncentives AnnualReturnTaxIncentives `json:"tax_incentives"`
 	// La utilidad fiscal neta.
@@ -429,6 +439,16 @@ type AnnualReturn struct {
 	NextYear AnnualReturnNextYear `json:"next_year"`
 	// Lo capturado con POST /v1/accounting/annual_returns/{year}.
 	Captured AnnualReturnCaptured `json:"captured"`
+}
+
+// AnnualReturnAmendment: AnnualReturnAmendment.
+type AnnualReturnAmendment struct {
+	// El ISR ya pagado con las declaraciones anteriores.
+	Paid float64 `json:"paid"`
+	// El saldo a favor ya devuelto o compensado.
+	Refunded float64 `json:"refunded"`
+	// balance menos paid más refunded. Positivo: por pagar, más actualización y recargos desde el vencimiento de la anual (CFF, artículos 17-A y 21). Negativo: a favor.
+	Difference float64 `json:"difference"`
 }
 
 // AnnualReturnCaptured: Lo capturado con POST /v1/accounting/annual_returns/{year}.
@@ -449,6 +469,52 @@ type AnnualReturnCaptured struct {
 	TaxAccounts AnnualReturnCapturedTaxAccounts `json:"tax_accounts"`
 	// Los estímulos fiscales capturados para el ejercicio.
 	TaxIncentives AnnualReturnCapturedTaxIncentives `json:"tax_incentives"`
+	// El ISR pagado en el extranjero capturado.
+	ForeignTax AnnualReturnCapturedForeignTax `json:"foreign_tax"`
+	// Lo capturado de las declaraciones anteriores del ejercicio; null si es la normal.
+	Amendment *AnnualReturnCapturedAmendment `json:"amendment,omitempty"`
+}
+
+// AnnualReturnCapturedAmendment: AnnualReturnCapturedAmendment.
+type AnnualReturnCapturedAmendment struct {
+	// El ISR ya pagado con las declaraciones anteriores.
+	Paid float64 `json:"paid"`
+	// El saldo a favor ya devuelto o compensado.
+	Refunded float64 `json:"refunded"`
+}
+
+// AnnualReturnCapturedForeignTax: El ISR pagado en el extranjero capturado.
+type AnnualReturnCapturedForeignTax struct {
+	// Los renglones capturados.
+	Countries []AnnualReturnCapturedForeignTaxCountry `json:"countries"`
+	// Lo pendiente de años anteriores.
+	Pending []AnnualReturnCapturedForeignTaxPendingItem `json:"pending"`
+}
+
+// AnnualReturnCapturedForeignTaxCountry: AnnualReturnCapturedForeignTaxCountry.
+type AnnualReturnCapturedForeignTaxCountry struct {
+	// El país.
+	Country string `json:"country"`
+	// Los ingresos de ese país.
+	Income float64 `json:"income"`
+	// Las deducciones solo de ese ingreso.
+	Deductions float64 `json:"deductions"`
+	// Las deducciones comunes con otros ingresos.
+	SharedDeductions float64 `json:"shared_deductions"`
+	// El ISR retenido o pagado allá.
+	TaxPaid float64 `json:"tax_paid"`
+	// El ISR de las sociedades extranjeras que corresponde a sus dividendos, que también es ingreso acumulable.
+	CorporateTax float64 `json:"corporate_tax"`
+}
+
+// AnnualReturnCapturedForeignTaxPendingItem: AnnualReturnCapturedForeignTaxPendingItem.
+type AnnualReturnCapturedForeignTaxPendingItem struct {
+	// El ejercicio en que nació.
+	Year int64 `json:"year"`
+	// Lo que queda por aplicar, actualizado hasta updated_to.
+	Amount float64 `json:"amount"`
+	// AAAA-MM de su última actualización.
+	UpdatedTo string `json:"updated_to"`
 }
 
 // AnnualReturnCapturedItem: AnnualReturnCapturedItem.
@@ -647,6 +713,70 @@ type AnnualReturnCarryForwardPendingDeduction struct {
 	UpdatedTo string `json:"updated_to"`
 }
 
+// AnnualReturnForeignTax: El ISR pagado en el extranjero (artículo 5), capturado con foreign_tax.
+type AnnualReturnForeignTax struct {
+	// Lo acreditado contra el ISR del ejercicio, con lo pendiente de años anteriores; ya restado en balance.
+	Credited float64 `json:"credited"`
+	// Lo que pasa de los límites: no se acredita ni se deduce, y resta de la utilidad fiscal neta (artículo 77).
+	NotCreditable float64 `json:"not_creditable"`
+	// Un renglón por país: el límite de uno no se usa en otro.
+	Countries []AnnualReturnForeignTaxCountry `json:"countries"`
+	// Lo pendiente de los diez ejercicios anteriores.
+	Pending []AnnualReturnForeignTaxPendingItem `json:"pending"`
+	// Los requisitos y lo que revisar.
+	Notices []string `json:"notices"`
+}
+
+// AnnualReturnForeignTaxCountry: AnnualReturnForeignTaxCountry.
+type AnnualReturnForeignTaxCountry struct {
+	// El país.
+	Country string `json:"country"`
+	// Los ingresos de ese país.
+	Income float64 `json:"income"`
+	// Las deducciones de ese ingreso, con la parte proporcional de las comunes.
+	Deductions float64 `json:"deductions"`
+	// income menos deductions.
+	TaxProfit float64 `json:"tax_profit"`
+	// El ISR retenido o pagado allá.
+	TaxPaid float64 `json:"tax_paid"`
+	// El 30% de tax_profit: hasta ahí se acredita tax_paid (artículo 5, sexto párrafo).
+	Limit float64 `json:"limit"`
+	// El ISR de las sociedades extranjeras que corresponde a sus dividendos, que también es ingreso acumulable.
+	CorporateTax float64 `json:"corporate_tax"`
+	// El límite de corporate_tax: el 30% del dividendo más ese ISR, menos lo acreditable de tax_paid (artículo 5, séptimo párrafo).
+	CorporateTaxLimit float64 `json:"corporate_tax_limit"`
+	// Lo que queda dentro de los límites.
+	Creditable float64 `json:"creditable"`
+	// Lo que pasa de los límites.
+	NotCreditable float64 `json:"not_creditable"`
+}
+
+// AnnualReturnForeignTaxPendingItem: AnnualReturnForeignTaxPendingItem.
+type AnnualReturnForeignTaxPendingItem struct {
+	// El ejercicio en que nació.
+	Year int64 `json:"year"`
+	// Lo que quedaba, actualizado hasta updated_to.
+	Amount float64 `json:"amount"`
+	// AAAA-MM de su última actualización.
+	UpdatedTo string `json:"updated_to"`
+	// El factor de actualización hasta junio del año (artículo 57, cuarto párrafo, o 109, fracción I; CFF 17-A), al diezmilésimo y nunca menor que 1; 1 si el año no aplica nada.
+	Factor float64 `json:"factor"`
+	// amount por factor.
+	UpdatedAmount float64 `json:"updated_amount"`
+	// Lo aplicado este año.
+	Applied float64 `json:"applied"`
+	// Lo que queda para los años siguientes.
+	Remaining float64 `json:"remaining"`
+	// AAAA-MM hasta el que está remaining.
+	RemainingUpdatedTo string `json:"remaining_updated_to"`
+	// El último ejercicio en que se puede aplicar.
+	LastYear int64 `json:"last_year"`
+	// true si pasó su plazo: se perdió.
+	Expired bool `json:"expired"`
+	// true si algún INPC aún no se publica.
+	Estimated bool `json:"estimated"`
+}
+
 // AnnualReturnInterestLimit: AnnualReturnInterestLimit.
 type AnnualReturnInterestLimit struct {
 	// La parte de la utilidad fiscal ajustada que pueden llegar a ser los intereses netos: 0.3, o 0.2 desde 2027.
@@ -685,6 +815,30 @@ type AnnualReturnItem struct {
 	ReducesNetTaxProfit bool `json:"reduces_net_tax_profit"`
 }
 
+// AnnualReturnLatePayment: AnnualReturnLatePayment.
+type AnnualReturnLatePayment struct {
+	// El día en que venció la anual (AAAA-MM-DD).
+	DueDate string `json:"due_date"`
+	// El payment_date que mandó.
+	PaymentDate string `json:"payment_date"`
+	// El impuesto que falta pagar; en una complementaria, la diferencia contra lo ya pagado.
+	Amount float64 `json:"amount"`
+	// INPC del mes anterior al del pago entre el del mes anterior al del vencimiento, al diezmilésimo y nunca menor que 1 (artículo 17-A del CFF). Si ese INPC no se ha publicado, el último publicado.
+	InflationFactor float64 `json:"inflation_factor"`
+	// La actualización de amount.
+	InflationAdjustment float64 `json:"inflation_adjustment"`
+	// Los meses o fracciones de retraso, hasta 60 (cinco años).
+	Months int64 `json:"months"`
+	// La suma de las tasas de cada mes: 0.0147 hasta 2025 y 0.0207 desde 2026 (artículo 21 del CFF y Ley de Ingresos).
+	SurchargeRate float64 `json:"surcharge_rate"`
+	// Los recargos sobre el monto actualizado.
+	Surcharges float64 `json:"surcharges"`
+	// amount más la actualización y los recargos.
+	Total float64 `json:"total"`
+	// En una complementaria, lo que le devolvieron o compensó de más. No está en total: sus recargos corren desde el día de esa devolución (artículo 22 del CFF).
+	RefundToReturn float64 `json:"refund_to_return"`
+}
+
 // AnnualReturnLimit78b: AnnualReturnLimit78b.
 type AnnualReturnLimit78b struct {
 	// Las deducciones del año más las pendientes de años anteriores.
@@ -711,7 +865,7 @@ type AnnualReturnLimit78bPendingDeduction struct {
 	Amount float64 `json:"amount"`
 	// AAAA-MM de su última actualización.
 	UpdatedTo string `json:"updated_to"`
-	// El factor de actualización hasta junio del año (artículo 57, cuarto párrafo; CFF 17-A), al diezmilésimo y nunca menor que 1; 1 si el año no aplica nada.
+	// El factor de actualización hasta junio del año (artículo 57, cuarto párrafo, o 109, fracción I; CFF 17-A), al diezmilésimo y nunca menor que 1; 1 si el año no aplica nada.
 	Factor float64 `json:"factor"`
 	// amount por factor.
 	UpdatedAmount float64 `json:"updated_amount"`
@@ -749,7 +903,7 @@ type AnnualReturnLossesRow struct {
 	Amount float64 `json:"amount"`
 	// AAAA-MM de su última actualización.
 	UpdatedTo string `json:"updated_to"`
-	// El factor de actualización hasta junio del año (artículo 57, cuarto párrafo; CFF 17-A), al diezmilésimo y nunca menor que 1; 1 si el año no aplica nada.
+	// El factor de actualización hasta junio del año (artículo 57, cuarto párrafo, o 109, fracción I; CFF 17-A), al diezmilésimo y nunca menor que 1; 1 si el año no aplica nada.
 	Factor float64 `json:"factor"`
 	// amount por factor.
 	UpdatedAmount float64 `json:"updated_amount"`
@@ -793,10 +947,22 @@ type AnnualReturnNextYear struct {
 	Losses []AnnualReturnNextYearLoss `json:"losses"`
 	// Las deducciones pendientes del artículo 78-B.
 	PendingDeductions []AnnualReturnNextYearPendingDeduction `json:"pending_deductions"`
+	// El ISR del extranjero dentro del límite que queda por acreditar, hasta diez ejercicios.
+	ForeignTax []AnnualReturnNextYearForeignTaxItem `json:"foreign_tax"`
 	// Lo que queda de los créditos del Título VII.
 	TaxCredits []AnnualReturnNextYearTaxCredit `json:"tax_credits"`
 	// El ISR causado del año, para el tope del 10% de los créditos de los artículos 189, 190 y 203 del año siguiente.
 	PriorYearIncomeTax float64 `json:"prior_year_income_tax"`
+}
+
+// AnnualReturnNextYearForeignTaxItem: AnnualReturnNextYearForeignTaxItem.
+type AnnualReturnNextYearForeignTaxItem struct {
+	// El ejercicio en que nació.
+	Year int64 `json:"year"`
+	// Lo que queda por aplicar, actualizado hasta updated_to.
+	Amount float64 `json:"amount"`
+	// AAAA-MM de su última actualización.
+	UpdatedTo string `json:"updated_to"`
 }
 
 // AnnualReturnNextYearLoss: AnnualReturnNextYearLoss.
@@ -995,13 +1161,13 @@ type AnnualReturnTaxIncentives struct {
 
 // AnnualReturnTaxIncentivesAdditionalDeductions: Deducciones adicionales aplicadas antes de la PTU.
 type AnnualReturnTaxIncentivesAdditionalDeductions struct {
-	// Hasta cuánto se aplican: los ingresos acumulables menos las deducciones autorizadas (0 si no hay utilidad).
+	// Hasta cuánto se aplican las de Plan México (training, innovation): los ingresos acumulables menos las deducciones autorizadas y las demás de esta lista, que no tienen tope (0 si no queda diferencia).
 	Cap float64 `json:"cap"`
 	// Total en la moneda del comprobante (Total).
 	Total float64 `json:"total"`
 	// Lo restado de la utilidad antes de la PTU.
 	Applied float64 `json:"applied"`
-	// Lo que no cupo; no pasa a otros ejercicios.
+	// Lo de Plan México que no cupo en cap; no pasa a otros ejercicios.
 	NotApplied float64 `json:"not_applied"`
 	// Cada deducción adicional capturada.
 	Rows []AnnualReturnTaxIncentivesAdditionalDeductionsRow `json:"rows"`
@@ -1129,6 +1295,8 @@ type ApplyAdvanceParams struct {
 	Customer StringOr[InvoiceCreateCustomer] `json:"customer,omitzero"`
 	// Conceptos (Conceptos), al menos uno.
 	Items []InvoiceCreateItem `json:"items"`
+	// true: los conceptos con product y sin unit_price toman el precio del cliente (su lista de precios o la de su grupo, a esa cantidad) y su descuento, como en la app. Por omisión false: el precio del catálogo. No va en lotes ni en facturas recurrentes.
+	UsePriceList *bool `json:"use_price_list,omitempty"`
 	// I ingreso (por omisión; con global, factura global) o T traslado. Notas de crédito: POST /v1/credit_notes. Pagos: POST /v1/payments.
 	//
 	// Valores: I, T.
@@ -1169,7 +1337,7 @@ type ApplyAdvanceParams struct {
 	ComercioExterior *InvoiceCreateComercioExterior `json:"comercio_exterior,omitempty"`
 	// Factura global a público en general (InformacionGlobal): periodicidad, meses y año.
 	Global *InvoiceCreateGlobal `json:"global,omitempty"`
-	// Uso del CFDI (UsoCFDI), clave de c_UsoCFDI. Por omisión G03, o S01 con régimen 616.
+	// Uso del CFDI (UsoCFDI), clave de c_UsoCFDI. Por omisión G03, o S01 si el régimen del cliente no lo admite, como 605 y 616.
 	Use *string `json:"use,omitempty"`
 	// Forma de pago (FormaPago), clave de c_FormaPago: 01 efectivo, 03 transferencia, 04 tarjeta de crédito, 28 débito, 99 por definir… Obligatoria con PUE; con PPD es 99.
 	PaymentForm *string `json:"payment_form,omitempty"`
@@ -2327,7 +2495,7 @@ type AttendanceSite struct {
 	RoundMode *string `json:"round_mode,omitempty"`
 	// Las tolerancias y el redondeo que aplican ahí: los suyos, si no los de la empresa.
 	CalculationRules AttendanceSiteCalculationRules `json:"calculation_rules"`
-	// El enlace de su checador (tableta), o null si no tiene.
+	// El enlace de su checador (tableta), o null si no tiene o si quien creó la llave no puede editar Nómina.
 	KioskURL *string `json:"kiosk_url,omitempty"`
 	// true si está archivado.
 	Archived bool `json:"archived"`
@@ -2535,7 +2703,7 @@ type BalancePlanTimbres struct {
 	ResetsOn string `json:"resets_on"`
 }
 
-// BankImport: Los depósitos que se agregaron.
+// BankImport: Los depósitos que se agregaron (data) y los retiros (withdrawals).
 type BankImport struct {
 	// Qué tipo de objeto es («invoice», «customer»…).
 	Object string `json:"object"`
@@ -2547,6 +2715,12 @@ type BankImport struct {
 	Added int64 `json:"added"`
 	// Cuántos ya estaban (se omitieron).
 	Duplicates int64 `json:"duplicates"`
+	// Cuántos retiros se agregaron.
+	WithdrawalsAdded int64 `json:"withdrawals_added"`
+	// Cuántos retiros ya estaban y se omitieron.
+	WithdrawalsDuplicates int64 `json:"withdrawals_duplicates"`
+	// Los retiros que se agregaron (bwd_…): se ven y se registran en /v1/accounting/bank_movements.
+	Withdrawals []string `json:"withdrawals"`
 	// Los depósitos agregados.
 	Data []BankTransaction `json:"data"`
 }
@@ -3109,6 +3283,16 @@ type CancelSalesOrderParams struct {
 	Reason *string `json:"reason,omitempty"`
 }
 
+// CancelSatInvoiceParams: los campos de «Cancelar una factura que timbró otro proveedor».
+type CancelSatInvoiceParams struct {
+	// Motivo (c_MotivoCancelacion): 01 con errores y ya hay una que la sustituye (substitution), 02 con errores sin sustituirla, 03 no se hizo la operación, 04 una venta de una factura global que se facturó a nombre del cliente.
+	//
+	// Valores: 01, 02, 03, 04.
+	Motive *string `json:"motive,omitempty"`
+	// Con motive 01, la factura que la sustituye: su inv_…, su sat_… o su UUID.
+	Substitution *string `json:"substitution,omitempty"`
+}
+
 // CancelSatRetentionParams: los campos de «Cancelar una constancia de retenciones emitida».
 type CancelSatRetentionParams struct {
 	// Motivo de cancelación (c_MotivoCancelacion): 01 con errores con relación (lleva substitution), 02 con errores sin relación (por omisión), 03 no se llevó a cabo, 04 solo en una factura global, cuando una venta incluida se facturó a nombre del cliente.
@@ -3257,6 +3441,12 @@ type CarryForwardAnnualReturnParams struct {
 	Issuer *string `json:"issuer,omitempty"`
 }
 
+// CarryForwardIndividualAnnualReturnParams: los campos de «Llevar las pérdidas de una persona física al año siguiente».
+type CarryForwardIndividualAnnualReturnParams struct {
+	// El emisor; por omisión, el de la llave.
+	Issuer *string `json:"issuer,omitempty"`
+}
+
 // CashFlow: El estado de flujos de efectivo (NIF B-2, método indirecto) del mes o de enero al mes, leído de la balanza: cada cuenta va a operación, inversión o financiamiento por su código agrupador.
 type CashFlow struct {
 	// Qué tipo de objeto es («invoice», «customer»…).
@@ -3287,6 +3477,270 @@ type CashFlow struct {
 	CashEnd float64 `json:"cash_end"`
 	// cash_end − (cash_beginning + net_change): 0 cuando la balanza cuadra.
 	Difference float64 `json:"difference"`
+}
+
+// CashFlowAnnualReturn: El borrador de la declaración anual de una persona moral del sector primario (622), un coordinado (624) o una cooperativa de producción (620), con flujo de efectivo.
+type CashFlowAnnualReturn struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor.
+	Issuer string `json:"issuer"`
+	// El ejercicio.
+	Year int64 `json:"year"`
+	// primary_sector (régimen 622, artículo 74), transport_coordinator (624, artículos 72 y 73) o production_cooperative (620, artículos 194 y 195).
+	//
+	// Valores: primary_sector, transport_coordinator, production_cooperative.
+	Activity string `json:"activity"`
+	// Hasta qué mes van las cifras: 12 en un año cerrado; en el año en curso, el mes actual o el de through_month.
+	ThroughMonth int64 `json:"through_month"`
+	// true si el ejercicio no está completo (through_month menor a 12): es una estimación de enero a ese mes, no la anual.
+	Estimated bool `json:"estimated"`
+	// Los ingresos cobrados en el año, sin IVA, con other_income.
+	Income float64 `json:"income"`
+	// 622: los ingresos exentos, 20 UMA anuales por socio hasta 200 (artículo 74, décimo primer párrafo).
+	ExemptIncome float64 `json:"exempt_income"`
+	// 622: hasta dónde llega la exención con sus socios.
+	ExemptionLimit float64 `json:"exemption_limit"`
+	// Las deducciones autorizadas pagadas en el año, con las inversiones.
+	Deductions float64 `json:"deductions"`
+	// 622: la parte de las deducciones de los ingresos exentos, que no se resta (reglas 3.8.1 y 3.8.2 de la RMF).
+	ExemptIncomeDeductions float64 `json:"exempt_income_deductions"`
+	// La deducción de inversiones.
+	Investments CashFlowAnnualReturnInvestments `json:"investments"`
+	// Lo que se dedujo sin requisitos fiscales, por la Resolución de Facilidades Administrativas 2026.
+	UnreceiptedDeduction float64 `json:"unreceipted_deduction"`
+	// 622: la facilidad de la regla 1.2; null si no la capturó.
+	PrimarySectorUnreceipted *CashFlowAnnualReturnPrimarySectorUnreceipted `json:"primary_sector_unreceipted,omitempty"`
+	// 624: la facilidad de las reglas 2.2, 3.3 y 4.2; null si no la capturó.
+	TransportUnreceipted *CashFlowAnnualReturnTransportUnreceipted `json:"transport_unreceipted,omitempty"`
+	// La utilidad fiscal: ingresos gravados menos deducciones, no menos de cero (artículo 109).
+	TaxProfit float64 `json:"tax_profit"`
+	// La pérdida fiscal del año, con la PTU pagada sumada (artículo 109).
+	Loss float64 `json:"loss"`
+	// La pérdida de este año actualizada al último mes del ejercicio, lista para el siguiente.
+	NewLoss *CashFlowAnnualReturnNewLoss `json:"new_loss,omitempty"`
+	// La PTU pagada en el año.
+	ProfitSharingPaid float64 `json:"profit_sharing_paid"`
+	// Las pérdidas de años anteriores aplicadas.
+	PriorLossesApplied float64 `json:"prior_losses_applied"`
+	// Cada pérdida capturada, actualizada y aplicada (artículo 109).
+	PriorLosses []CashFlowAnnualReturnPriorLoss `json:"prior_losses"`
+	// La utilidad gravable: tax_profit menos la PTU y las pérdidas.
+	TaxableProfit float64 `json:"taxable_profit"`
+	// false si el ISR no se calcula: en una cooperativa es de cada socio (artículo 194), o cumple por sus integrantes y sus partes no suman 100. Las cifras de ISR van en 0.
+	IncomeTaxDetermined bool `json:"income_tax_determined"`
+	// El ISR antes de la reducción: 30%, o la suma del de sus integrantes.
+	IncomeTaxBeforeReduction float64 `json:"income_tax_before_reduction"`
+	// 622: la reducción del 30% del ISR (artículo 74, párrafos décimo segundo a décimo cuarto).
+	Reduction float64 `json:"reduction"`
+	// 622: hasta qué ingresos llega la reducción, 423 UMA anuales o 4,230 en una sociedad de productores.
+	ReductionIncomeLimit float64 `json:"reduction_income_limit"`
+	// El ISR del ejercicio.
+	IncomeTax float64 `json:"income_tax"`
+	// Con files_for_members, el ISR de cada integrante (artículos 72 y 74, fracción II).
+	Members []CashFlowAnnualReturnMember `json:"members"`
+	// Los estímulos de diésel y peajes acreditados contra income_tax (artículo 20, apartado A de la LIF 2026).
+	TaxIncentives float64 `json:"tax_incentives"`
+	// Los pagos provisionales de ISR del año.
+	ProvisionalPayments float64 `json:"provisional_payments"`
+	// El ISR que le retuvieron.
+	Withholdings float64 `json:"withholdings"`
+	// income_tax menos estímulos, pagos provisionales y retenciones: positivo a cargo, negativo a favor.
+	Balance float64 `json:"balance"`
+	// AAAA-MM-DD en que vence: marzo, o abril si todos sus integrantes son personas físicas y cumple por ellos. null en una cooperativa.
+	DueDate *string `json:"due_date,omitempty"`
+	// El cálculo renglón por renglón.
+	Lines []CashFlowAnnualReturnLine `json:"lines"`
+	// Avisos: datos que faltan, topes aplicados y requisitos que revisar.
+	Warnings []string `json:"warnings"`
+	// Lo capturado con POST /v1/accounting/cash_flow_annual_returns/{year}; null en lo que no se capturó.
+	Captured CashFlowAnnualReturnCaptured `json:"captured"`
+}
+
+// CashFlowAnnualReturnCaptured: Lo capturado con POST /v1/accounting/cash_flow_annual_returns/{year}; null en lo que no se capturó.
+type CashFlowAnnualReturnCaptured struct {
+	// Los socios capturados.
+	MembersCount *int64 `json:"members_count,omitempty"`
+	// true si es ejido o comunidad.
+	Ejido bool `json:"ejido"`
+	// true si es sociedad o asociación de productores.
+	ProducersAssociation bool `json:"producers_association"`
+	// true si cumple por cuenta de sus integrantes.
+	FilesForMembers bool `json:"files_for_members"`
+	// true si marcó que todos son personas físicas.
+	AllMembersIndividuals bool `json:"all_members_individuals"`
+	// Los integrantes capturados.
+	Members []CashFlowAnnualReturnCapturedMember `json:"members"`
+	// Los ingresos sin CFDI.
+	OtherIncome *float64 `json:"other_income,omitempty"`
+	// Las deducciones sin CFDI.
+	OtherDeductions *float64 `json:"other_deductions,omitempty"`
+	// Los ingresos que no son de la actividad.
+	UnrelatedIncome *float64 `json:"unrelated_income,omitempty"`
+	// Las deducciones de esos ingresos.
+	UnrelatedDeductions *float64 `json:"unrelated_deductions,omitempty"`
+	// La PTU capturada.
+	ProfitSharingPaid *float64 `json:"profit_sharing_paid,omitempty"`
+	// Los pagos provisionales capturados.
+	ProvisionalPayments *float64 `json:"provisional_payments,omitempty"`
+	// 624: los gastos sin requisitos fiscales.
+	TransportUnreceiptedExpenses *float64 `json:"transport_unreceipted_expenses,omitempty"`
+	// 624: los pagos provisionales del 16%.
+	TransportUnreceiptedPayments *float64 `json:"transport_unreceipted_payments,omitempty"`
+	// 622: la mano de obra de eventuales del campo.
+	CasualFieldLabor *float64 `json:"casual_field_labor,omitempty"`
+	// 622: la alimentación de ganado.
+	LivestockFeed *float64 `json:"livestock_feed,omitempty"`
+	// 622: los gastos menores.
+	MinorExpenses *float64 `json:"minor_expenses,omitempty"`
+	// 622: el porcentaje de gastos menores del año pasado.
+	PriorMinorExpensesShare *float64 `json:"prior_minor_expenses_share,omitempty"`
+	// El estímulo de diésel en maquinaria.
+	DieselMachinery *float64 `json:"diesel_machinery,omitempty"`
+	// El estímulo de diésel en transporte.
+	DieselTransport *float64 `json:"diesel_transport,omitempty"`
+	// Los peajes pagados.
+	Tolls *float64 `json:"tolls,omitempty"`
+	// Las pérdidas capturadas.
+	Losses []CashFlowAnnualReturnCapturedLoss `json:"losses"`
+}
+
+// CashFlowAnnualReturnCapturedLoss: CashFlowAnnualReturnCapturedLoss.
+type CashFlowAnnualReturnCapturedLoss struct {
+	// El ejercicio en que nació.
+	Year int64 `json:"year"`
+	// Lo que queda por aplicar, actualizado hasta updated_to.
+	Amount float64 `json:"amount"`
+	// AAAA-MM de su última actualización.
+	UpdatedTo string `json:"updated_to"`
+}
+
+// CashFlowAnnualReturnCapturedMember: CashFlowAnnualReturnCapturedMember.
+type CashFlowAnnualReturnCapturedMember struct {
+	// Su nombre, si lo capturó.
+	Name *string `json:"name,omitempty"`
+	// Persona física o moral.
+	//
+	// Valores: individual, legal_entity.
+	Type string `json:"type"`
+	// Su parte de la utilidad, en porcentaje.
+	Share float64 `json:"share"`
+	// 624: true si eligió la tasa máxima de la tarifa (artículo 72, fracción II).
+	MaximumRate bool `json:"maximum_rate"`
+}
+
+// CashFlowAnnualReturnInvestments: La deducción de inversiones.
+type CashFlowAnnualReturnInvestments struct {
+	// Las inversiones que van en deductions.
+	Amount float64 `json:"amount"`
+	// 622: true si se restan completas como gasto, por no pasar del límite de ingresos de la reducción (artículo 74, fracción II, último párrafo).
+	Expensed bool `json:"expensed"`
+}
+
+// CashFlowAnnualReturnLine: CashFlowAnnualReturnLine.
+type CashFlowAnnualReturnLine struct {
+	// El archivo .key en base64 (puede traer el prefijo data:).
+	//
+	// Valores: income, exempt_income, deductions, exempt_income_deductions, unreceipted_deduction, tax_profit, profit_sharing, prior_losses_applied, taxable_profit, income_tax_before_reduction, reduction, tax_incentives, provisional_payments, withholdings.
+	Key string `json:"key"`
+	// Concepto del pago (ConceptoPago), c_TipoContribuyenteSujetoRetencion.
+	Concept string `json:"concept"`
+	// Lo que se resta va negativo.
+	Amount float64 `json:"amount"`
+	// El artículo o la regla.
+	LegalBasis string `json:"legal_basis"`
+}
+
+// CashFlowAnnualReturnMember: CashFlowAnnualReturnMember.
+type CashFlowAnnualReturnMember struct {
+	// Su nombre, si lo capturó.
+	Name *string `json:"name,omitempty"`
+	// Persona física o moral.
+	//
+	// Valores: individual, legal_entity.
+	Type string `json:"type"`
+	// Su parte de la utilidad, en porcentaje.
+	Share float64 `json:"share"`
+	// 624: true si eligió la tasa máxima de la tarifa (artículo 72, fracción II).
+	MaximumRate bool `json:"maximum_rate"`
+	// Su parte de la utilidad gravable.
+	TaxableProfit float64 `json:"taxable_profit"`
+	// Su ISR antes de la reducción.
+	IncomeTaxBeforeReduction float64 `json:"income_tax_before_reduction"`
+	// 622: su reducción.
+	Reduction float64 `json:"reduction"`
+	// Su ISR.
+	IncomeTax float64 `json:"income_tax"`
+}
+
+// CashFlowAnnualReturnNewLoss: CashFlowAnnualReturnNewLoss.
+type CashFlowAnnualReturnNewLoss struct {
+	// El ejercicio en que nació.
+	Year int64 `json:"year"`
+	// Lo que queda por aplicar, actualizado hasta updated_to.
+	Amount float64 `json:"amount"`
+	// AAAA-MM de su última actualización.
+	UpdatedTo string `json:"updated_to"`
+}
+
+// CashFlowAnnualReturnPrimarySectorUnreceipted: CashFlowAnnualReturnPrimarySectorUnreceipted.
+type CashFlowAnnualReturnPrimarySectorUnreceipted struct {
+	// Lo capturado de los tres conceptos.
+	Expenses float64 `json:"expenses"`
+	// El 10% de los ingresos propios, hasta $800,000.
+	Limit float64 `json:"limit"`
+	// Lo que se dedujo.
+	Deducted float64 `json:"deducted"`
+	// De deducted, los gastos menores.
+	DeductedMinorExpenses float64 `json:"deducted_minor_expenses"`
+	// De deducted, la mano de obra de eventuales y la alimentación de ganado.
+	DeductedLaborAndFeed float64 `json:"deducted_labor_and_feed"`
+}
+
+// CashFlowAnnualReturnPriorLoss: CashFlowAnnualReturnPriorLoss.
+type CashFlowAnnualReturnPriorLoss struct {
+	// El ejercicio en que nació.
+	Year int64 `json:"year"`
+	// Lo que quedaba, actualizado hasta updated_to.
+	Amount float64 `json:"amount"`
+	// AAAA-MM de su última actualización.
+	UpdatedTo string `json:"updated_to"`
+	// El factor de actualización hasta junio del año (artículo 57, cuarto párrafo, o 109, fracción I; CFF 17-A), al diezmilésimo y nunca menor que 1; 1 si el año no aplica nada.
+	Factor float64 `json:"factor"`
+	// amount por factor.
+	UpdatedAmount float64 `json:"updated_amount"`
+	// Lo aplicado este año.
+	Applied float64 `json:"applied"`
+	// Lo que queda para los años siguientes.
+	Remaining float64 `json:"remaining"`
+	// AAAA-MM hasta el que está remaining.
+	RemainingUpdatedTo string `json:"remaining_updated_to"`
+	// El último ejercicio en que se puede aplicar.
+	LastYear int64 `json:"last_year"`
+	// true si pasó su plazo: se perdió.
+	Expired bool `json:"expired"`
+	// true si algún INPC aún no se publica.
+	Estimated bool `json:"estimated"`
+}
+
+// CashFlowAnnualReturnTransportUnreceipted: CashFlowAnnualReturnTransportUnreceipted.
+type CashFlowAnnualReturnTransportUnreceipted struct {
+	// Los gastos capturados.
+	Expenses float64 `json:"expenses"`
+	// El 8% de los ingresos propios, hasta $1,000,000.
+	Limit float64 `json:"limit"`
+	// Lo que se dedujo.
+	Deducted float64 `json:"deducted"`
+	// El ISR definitivo del 16%, que no se acredita ni se deduce.
+	IncomeTax float64 `json:"income_tax"`
+	// Los estímulos de la LIF acreditados contra ese 16%.
+	TaxIncentives float64 `json:"tax_incentives"`
+	// Los pagos provisionales de ese 16%.
+	ProvisionalPayments float64 `json:"provisional_payments"`
+	// Lo que falta pagar de ese 16% (negativo si pagó de más). Va aparte del balance del ISR.
+	Balance float64 `json:"balance"`
 }
 
 // CashFlowFinancing: Actividades de financiamiento: préstamos bancarios, dividendos, aportaciones y capital.
@@ -3327,7 +3781,7 @@ type CashFlowInvestingLine struct {
 
 // CashFlowOperating: Actividades de operación.
 type CashFlowOperating struct {
-	// Lo que se suma porque no salió efectivo: depreciación (171), deterioro (172) y amortización (183).
+	// Lo que se suma porque no salió efectivo: depreciación (171), deterioro (172) y amortización (183); y los intereses (701, 702) y el resultado de vender activos (703, 704), que van en su actividad.
 	NonCash []CashFlowOperatingNonCashItem `json:"non_cash"`
 	// El cambio en clientes, inventarios, proveedores, impuestos y demás cuentas de operación.
 	WorkingCapital []CashFlowOperatingWorkingCapitalItem `json:"working_capital"`
@@ -3373,7 +3827,7 @@ type CashForecast struct {
 	StartingBalance *CashForecastStartingBalance `json:"starting_balance,omitempty"`
 	// Lo menos que quiere tener; cada semana debajo trae un aviso. 0 si no lo dio.
 	MinimumBalance float64 `json:"minimum_balance"`
-	// El saldo de sus últimos estados de cuenta en Conciliación (60 días), solo como sugerencia; null sin ellos.
+	// El saldo de sus últimos estados de cuenta en Conciliación (60 días), solo como sugerencia; null sin ellos o si quien creó la llave no puede ver los movimientos del banco.
 	SuggestedStartingBalance *CashForecastSuggestedStartingBalance `json:"suggested_starting_balance,omitempty"`
 	// El escenario con que se calculó: el de los parámetros de la consulta.
 	Scenario CashForecastScenario `json:"scenario"`
@@ -3929,13 +4383,13 @@ type ClimateSurveyResults struct {
 	Answered int64 `json:"answered"`
 	// Cuántas respuestas hacen falta para mostrar resultados (5).
 	MinGroup int64 `json:"min_group"`
-	// true con menos de min_group respuestas: no se muestra nada, para que no se distinga lo que contestó cada quien.
+	// true mientras la encuesta sigue abierta o con menos de min_group respuestas: no se muestra nada, para que no se distinga lo que contestó cada quien.
 	Hidden bool `json:"hidden"`
 	// La calificación final, por categoría y por dominio (Guías II y III).
 	Nom035 *ClimateSurveyResultsNom035 `json:"nom035,omitempty"`
 	// Encuesta de clima: cada pregunta.
 	Climate []ClimateSurveyResultsClimateItem `json:"climate,omitempty"`
-	// Guía I: cuántos dijeron «Sí» (los nombres, en traumatic_events).
+	// Guía I: cuántos dijeron «Sí» (los nombres, en traumatic_events); null si la encuesta no la lleva o, si quien creó la llave no puede editar Nómina, hasta que se cierra con min_group respuestas o más.
 	Traumatic *ClimateSurveyResultsTraumatic `json:"traumatic,omitempty"`
 }
 
@@ -3969,7 +4423,7 @@ type ClimateSurveyResultsNom035 struct {
 	Domains []ClimateSurveyResultsNom035Domain `json:"domains"`
 	// Cada departamento con min_group respuestas o más.
 	Departments []ClimateSurveyResultsNom035Department `json:"departments"`
-	// Departamentos con menos de min_group respuestas, que no se muestran.
+	// Departamentos que no se muestran: con menos de min_group respuestas, o los que harían deducir por resta lo que contestaron los demás.
 	HiddenDepartments int64 `json:"hidden_departments"`
 }
 
@@ -4643,14 +5097,14 @@ type CompanyReportYear struct {
 	PaidShare *float64 `json:"paid_share,omitempty"`
 	// Días promedio de la factura al pago.
 	DaysToPay *float64 `json:"days_to_pay,omitempty"`
-	// Nómina que timbró: lo que percibieron sus trabajadores, antes de deducciones.
-	PayrollPaid float64 `json:"payroll_paid"`
+	// Nómina que timbró: lo que percibieron sus trabajadores, antes de deducciones. null si quien pregunta no tiene permiso de ver Nómina.
+	PayrollPaid *float64 `json:"payroll_paid,omitempty"`
 	// Sueldos que recibió de sus patrones (recibos de nómina a su RFC), antes de deducciones: lo que gana una persona física asalariada.
 	PayrollReceived float64 `json:"payroll_received"`
 	// Lo que de verdad recibió de esos sueldos: el total de los recibos, después del ISR retenido y las deducciones.
 	PayrollReceivedNet float64 `json:"payroll_received_net"`
-	// Ingresos menos gastos y nómina.
-	Profit float64 `json:"profit"`
+	// Ingresos menos gastos y nómina. null si payroll_paid es null.
+	Profit *float64 `json:"profit,omitempty"`
 	// Lo que queda, por ciento de ingresos.
 	Margin *float64 `json:"margin,omitempty"`
 }
@@ -4851,7 +5305,7 @@ type ComparativeStatementsIncomeStatementYearToDateSectionTotal struct {
 type CompareSuaCedulaParams struct {
 	// El emisor (iss_…). Por omisión, su único emisor.
 	Issuer *string `json:"issuer,omitempty"`
-	// La cédula de determinación de cuotas del mes (la mensual, del IMSS) en PDF como la imprimió el SUA, en base64; hasta 10 MB.
+	// La cédula de determinación de cuotas del mes (la mensual, del IMSS) en PDF como la imprimió el SUA, en base64. El cuerpo de la solicitud llega a 10 MB: hasta unos 7 MB de archivo.
 	File string `json:"file"`
 }
 
@@ -5457,7 +5911,7 @@ type CreateAdvanceParams struct {
 	Issuer *string `json:"issuer,omitempty"`
 	// El cliente (Receptor): el id de uno de su catálogo (cus_…) o sus datos. Obligatorio salvo en un traslado (type T), cuyo receptor es el propio emisor.
 	Customer StringOr[CreateAdvanceParamsCustomer] `json:"customer"`
-	// Uso del CFDI (UsoCFDI), clave de c_UsoCFDI. Por omisión G03, o S01 con régimen 616.
+	// Uso del CFDI (UsoCFDI), clave de c_UsoCFDI. Por omisión G03, o S01 si el régimen del cliente no lo admite, como 605 y 616.
 	Use *string `json:"use,omitempty"`
 	// Lo que pagó el cliente, con IVA incluido.
 	Amount float64 `json:"amount"`
@@ -5629,27 +6083,31 @@ type CreateAttendanceSiteParams struct {
 	RoundMode *string `json:"round_mode,omitempty"`
 }
 
-// CreateBankTransactionsParams: los campos de «Mandar depósitos».
+// CreateBankTransactionsParams: los campos de «Mandar movimientos de banco».
 type CreateBankTransactionsParams struct {
 	// Emisor (iss_…). Si la llave tiene un solo emisor o la cuenta tiene uno solo, puede omitirse.
 	Issuer *string `json:"issuer,omitempty"`
 	// La cuenta (CLABE o número; se guardan sus últimos 4 dígitos).
 	Account *string `json:"account,omitempty"`
-	// Los depósitos, hasta 1,000 por solicitud.
+	// Los movimientos, hasta 1,000 por solicitud.
 	Transactions []CreateBankTransactionsParamsTransaction `json:"transactions"`
 }
 
 // CreateBankTransactionsParamsTransaction: CreateBankTransactionsParamsTransaction.
 type CreateBankTransactionsParamsTransaction struct {
-	// El día del depósito (AAAA-MM-DD).
+	// El día del movimiento (AAAA-MM-DD).
 	Date string `json:"date"`
-	// Lo depositado, en pesos. Los retiros no se mandan.
+	// El importe, en pesos y siempre positivo.
 	Amount float64 `json:"amount"`
+	// deposit (por omisión) o withdrawal: un retiro, que va a los movimientos de banco de la contabilidad (GET /v1/accounting/bank_movements).
+	//
+	// Valores: deposit, withdrawal.
+	Direction *string `json:"direction,omitempty"`
 	// El concepto del banco, como viene (SPEI, nombre del ordenante…).
 	Description string `json:"description"`
 	// La referencia o clave de rastreo.
 	Reference *string `json:"reference,omitempty"`
-	// El RFC de quien depositó, si lo sabe (ayuda a sugerir la factura).
+	// El RFC de quien depositó, si lo sabe (ayuda a sugerir la factura); en un retiro, el de quien lo recibió.
 	PayerTaxID *string `json:"payer_tax_id,omitempty"`
 }
 
@@ -6035,7 +6493,7 @@ type CreateCustomerParams struct {
 	Zip string `json:"zip"`
 	// Correo del cliente (varios separados por comas), a donde van sus facturas con send_email.
 	Email *string `json:"email,omitempty"`
-	// Uso del CFDI (UsoCFDI), clave de c_UsoCFDI. Por omisión G03, o S01 con régimen 616.
+	// Uso del CFDI (UsoCFDI), clave de c_UsoCFDI. Por omisión G03, o S01 si el régimen del cliente no lo admite, como 605 y 616.
 	Use *string `json:"use,omitempty"`
 	// Si es extranjero: su país de residencia (ResidenciaFiscal, c_Pais) y su número de registro tributario (NumRegIdTrib), con el RFC genérico XEXX010101000.
 	Foreign *CreateCustomerParamsForeign `json:"foreign,omitempty"`
@@ -6049,6 +6507,8 @@ type CreateCustomerParams struct {
 	IEPSTaxpayer *bool `json:"ieps_taxpayer,omitempty"`
 	// Sus días de crédito: sus facturas vencen estos días después de su fecha (due_date, cobranza); null: los de su grupo o los de la empresa.
 	CreditDays *int64 `json:"credit_days,omitempty"`
+	// Su límite de crédito, en pesos: la app avisa al pasarlo y el punto de venta no le fía más; POST /v1/invoices no lo revisa. null: sin límite.
+	CreditLimit *float64 `json:"credit_limit,omitempty"`
 	// Días que vale una cotización nueva para este cliente (valid_until); null: los de su grupo o los de la empresa (Ajustes › Horarios).
 	QuoteValidDays *int64 `json:"quote_valid_days,omitempty"`
 	// Sus condiciones de pago («Crédito a 30 días»): las facturas nuevas en la app empiezan con ellas; null: las de la empresa. POST /v1/invoices no las pone solas: mándelas en payment_terms.
@@ -6145,6 +6605,102 @@ type CreateEmployeeDeductionParams struct {
 	EndDate *string `json:"end_date,omitempty"`
 	// Solo pension: también se descuenta del aguinaldo, la PTU y el finiquito (por omisión, true).
 	Extraordinary *bool `json:"extraordinary,omitempty"`
+}
+
+// CreateEmployeeImportParams: los campos de «Importar empleados».
+type CreateEmployeeImportParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Los empleados, con los campos de POST /v1/employees (sin end_date ni exit_reason).
+	Employees []CreateEmployeeImportParamsEmployee `json:"employees"`
+	// true: a quien ya existe (mismo RFC o CURP) le cambia los campos que mande; false: lo deja como está.
+	UpdateExisting *bool `json:"update_existing,omitempty"`
+	// true: deja por presentar el alta ante el IMSS de cada empleado nuevo, como POST /v1/employees. Por omisión false: el personal que viene de otro sistema ya está dado de alta.
+	RecordImssAlta *bool `json:"record_imss_alta,omitempty"`
+	// El día de los vacation_balance_days; por omisión, hoy.
+	VacationAsOf *string `json:"vacation_as_of,omitempty"`
+}
+
+// CreateEmployeeImportParamsEmployee: CreateEmployeeImportParamsEmployee.
+type CreateEmployeeImportParamsEmployee struct {
+	// Nombre completo del empleado, como en su constancia de situación fiscal.
+	Name string `json:"name"`
+	// RFC (Rfc), 12 caracteres una persona moral y 13 una física.
+	TaxID string `json:"tax_id"`
+	// CURP, 18 caracteres.
+	CURP string `json:"curp"`
+	// Número de seguridad social (NumSeguridadSocial), 11 dígitos.
+	SocialSecurityNumber string `json:"social_security_number"`
+	// Código postal del domicilio fiscal, 5 dígitos, como en la constancia de situación fiscal. El de un emisor es el lugar de expedición (LugarExpedicion) de sus comprobantes.
+	Zip string `json:"zip"`
+	// Correo del empleado, a donde van sus recibos con send_email.
+	Email *string `json:"email,omitempty"`
+	// Fecha de inicio de la relación laboral (FechaInicioRelLaboral), AAAA-MM-DD.
+	StartDate string `json:"start_date"`
+	// Salario diario.
+	DailySalary float64 `json:"daily_salary"`
+	// Salario diario integrado (SalarioDiarioIntegrado): no menor al salario diario.
+	IntegratedDailySalary float64 `json:"integrated_daily_salary"`
+	// Días de aguinaldo al año: al menos 15 (LFT art. 87), que es el valor por omisión.
+	AguinaldoDays *float64 `json:"aguinaldo_days,omitempty"`
+	// Prima vacacional como fracción del salario de sus vacaciones: al menos 0.25 (LFT art. 80), el valor por omisión.
+	VacationPremium *float64 `json:"vacation_premium,omitempty"`
+	// Vales de despensa al mes (percepción 029), por los días pagados de cada recibo ordinario: exentos como previsión social con el límite del artículo 93 de la LISR. 0 por omisión.
+	PantryVouchers *float64 `json:"pantry_vouchers,omitempty"`
+	// Fondo de ahorro: fracción del sueldo de cada recibo que aporta la empresa y el trabajador por igual, hasta 0.13 (LISR art. 27 fr. XI). Va como percepción 005 y como deducciones 004 (claves FAT y FAE) de ambas aportaciones. 0 por omisión.
+	SavingsFundRate *float64 `json:"savings_fund_rate,omitempty"`
+	// Tipo de contrato (TipoContrato), c_TipoContrato. Por omisión 01, por tiempo indeterminado.
+	//
+	// Valores: 01, 02, 03, 04, 05, 06, 07, 08.
+	ContractType *string `json:"contract_type,omitempty"`
+	// Tipo de jornada (TipoJornada), c_TipoJornada. Por omisión 01, diurna.
+	WorkdayType *string `json:"workday_type,omitempty"`
+	// Periodicidad del pago (PeriodicidadPago): 02 semanal, 03 catorcenal, 04 quincenal (por omisión), 05 mensual.
+	Periodicity *string `json:"periodicity,omitempty"`
+	// Clase de riesgo del puesto ante el IMSS (RiesgoPuesto), 1 a 5. Por omisión 1.
+	RiskClass *string `json:"risk_class,omitempty"`
+	// Entidad federativa donde trabaja (ClaveEntFed): JAL, CMX, NLE…
+	State string `json:"state"`
+	// true si trabaja en la zona libre de la frontera norte (salario mínimo de frontera).
+	BorderZone *bool `json:"border_zone,omitempty"`
+	// true si es sindicalizado (Sindicalizado).
+	Unionized *bool `json:"unionized,omitempty"`
+	// Departamento (Departamento).
+	Department *string `json:"department,omitempty"`
+	// Puesto (Puesto).
+	Position *string `json:"position,omitempty"`
+	// CLABE de 18 dígitos de la cuenta del empleado: a donde le paga el archivo para el banco (POST /v1/payroll_bank_files).
+	CLABE *string `json:"clabe,omitempty"`
+	// Nombre(s), como en su CURP. Con first_surname y second_surname, los archivos del IMSS (IDSE y SUA) escriben el nombre en sus tres partes; sin ellos, Fiscalisto lo separa con la CURP.
+	GivenNames *string `json:"given_names,omitempty"`
+	// Primer apellido, como en su CURP.
+	FirstSurname *string `json:"first_surname,omitempty"`
+	// Segundo apellido (vacío si tiene uno).
+	SecondSurname *string `json:"second_surname,omitempty"`
+	// Tipo de trabajador del IMSS: 1 permanente, 2 eventual de la ciudad, 3 eventual de la construcción, 4 eventual del campo. Por omisión 1.
+	//
+	// Valores: 1, 2, 3, 4.
+	ImssWorkerType *string `json:"imss_worker_type,omitempty"`
+	// Tipo de salario del IMSS: 0 fijo, 1 variable, 2 mixto. Por omisión 0.
+	//
+	// Valores: 0, 1, 2.
+	ImssSalaryType *string `json:"imss_salary_type,omitempty"`
+	// Semana o jornada reducida: 0 normal, 1 a 5 los días que trabaja a la semana, 6 jornada de menos de 8 horas. Por omisión 0.
+	//
+	// Valores: 0, 1, 2, 3, 4, 5, 6.
+	ImssReducedWeek *string `json:"imss_reduced_week,omitempty"`
+	// Unidad de medicina familiar (UMF) del IMSS, opcional.
+	FamilyMedicineUnit *string `json:"family_medicine_unit,omitempty"`
+	// Registro patronal del IMSS al que pertenece el empleado (11 caracteres). Si se omite o es null, usa el registro patronal principal del emisor.
+	EmployerRegistration *string `json:"employer_registration,omitempty"`
+	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
+	Metadata map[string]string `json:"metadata,omitempty"`
+	// Su número de empleado; sin él, el que ya tenía o el siguiente disponible.
+	Number *string `json:"number,omitempty"`
+	// Días de vacaciones de años cumplidos que tenía pendientes en vacation_as_of.
+	VacationBalanceDays *float64 `json:"vacation_balance_days,omitempty"`
+	// Si no es el record_imss_alta de la importación.
+	RecordImssAlta *bool `json:"record_imss_alta,omitempty"`
 }
 
 // CreateEmployeeParams: los campos de «Crear un empleado».
@@ -6305,7 +6861,7 @@ type CreateExpenseItemParams struct {
 	ForeignAmount *float64 `json:"foreign_amount,omitempty"`
 	// La moneda (USD, EUR…).
 	ForeignCurrency *string `json:"foreign_currency,omitempty"`
-	// En alimentos, cuántas personas comieron: el tope es por persona.
+	// En alimentos, cuántas personas comieron; en hospedaje, cuántas noches ampara, y en auto, cuántos días: el tope es por cada una.
 	People *int64 `json:"people,omitempty"`
 	// Cómo se pagó: tarjeta_empresa (no se le reembolsa), tarjeta_propia, efectivo, transferencia u otro.
 	//
@@ -6441,9 +6997,9 @@ type CreateExtraordinaryPayrollReceiptParams struct {
 	//
 	// Valores: lower, art96, art174.
 	ISRMethod *string `json:"isr_method,omitempty"`
-	// finiquito: resignation (renuncia, común acuerdo o fin de contrato, por omisión; prima de antigüedad solo con 15 años o más), dismissal (despido sin causa: suma 3 meses de salario integrado y la prima de antigüedad), justified_dismissal (despido por una causa del art. 47 de la LFT: sin indemnización, con prima de antigüedad), worker_rescission (el trabajador rescinde por una causa del art. 51: 3 meses, 20 días por año y prima de antigüedad) o death (fallecimiento: prima de antigüedad a sus beneficiarios, sin importar los años).
+	// finiquito: resignation (renuncia, común acuerdo o fin de contrato, por omisión; prima de antigüedad solo con 15 años o más), dismissal (despido sin causa: suma 3 meses de salario integrado y la prima de antigüedad), justified_dismissal (despido por una causa del art. 47 de la LFT: sin indemnización, con prima de antigüedad), worker_rescission (el trabajador rescinde por una causa del art. 51: 3 meses, 20 días por año y prima de antigüedad), business_closure (la empresa o el establecimiento cierra o termina sus trabajos, art. 434: 3 meses y prima de antigüedad, art. 436), workforce_reduction (reducción de personal por maquinaria o procedimientos nuevos, art. 439: 4 meses, 20 días por año y prima de antigüedad), disability (incapacidad que no viene del trabajo, art. 54: 1 mes de salario y 12 días por año, sin importar los años) o death (fallecimiento: prima de antigüedad a sus beneficiarios, sin importar los años).
 	//
-	// Valores: resignation, dismissal, justified_dismissal, worker_rescission, death.
+	// Valores: resignation, dismissal, justified_dismissal, worker_rescission, business_closure, workforce_reduction, disability, death.
 	ExitReason *string `json:"exit_reason,omitempty"`
 	// finiquito con dismissal: incluye 20 días por año de servicio (LFT art. 50 fr. II), cuando el patrón no lo reinstala; si el tipo de contrato del empleado es por obra o tiempo determinado (02, 03), la indemnización de la fr. I (la mitad del tiempo servido si fue menos de un año; 6 meses más 20 días por año siguiente).
 	TwentyDaysPerYear *bool `json:"twenty_days_per_year,omitempty"`
@@ -6451,6 +7007,8 @@ type CreateExtraordinaryPayrollReceiptParams struct {
 	VacationDaysTaken *float64 `json:"vacation_days_taken,omitempty"`
 	// finiquito: los días de vacaciones de años de servicio cumplidos que no disfrutó ni han prescrito; se pagan con su prima vacacional. Por omisión, pending_days de sus vacaciones.
 	VacationDaysOwed *float64 `json:"vacation_days_owed,omitempty"`
+	// aguinaldo y finiquito: lo que el empleado gana en comisiones por día, en promedio del último año (LFT art. 289); se suma a su salario diario en todo el cálculo. Por omisión, el promedio de las comisiones (028) de sus recibos timbrados; 0 las deja fuera.
+	DailyCommissions *float64 `json:"daily_commissions,omitempty"`
 	// true para mandar el PDF y el XML por correo al timbrar, con el diseño de Fiscalisto. Por omisión no se envía. A un cliente con «Enviar al timbrar: Nunca» no se le envía aunque sea true: warnings lo dice y POST /v1/invoices/{id}/send sí se la manda.
 	SendEmail *bool `json:"send_email,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
@@ -6477,12 +7035,52 @@ type CreateFixedAssetParams struct {
 	InUseSince *string `json:"in_use_since,omitempty"`
 }
 
+// CreateForeignSupplierParams: los campos de «Crear un proveedor extranjero».
+type CreateForeignSupplierParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// Su número de identificación fiscal en su país.
+	TaxNumber string `json:"tax_number"`
+	// Su nombre o razón social.
+	Name string `json:"name"`
+	// Su país de residencia fiscal, con la clave de tres letras de la DIOT (USA, IRL…); ZZZ para otro.
+	Country string `json:"country"`
+	// Su jurisdicción fiscal. Solo con country ZZZ, que la pide.
+	Jurisdiction *string `json:"jurisdiction,omitempty"`
+	// El tipo de operación de la DIOT: goods_sale (02, enajenación de bienes), professional_services (03, servicios profesionales) o import (07, importación de bienes o servicios).
+	//
+	// Valores: goods_sale, professional_services, import.
+	Operation string `json:"operation"`
+	// Su RFC en México, si está inscrito.
+	RFC *string `json:"rfc,omitempty"`
+	// true: plataforma de servicios digitales inscrita en el RFC, que cobra el IVA en su comprobante (artículo 18-D de la Ley del IVA); pide rfc. Las de la lista del SAT quedan en true por su RFC.
+	DigitalServices *bool `json:"digital_services,omitempty"`
+	// El número de cuenta de su catálogo en que se registran sus operaciones; null: Gastos sin categoría.
+	Account *string `json:"account,omitempty"`
+}
+
 // CreateFxRevaluationParams: los campos de «Registrar la revaluación cambiaria de un mes».
 type CreateFxRevaluationParams struct {
 	// El emisor (iss_…). Por omisión, su único emisor.
 	Issuer *string `json:"issuer,omitempty"`
 	// El tipo de cambio de cierre (pesos por unidad) de cada moneda que aparece en currencies, por ejemplo {"USD": 18.2915}. Por lo general, el FIX que trae closing_rate.
 	Rates map[string]any `json:"rates"`
+}
+
+// CreateGlobalInvoiceParams: los campos de «Generar una factura global».
+type CreateGlobalInvoiceParams struct {
+	// El emisor (iss_…) que vendió. Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// Un día del periodo (AAAA-MM-DD), ya terminado: Fiscalisto toma el día, la semana (de lunes a domingo, sin salir del mes) o el mes al que pertenece, según `periodicity`.
+	PeriodStart string `json:"period_start"`
+	// c_Periodicidad: 01 diaria, 02 semanal o 04 mensual. Por omisión, la de la autofactura del emisor (`global_periodicity`).
+	//
+	// Valores: 01, 02, 04.
+	Periodicity *string `json:"periodicity,omitempty"`
+	// La moneda de los tickets, si el periodo tiene varias: cada una va en su propia factura global. Por omisión MXN, o la que haya.
+	Currency *string `json:"currency,omitempty"`
+	// La sucursal (brn_…) que la expide, o null la Matriz. Las ventas con IVA 8% de una sucursal en la región fronteriza van en una factura global propia, con el código postal de esa sucursal; todas las demás, en la de la Matriz. Por omisión, la primera pendiente: primero la de la Matriz.
+	Branch *string `json:"branch,omitempty"`
 }
 
 // CreateIdseSubmissionParams: los campos de «Enviar movimientos directamente al IDSE».
@@ -6569,7 +7167,7 @@ type CreateInvoiceBatchParams struct {
 	Invoices []CreateInvoiceBatchParamsInvoice `json:"invoices"`
 }
 
-// CreateInvoiceBatchParamsInvoice: Una factura del lote: el cuerpo de POST /v1/invoices, sin issuer, type, global ni metadata (el lote es de un emisor y de facturas de ingreso), con su reference.
+// CreateInvoiceBatchParamsInvoice: Una factura del lote: el cuerpo de POST /v1/invoices, sin issuer, type ni global (el lote es de un emisor y de facturas de ingreso), con su reference. Su metadata queda en la factura timbrada y vuelve en sus eventos.
 type CreateInvoiceBatchParamsInvoice struct {
 	// Emisor (iss_…). Si la llave tiene un solo emisor o la cuenta tiene uno solo, puede omitirse.
 	Issuer *string `json:"issuer,omitempty"`
@@ -6583,6 +7181,8 @@ type CreateInvoiceBatchParamsInvoice struct {
 	Customer StringOr[InvoiceCreateCustomer] `json:"customer,omitzero"`
 	// Conceptos (Conceptos), al menos uno.
 	Items []InvoiceCreateItem `json:"items"`
+	// true: los conceptos con product y sin unit_price toman el precio del cliente (su lista de precios o la de su grupo, a esa cantidad) y su descuento, como en la app. Por omisión false: el precio del catálogo. No va en lotes ni en facturas recurrentes.
+	UsePriceList *bool `json:"use_price_list,omitempty"`
 	// I ingreso (por omisión; con global, factura global) o T traslado. Notas de crédito: POST /v1/credit_notes. Pagos: POST /v1/payments.
 	//
 	// Valores: I, T.
@@ -6623,7 +7223,7 @@ type CreateInvoiceBatchParamsInvoice struct {
 	ComercioExterior *InvoiceCreateComercioExterior `json:"comercio_exterior,omitempty"`
 	// Factura global a público en general (InformacionGlobal): periodicidad, meses y año.
 	Global *InvoiceCreateGlobal `json:"global,omitempty"`
-	// Uso del CFDI (UsoCFDI), clave de c_UsoCFDI. Por omisión G03, o S01 con régimen 616.
+	// Uso del CFDI (UsoCFDI), clave de c_UsoCFDI. Por omisión G03, o S01 si el régimen del cliente no lo admite, como 605 y 616.
 	Use *string `json:"use,omitempty"`
 	// Forma de pago (FormaPago), clave de c_FormaPago: 01 efectivo, 03 transferencia, 04 tarjeta de crédito, 28 débito, 99 por definir… Obligatoria con PUE; con PPD es 99.
 	PaymentForm *string `json:"payment_form,omitempty"`
@@ -6749,7 +7349,7 @@ type CreateIssuerParamsEmployerRegistration struct {
 	Label *string `json:"label,omitempty"`
 	// Guía de 5 dígitos de su subdelegación del IMSS.
 	ImssGuide *string `json:"imss_guide,omitempty"`
-	// Prima de riesgo de trabajo de este registro (como fracción).
+	// Prima de riesgo de trabajo de este registro, como fracción: 0.5% es 0.005. De 0.005 a 0.15.
 	RiskPremium *float64 `json:"risk_premium,omitempty"`
 	// true si es el registro patronal principal del emisor.
 	IsDefault *bool `json:"is_default,omitempty"`
@@ -6889,6 +7489,32 @@ type CreateManualEntryParamsLine struct {
 	CFDITaxID *string `json:"cfdi_tax_id,omitempty"`
 }
 
+// CreateMaterialityDossierParams: los campos de «Armar el expediente de materialidad».
+type CreateMaterialityDossierParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// El RFC del proveedor.
+	SupplierTaxID string `json:"supplier_tax_id"`
+	// Desde qué día (incluido), por la fecha de las facturas.
+	From string `json:"from"`
+	// Hasta qué día (incluido).
+	To string `json:"to"`
+}
+
+// CreateMaterialityEvidenceRequestParams: los campos de «Pedir evidencia a un proveedor».
+type CreateMaterialityEvidenceRequestParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// El RFC del proveedor que emitió las facturas.
+	SupplierTaxID string `json:"supplier_tax_id"`
+	// Los UUID de las facturas recibidas (ingresos) de ese proveedor, los de GET /v1/materiality_invoices.
+	Invoices []string `json:"invoices"`
+	// Qué se le pide: contract (contrato), delivery (entregables o recepción), photo (fotos) o payment (comprobante de pago).
+	Kinds []string `json:"kinds"`
+	// Un mensaje para el proveedor.
+	Note *string `json:"note,omitempty"`
+}
+
 // CreateOrdersFromRequisitionsParams: los campos de «Hacer órdenes de compra de requisiciones».
 type CreateOrdersFromRequisitionsParams struct {
 	// Las requisiciones (prq_…) por atender, de un mismo emisor.
@@ -6935,6 +7561,8 @@ type CreatePaymentParams struct {
 	ExchangeRate *float64 `json:"exchange_rate,omitempty"`
 	// Serie (Serie), hasta 25 caracteres. Cada serie lleva sus propios folios.
 	Series *string `json:"series,omitempty"`
+	// El complemento de pago que este sustituye (inv_… o su UUID): se timbra el corregido relacionado 04, con su parcialidad y el saldo de antes, y después se cancela el anterior con motivo 01.
+	Replaces *string `json:"replaces,omitempty"`
 	// Las facturas que paga (DoctoRelacionado).
 	Documents []CreatePaymentParamsDocument `json:"documents"`
 	// true para mandar el PDF y el XML por correo al timbrar, con el diseño de Fiscalisto. Por omisión no se envía. A un cliente con «Enviar al timbrar: Nunca» no se le envía aunque sea true: warnings lo dice y POST /v1/invoices/{id}/send sí se la manda.
@@ -7037,11 +7665,11 @@ type CreatePayrollApprovalParamsReceipt struct {
 	Absences *int64 `json:"absences,omitempty"`
 	// Días de incapacidad que expidió el IMSS en el periodo, de 0 a 31.
 	DisabilityDays *int64 `json:"disability_days,omitempty"`
-	// Incidencias del periodo, como en Nómina › Emitir recibos: horas extra, domingos, descansos y festivos trabajados, vacaciones, premios y comisiones. Fiscalisto calcula sus importes, su parte exenta y el ISR con el sueldo.
+	// Incidencias del periodo, como en Nómina › Emitir recibos: horas extra, domingos, descansos y festivos trabajados, vacaciones, incapacidad que paga la empresa, retroactivo, premios y comisiones. Fiscalisto calcula sus importes, su parte exenta y el ISR con el sueldo.
 	Incidents *CreatePayrollApprovalParamsReceiptIncidents `json:"incidents,omitempty"`
 }
 
-// CreatePayrollApprovalParamsReceiptIncidents: Incidencias del periodo, como en Nómina › Emitir recibos: horas extra, domingos, descansos y festivos trabajados, vacaciones, premios y comisiones. Fiscalisto calcula sus importes, su parte exenta y el ISR con el sueldo.
+// CreatePayrollApprovalParamsReceiptIncidents: Incidencias del periodo, como en Nómina › Emitir recibos: horas extra, domingos, descansos y festivos trabajados, vacaciones, incapacidad que paga la empresa, retroactivo, premios y comisiones. Fiscalisto calcula sus importes, su parte exenta y el ISR con el sueldo.
 type CreatePayrollApprovalParamsReceiptIncidents struct {
 	// Horas extra dobles (pagadas al doble), horas completas: hasta 9 por semana en 2026 y 2027, 10 en 2028, 11 en 2029 y 12 desde 2030 (LFT arts. 66 y transitorio cuarto del decreto DOF 01-05-2026). Exentas la mitad, hasta 5 UMA por semana; todas si gana el salario mínimo (LISR art. 93 fr. I).
 	DoubleHours *int64 `json:"double_hours,omitempty"`
@@ -7091,7 +7719,7 @@ type CreatePayrollApprovalParamsReceiptIncidentsDisabilityPay struct {
 type CreatePayrollApprovalParamsReceiptIncidentsRetroactive struct {
 	// Día desde el que rige el aumento (YYYY-MM-DD), antes del periodo y hasta un año antes.
 	From string `json:"from"`
-	// Salario diario que tenía el empleado antes del aumento. El de ahora es el del empleado: cámbielo antes con PATCH /v1/employees/{id}.
+	// Salario diario que tenía el empleado antes del aumento. El de ahora es el del empleado: cámbielo antes con POST /v1/employees/{id}.
 	PreviousSalary float64 `json:"previous_salary"`
 	// Días que se pagaron con el salario anterior desde from. Si no lo manda, los de los periodos ya pagados desde ese día.
 	Days *float64 `json:"days,omitempty"`
@@ -7127,7 +7755,7 @@ type CreatePayrollBatchParams struct {
 	Period *CreatePayrollBatchParamsPeriod `json:"period,omitempty"`
 	// Mandar a cada empleado su recibo por correo (a los que tienen correo). Solo con receipts.
 	SendEmail *bool `json:"send_email,omitempty"`
-	// Los recibos que Fiscalisto calcula: un empleado (emp_…) en cada uno, como en POST /v1/payroll_receipts.
+	// Los recibos que Fiscalisto calcula: un empleado (emp_…) en cada uno, con sus días e incidencias, como en POST /v1/payroll_receipts.
 	Receipts []CreatePayrollBatchParamsReceipt `json:"receipts,omitempty"`
 	// Los recibos que calculó su sistema de nómina, timbrados tal cual. En lugar de receipts.
 	ExternalReceipts []CreatePayrollBatchParamsExternalReceipt `json:"external_receipts,omitempty"`
@@ -7153,19 +7781,19 @@ type CreatePayrollBatchParamsExternalReceipt struct {
 	Absences *float64 `json:"absences,omitempty"`
 	// Días de incapacidad del periodo, aunque los pague el IMSS. Solo se imprimen en el PDF; no van en el XML (el nodo Incapacidades es solo con la percepción 014 o la deducción 006: use disabilities).
 	DisabilityDays *float64 `json:"disability_days,omitempty"`
-	// El patrón (Emisor del complemento): registro patronal y CURP si es persona física.
+	// Datos del patrón en el complemento (Emisor).
 	Employer *ExternalPayrollReceiptCreateEmployer `json:"employer,omitempty"`
 	// El empleado (Receptor y Nomina/Receptor) con los datos de su sistema de nómina; no usa ni cambia los empleados de Fiscalisto.
 	Employee ExternalPayrollReceiptCreateEmployee `json:"employee"`
-	// Percepciones (Percepcion): sueldo y demás, gravado y exento.
+	// Percepciones, tal como se timbran.
 	Perceptions []ExternalPayrollReceiptCreatePerception `json:"perceptions,omitempty"`
 	// SeparacionIndemnizacion: con las percepciones 022, 023 o 025.
 	Separation *ExternalPayrollReceiptCreateSeparation `json:"separation,omitempty"`
 	// JubilacionPensionRetiro: con las percepciones 039 o 044.
 	Retirement *ExternalPayrollReceiptCreateRetirement `json:"retirement,omitempty"`
-	// Deducciones (Deduccion): ISR, cuotas IMSS y demás.
+	// Deducciones, tal como se timbran.
 	Deductions []ExternalPayrollReceiptCreateDeduction `json:"deductions,omitempty"`
-	// Otros pagos (OtroPago): subsidio para el empleo.
+	// Otros pagos (OtrosPagos), tal como se timbran.
 	OtherPayments []ExternalPayrollReceiptCreateOtherPayment `json:"other_payments,omitempty"`
 	// Incapacidades: con la percepción 014 o la deducción 006.
 	Disabilities []ExternalPayrollReceiptCreateDisability `json:"disabilities,omitempty"`
@@ -7175,7 +7803,7 @@ type CreatePayrollBatchParamsExternalReceipt struct {
 	References *ExternalPayrollReceiptCreateReferences `json:"references,omitempty"`
 	// El recibo vigente (inv_… o UUID) que este sustituye: relación 04 y se cancela con motivo 01.
 	Replaces *string `json:"replaces,omitempty"`
-	// true para mandar el PDF y el XML por correo al timbrar, con el diseño de Fiscalisto. Por omisión no se envía. A un cliente con «Enviar al timbrar: Nunca» no se le envía aunque sea true: warnings lo dice y POST /v1/invoices/{id}/send sí se la manda.
+	// true manda el recibo a employee.email al timbrarse.
 	SendEmail *bool `json:"send_email,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
 	Metadata map[string]string `json:"metadata,omitempty"`
@@ -7205,10 +7833,68 @@ type CreatePayrollBatchParamsReceipt struct {
 	Absences *int64 `json:"absences,omitempty"`
 	// Días de incapacidad que expidió el IMSS en el periodo, de 0 a 31: no se pagan (salen de days) y no causan cuotas obreras del IMSS (LSS art. 31 fr. IV).
 	DisabilityDays *int64 `json:"disability_days,omitempty"`
+	// Incidencias del periodo, como en Nómina › Emitir recibos: horas extra, domingos, descansos y festivos trabajados, vacaciones, incapacidad que paga la empresa, retroactivo, premios y comisiones. Fiscalisto calcula sus importes, su parte exenta y el ISR con el sueldo.
+	Incidents *CreatePayrollBatchParamsReceiptIncidents `json:"incidents,omitempty"`
 	// Mandarle su recibo por correo; sin él, lo que diga send_email del lote. Con true el empleado debe tener correo.
 	SendEmail *bool `json:"send_email,omitempty"`
 	// Su identificador de este recibo, hasta 100 caracteres.
 	Reference *string `json:"reference,omitempty"`
+}
+
+// CreatePayrollBatchParamsReceiptIncidents: Incidencias del periodo, como en Nómina › Emitir recibos: horas extra, domingos, descansos y festivos trabajados, vacaciones, incapacidad que paga la empresa, retroactivo, premios y comisiones. Fiscalisto calcula sus importes, su parte exenta y el ISR con el sueldo.
+type CreatePayrollBatchParamsReceiptIncidents struct {
+	// Horas extra dobles (pagadas al doble), horas completas: hasta 9 por semana en 2026 y 2027, 10 en 2028, 11 en 2029 y 12 desde 2030 (LFT arts. 66 y transitorio cuarto del decreto DOF 01-05-2026). Exentas la mitad, hasta 5 UMA por semana; todas si gana el salario mínimo (LISR art. 93 fr. I).
+	DoubleHours *int64 `json:"double_hours,omitempty"`
+	// Horas extra triples, las que pasan de las dobles de la semana (LFT art. 68). Gravadas.
+	TripleHours *int64 `json:"triple_hours,omitempty"`
+	// Días en que se trabajaron las horas extra (nodo HorasExtra); uno por cada 3 horas si no lo manda.
+	OvertimeDays *int64 `json:"overtime_days,omitempty"`
+	// Domingos trabajados: prima dominical del 25% del salario diario por cada uno (LFT art. 71), exenta hasta 1 UMA por domingo.
+	Sundays *int64 `json:"sundays,omitempty"`
+	// Días de descanso semanal que trabajó sin descansar otro en su lugar: salario doble por cada uno además del día (LFT art. 73). Exentos con las horas extra: la mitad, hasta 5 UMA por semana entre ambos; todo si gana el salario mínimo (LISR art. 93 fr. I).
+	RestDaysWorked *int64 `json:"rest_days_worked,omitempty"`
+	// Días de descanso obligatorio que trabajó (1 de enero, 1 de mayo, 16 de septiembre, 25 de diciembre, los lunes del art. 74 y la jornada electoral): salario doble por cada uno además del día (LFT art. 75), exento como rest_days_worked.
+	HolidaysWorked *int64 `json:"holidays_worked,omitempty"`
+	// Días de vacaciones que disfrutó en el periodo (se pagan como sueldo dentro de days): su prima vacacional con el porcentaje del empleado, exenta hasta 15 UMA en el año.
+	VacationDays *float64 `json:"vacation_days,omitempty"`
+	// Si la empresa paga los disability_days del recibo: percepción 014 con su nodo Incapacidad. Exenta como previsión social con el límite de 7 UMA al año (art. 93 de la LISR); la de un riesgo de trabajo, toda.
+	DisabilityPay *CreatePayrollBatchParamsReceiptIncidentsDisabilityPay `json:"disability_pay,omitempty"`
+	// Retroactivo de un aumento: la diferencia de salario de los días ya pagados con el anterior, como percepción 001 (clave RET) gravada, que paga ISR con el sueldo del periodo (art. 96 de la LISR). Las cuotas IMSS de la diferencia las cubre la modificación de salario con su fecha en el SUA; el recibo no retiene la parte del trabajador (art. 38 de la LSS).
+	Retroactive *CreatePayrollBatchParamsReceiptIncidentsRetroactive `json:"retroactive,omitempty"`
+	// Premios, comisiones y bonos del periodo, gravados.
+	Bonuses []CreatePayrollBatchParamsReceiptIncidentsBonus `json:"bonuses,omitempty"`
+}
+
+// CreatePayrollBatchParamsReceiptIncidentsBonus: CreatePayrollBatchParamsReceiptIncidentsBonus.
+type CreatePayrollBatchParamsReceiptIncidentsBonus struct {
+	// 010 premio de puntualidad, 049 premio de asistencia, 028 comisiones, 038 otro bono (c_TipoPercepcion).
+	//
+	// Valores: 010, 049, 028, 038.
+	Type string `json:"type"`
+	// Importe.
+	Amount float64 `json:"amount"`
+	// Concepto del pago (ConceptoPago), c_TipoContribuyenteSujetoRetencion.
+	Concept *string `json:"concept,omitempty"`
+}
+
+// CreatePayrollBatchParamsReceiptIncidentsDisabilityPay: Si la empresa paga los disability_days del recibo: percepción 014 con su nodo Incapacidad. Exenta como previsión social con el límite de 7 UMA al año (art. 93 de la LISR); la de un riesgo de trabajo, toda.
+type CreatePayrollBatchParamsReceiptIncidentsDisabilityPay struct {
+	// Tipo de incapacidad (c_TipoIncapacidad): 01 riesgo de trabajo, 02 enfermedad general, 03 maternidad, 04 licencia por cuidados médicos de hijos con cáncer.
+	//
+	// Valores: 01, 02, 03, 04.
+	Type string `json:"type"`
+	// Lo que paga la empresa de cada día de incapacidad, como fracción del salario diario: 1 todo; 0.4 lo que completa el 60% que paga el IMSS.
+	Rate float64 `json:"rate"`
+}
+
+// CreatePayrollBatchParamsReceiptIncidentsRetroactive: Retroactivo de un aumento: la diferencia de salario de los días ya pagados con el anterior, como percepción 001 (clave RET) gravada, que paga ISR con el sueldo del periodo (art. 96 de la LISR). Las cuotas IMSS de la diferencia las cubre la modificación de salario con su fecha en el SUA; el recibo no retiene la parte del trabajador (art. 38 de la LSS).
+type CreatePayrollBatchParamsReceiptIncidentsRetroactive struct {
+	// Día desde el que rige el aumento (YYYY-MM-DD), antes del periodo y hasta un año antes.
+	From string `json:"from"`
+	// Salario diario que tenía el empleado antes del aumento. El de ahora es el del empleado: cámbielo antes con POST /v1/employees/{id}.
+	PreviousSalary float64 `json:"previous_salary"`
+	// Días que se pagaron con el salario anterior desde from. Si no lo manda, los de los periodos ya pagados desde ese día.
+	Days *float64 `json:"days,omitempty"`
 }
 
 // CreatePayrollBatchParamsReceiptPeriod: Su periodo de pago (FechaInicialPago, FechaFinalPago y FechaPago), si no es el del lote (period).
@@ -7263,7 +7949,7 @@ type CreatePayrollReceiptParams struct {
 	Absences *int64 `json:"absences,omitempty"`
 	// Días de incapacidad que expidió el IMSS en el periodo, de 0 a 31: no se pagan (salen de days) y no causan cuotas obreras del IMSS (LSS art. 31 fr. IV).
 	DisabilityDays *int64 `json:"disability_days,omitempty"`
-	// Incidencias del periodo, como en Nómina › Emitir recibos: horas extra, domingos, descansos y festivos trabajados, vacaciones, premios y comisiones. Fiscalisto calcula sus importes, su parte exenta y el ISR con el sueldo.
+	// Incidencias del periodo, como en Nómina › Emitir recibos: horas extra, domingos, descansos y festivos trabajados, vacaciones, incapacidad que paga la empresa, retroactivo, premios y comisiones. Fiscalisto calcula sus importes, su parte exenta y el ISR con el sueldo.
 	Incidents *CreatePayrollReceiptParamsIncidents `json:"incidents,omitempty"`
 	// El recibo vigente (inv_… o UUID) que este corrige, calculado por Fiscalisto para el mismo empleado: el nuevo se calcula con los datos del empleado como están ahora, va relacionado con 04 y el anterior se cancela con motivo 01. Para un recibo que calculó su sistema use POST /v1/payroll_receipts/external con replaces.
 	Replaces *string `json:"replaces,omitempty"`
@@ -7275,7 +7961,7 @@ type CreatePayrollReceiptParams struct {
 	ConfirmationToken *string `json:"confirmation_token,omitempty"`
 }
 
-// CreatePayrollReceiptParamsIncidents: Incidencias del periodo, como en Nómina › Emitir recibos: horas extra, domingos, descansos y festivos trabajados, vacaciones, premios y comisiones. Fiscalisto calcula sus importes, su parte exenta y el ISR con el sueldo.
+// CreatePayrollReceiptParamsIncidents: Incidencias del periodo, como en Nómina › Emitir recibos: horas extra, domingos, descansos y festivos trabajados, vacaciones, incapacidad que paga la empresa, retroactivo, premios y comisiones. Fiscalisto calcula sus importes, su parte exenta y el ISR con el sueldo.
 type CreatePayrollReceiptParamsIncidents struct {
 	// Horas extra dobles (pagadas al doble), horas completas: hasta 9 por semana en 2026 y 2027, 10 en 2028, 11 en 2029 y 12 desde 2030 (LFT arts. 66 y transitorio cuarto del decreto DOF 01-05-2026). Exentas la mitad, hasta 5 UMA por semana; todas si gana el salario mínimo (LISR art. 93 fr. I).
 	DoubleHours *int64 `json:"double_hours,omitempty"`
@@ -7325,7 +8011,7 @@ type CreatePayrollReceiptParamsIncidentsDisabilityPay struct {
 type CreatePayrollReceiptParamsIncidentsRetroactive struct {
 	// Día desde el que rige el aumento (YYYY-MM-DD), antes del periodo y hasta un año antes.
 	From string `json:"from"`
-	// Salario diario que tenía el empleado antes del aumento. El de ahora es el del empleado: cámbielo antes con PATCH /v1/employees/{id}.
+	// Salario diario que tenía el empleado antes del aumento. El de ahora es el del empleado: cámbielo antes con POST /v1/employees/{id}.
 	PreviousSalary float64 `json:"previous_salary"`
 	// Días que se pagaron con el salario anterior desde from. Si no lo manda, los de los periodos ya pagados desde ese día.
 	Days *float64 `json:"days,omitempty"`
@@ -7445,6 +8131,58 @@ type CreatePosLoyaltyAccountParams struct {
 	InitialPoints *int64 `json:"initial_points,omitempty"`
 }
 
+// CreatePosRegisterParams: los campos de «Crear una caja».
+type CreatePosRegisterParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// Su nombre, único por emisor.
+	Name string `json:"name"`
+	// El giro, con sus ajustes de partida al crearla: `retail` (por omisión), `restaurant`, `boutique`, `services` o `wholesale`.
+	//
+	// Valores: retail, restaurant, boutique, services, wholesale.
+	Preset *string `json:"preset,omitempty"`
+	// Su sucursal (brn_…). `null`: la Matriz.
+	Branch *string `json:"branch,omitempty"`
+	// El almacén (whs_…) del que sale lo que vende, o `null`.
+	Warehouse *string `json:"warehouse,omitempty"`
+	// El corte: `open` (muestra lo esperado), `blind_reveal` (ciego, se muestra al cerrar) o `blind_strict` (ciego: la diferencia solo la ve un supervisor).
+	//
+	// Valores: open, blind_reveal, blind_strict.
+	CloseMode *string `json:"close_mode,omitempty"`
+	// El NIP de cajero: `off`, `optional` o `required`. Con `required`, una llave solo cobra si su persona es cajera de esta caja.
+	//
+	// Valores: off, optional, required.
+	CashierPin *string `json:"cashier_pin,omitempty"`
+	// Las formas de pago que acepta: 01, 03, 04, 08, 28, `store_credit`, `credit` (fiado) y `online_qr`. Reemplazan a las que tenía.
+	PaymentMethods []string `json:"payment_methods,omitempty"`
+	// El fondo inicial que propone al abrir turno, en pesos.
+	DefaultOpeningCash *float64 `json:"default_opening_cash,omitempty"`
+	// La diferencia de corte, en pesos, que no se avisa.
+	VarianceTolerance *float64 `json:"variance_tolerance,omitempty"`
+	// El descuento máximo (%) que da un cajero sin un supervisor.
+	MaxCashierDiscountPct *float64 `json:"max_cashier_discount_pct,omitempty"`
+	// Si acepta propinas.
+	TipsEnabled *bool `json:"tips_enabled,omitempty"`
+	// Si una venta se puede pagar con varias formas.
+	SplitPaymentsEnabled *bool `json:"split_payments_enabled,omitempty"`
+	// Si vende conceptos libres, fuera del catálogo.
+	FreeItemsEnabled *bool `json:"free_items_enabled,omitempty"`
+	// Si permite descuentos por renglón.
+	LineDiscountsEnabled *bool `json:"line_discounts_enabled,omitempty"`
+	// Si permite un descuento a toda la venta.
+	GlobalDiscountsEnabled *bool `json:"global_discounts_enabled,omitempty"`
+	// Si vende fiado.
+	CreditSalesEnabled *bool `json:"credit_sales_enabled,omitempty"`
+	// Si hace apartados.
+	LayawaysEnabled *bool `json:"layaways_enabled,omitempty"`
+	// Si cobra sin internet y sincroniza después (y acepta `sold_at` en POST /v1/pos/sessions/{id}/sales).
+	OfflineEnabled *bool `json:"offline_enabled,omitempty"`
+	// Si manda comandas a la pantalla de cocina.
+	KdsEnabled *bool `json:"kds_enabled,omitempty"`
+	// `false` la desactiva: ya no se abre turno en ella.
+	Active *bool `json:"active,omitempty"`
+}
+
 // CreatePosReturnParams: los campos de «Registrar una devolución».
 type CreatePosReturnParams struct {
 	// El emisor (iss_…). Por omisión, su único emisor.
@@ -7499,6 +8237,8 @@ type CreatePosSaleParams struct {
 	LoyaltyAccountID *string `json:"loyalty_account_id,omitempty"`
 	// Puntos a canjear como descuento.
 	LoyaltyRedeemPoints *int64 `json:"loyalty_redeem_points,omitempty"`
+	// Cuándo se vendió (ISO 8601, o la hora de la Ciudad de México sin zona), para una venta que se cobró sin internet y se manda después: entre la apertura del turno y ahora. Pide una caja con `offline_enabled`, no revisa existencias y no acepta saldo a favor ni canje de puntos. Por omisión, ahora.
+	SoldAt *string `json:"sold_at,omitempty"`
 	// Manda el ticket a este correo con su enlace para facturarlo. En pruebas solo a las personas de su cuenta.
 	ReceiptEmail *string `json:"receipt_email,omitempty"`
 }
@@ -7515,13 +8255,17 @@ type CreatePosSaleParamsGlobalDiscount struct {
 
 // CreatePosSaleParamsItem: CreatePosSaleParamsItem.
 type CreatePosSaleParamsItem struct {
-	// Un producto del catálogo: su descripción, claves, impuestos y precio (o su lista de precios) son los del catálogo.
+	// Un producto (prd_…) del catálogo: su descripción, claves, impuestos y precio (o su lista de precios) son los del catálogo.
+	Product *string `json:"product,omitempty"`
+	// Use `product`. El número interno del producto.
+	//
+	// Deprecated: se conserva por compatibilidad.
 	ProductID *int64 `json:"product_id,omitempty"`
-	// Sin product_id (concepto libre): qué se vende.
+	// Sin `product` (concepto libre): qué se vende.
 	Description *string `json:"description,omitempty"`
 	// Cantidad.
 	Quantity float64 `json:"quantity"`
-	// Sin product_id, o de un producto de precio abierto: el precio unitario, con impuestos salvo que price_includes_tax sea false.
+	// Sin `product`, o de un producto de precio abierto: el precio unitario, con impuestos salvo que price_includes_tax sea false.
 	UnitPrice *float64 `json:"unit_price,omitempty"`
 	// Si unit_price ya trae impuestos. Por omisión true.
 	PriceIncludesTax *bool `json:"price_includes_tax,omitempty"`
@@ -7533,6 +8277,14 @@ type CreatePosSaleParamsItem struct {
 	//
 	// Valores: 0, 0.16, 0.08, exento.
 	IVA *string `json:"iva,omitempty"`
+	// Concepto libre: impuestos locales, como el ISH 3.5% de hospedaje. Un producto lleva los suyos.
+	LocalTaxes []CreatePosSaleParamsItemLocalTax `json:"local_taxes,omitempty"`
+	// Concepto libre: su IEPS, una tasa de c_TasaOCuota como 0.08 o, con `ieps_factor` `Cuota`, pesos por unidad. Un producto lleva el suyo.
+	IEPS *float64 `json:"ieps,omitempty"`
+	// `Tasa` (por omisión) o `Cuota` (pesos por unidad).
+	//
+	// Valores: Tasa, Cuota.
+	IEPSFactor *string `json:"ieps_factor,omitempty"`
 	// Descuento del renglón, en porcentaje.
 	DiscountPct *float64 `json:"discount_pct,omitempty"`
 	// Descuento del renglón, en pesos.
@@ -7543,6 +8295,16 @@ type CreatePosSaleParamsItem struct {
 	ModifierOptionIDs []string `json:"modifier_option_ids,omitempty"`
 	// Nota del renglón (cocina, empaque…).
 	Note *string `json:"note,omitempty"`
+}
+
+// CreatePosSaleParamsItemLocalTax: CreatePosSaleParamsItemLocalTax.
+type CreatePosSaleParamsItemLocalTax struct {
+	// `false`: un traslado local que se suma (el ISH). `true`: una retención local que el cliente resta (el cedular); la factura global, a público en general, no la lleva.
+	Retention bool `json:"retention"`
+	// Su nombre en el CFDI (ImpLocTrasladado o ImpLocRetenido), como «ISH».
+	Name string `json:"name"`
+	// La tasa en porcentaje: 3.5 es 3.5%.
+	Rate float64 `json:"rate"`
 }
 
 // CreatePosSaleParamsPayment: CreatePosSaleParamsPayment.
@@ -7909,6 +8671,8 @@ type CreateQuoteParams struct {
 	Customer json.RawMessage `json:"customer,omitempty"`
 	// Los conceptos, como en POST /v1/invoices.
 	Items []CreateQuoteParamsItem `json:"items"`
+	// true: los conceptos con product y sin unit_price toman el precio del cliente (su lista de precios o la de su grupo, a esa cantidad) y su descuento, como en la app. Por omisión false: el precio del catálogo. No va en lotes ni en facturas recurrentes.
+	UsePriceList *bool `json:"use_price_list,omitempty"`
 	// Moneda, clave ISO 4217 de c_Moneda (MXN, USD, EUR…). Por omisión MXN.
 	Currency *string `json:"currency,omitempty"`
 	// Tipo de cambio a pesos (TipoCambio). Obligatorio si la moneda no es MXN; use el del DOF del día anterior.
@@ -7921,12 +8685,14 @@ type CreateQuoteParams struct {
 	PaymentMethod *string `json:"payment_method,omitempty"`
 	// Con PUE: true si aún no le pagan («Por cobrar» en la app) aunque se pagará este mes.
 	PaidLater *bool `json:"paid_later,omitempty"`
-	// Uso del CFDI (UsoCFDI), clave de c_UsoCFDI. Por omisión G03, o S01 con régimen 616.
+	// Uso del CFDI (UsoCFDI), clave de c_UsoCFDI. Por omisión G03, o S01 si el régimen del cliente no lo admite, como 605 y 616.
 	Use *string `json:"use,omitempty"`
 	// Observaciones que aparecen en el PDF (no van en el XML).
 	Notes *string `json:"notes,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
 	Metadata map[string]string `json:"metadata,omitempty"`
+	// La sucursal que vende (brn_…): su factura sale con su código postal y, si es de la frontera, con su IVA. null u omitido: la Matriz.
+	Branch *string `json:"branch,omitempty"`
 	// Hasta cuándo es válida (AAAA-MM-DD, hasta un año). Por omisión, en 15 días.
 	ValidUntil *string `json:"valid_until,omitempty"`
 	// Condiciones: tiempo de entrega, anticipo, garantía…
@@ -7989,6 +8755,8 @@ type CreateQuoteParamsItem struct {
 	Hydrocarbon *CreateQuoteParamsItemHydrocarbon `json:"hydrocarbon,omitempty"`
 	// Addenda del receptor (Walmart, Soriana…), con sus propios campos.
 	Addenda map[string]string `json:"addenda,omitempty"`
+	// unit_price y discount van con IVA incluido: el concepto suma exactamente cantidad × unit_price − discount, y Fiscalisto calcula el precio sin impuestos y el IVA que van en el CFDI. Con un product que lleva ISH, también lo incluye. No va en un concepto con IEPS.
+	PriceIncludesTax *bool `json:"price_includes_tax,omitempty"`
 }
 
 // CreateQuoteParamsItemHydrocarbon: Complemento de Hidrocarburos y Petrolíferos: obligatorio en cada concepto de diésel (15101505) o gasolina (15101514, 15101515) de una factura o nota de crédito, en litros (LTR).
@@ -8099,6 +8867,8 @@ type CreateRecurringInvoiceParamsInvoice struct {
 	Customer StringOr[InvoiceCreateCustomer] `json:"customer,omitzero"`
 	// Conceptos (Conceptos), al menos uno.
 	Items []InvoiceCreateItem `json:"items"`
+	// true: los conceptos con product y sin unit_price toman el precio del cliente (su lista de precios o la de su grupo, a esa cantidad) y su descuento, como en la app. Por omisión false: el precio del catálogo. No va en lotes ni en facturas recurrentes.
+	UsePriceList *bool `json:"use_price_list,omitempty"`
 	// I ingreso (por omisión; con global, factura global) o T traslado. Notas de crédito: POST /v1/credit_notes. Pagos: POST /v1/payments.
 	//
 	// Valores: I, T.
@@ -8139,7 +8909,7 @@ type CreateRecurringInvoiceParamsInvoice struct {
 	ComercioExterior *InvoiceCreateComercioExterior `json:"comercio_exterior,omitempty"`
 	// Factura global a público en general (InformacionGlobal): periodicidad, meses y año.
 	Global *InvoiceCreateGlobal `json:"global,omitempty"`
-	// Uso del CFDI (UsoCFDI), clave de c_UsoCFDI. Por omisión G03, o S01 con régimen 616.
+	// Uso del CFDI (UsoCFDI), clave de c_UsoCFDI. Por omisión G03, o S01 si el régimen del cliente no lo admite, como 605 y 616.
 	Use *string `json:"use,omitempty"`
 	// Forma de pago (FormaPago), clave de c_FormaPago: 01 efectivo, 03 transferencia, 04 tarjeta de crédito, 28 débito, 99 por definir… Obligatoria con PUE; con PPD es 99.
 	PaymentForm *string `json:"payment_form,omitempty"`
@@ -8523,7 +9293,7 @@ type CreateRetentionBatchParamsRetentionPlatformServiceCommission struct {
 type CreateRetentionBatchParamsRetentionPlatformServiceContribution struct {
 	// Importe.
 	Amount float64 `json:"amount"`
-	// Entidad federativa donde trabaja (ClaveEntFed): JAL, CMX, NLE…
+	// Entidad federativa de la contribución (catRetenciones): 01 Aguascalientes a 32 Zacatecas, en orden alfabético.
 	State string `json:"state"`
 }
 
@@ -8877,7 +9647,7 @@ type CreateRetentionParamsPlatformServiceCommission struct {
 type CreateRetentionParamsPlatformServiceContribution struct {
 	// Importe.
 	Amount float64 `json:"amount"`
-	// Entidad federativa donde trabaja (ClaveEntFed): JAL, CMX, NLE…
+	// Entidad federativa de la contribución (catRetenciones): 01 Aguascalientes a 32 Zacatecas, en orden alfabético.
 	State string `json:"state"`
 }
 
@@ -9077,7 +9847,7 @@ type CreateReviewCycleParamsRules struct {
 	RaterWeights CreateReviewCycleParamsRulesRaterWeights `json:"rater_weights"`
 	// Cuánto pesan los objetivos en el resultado, de 0 a 100; el resto son las competencias.
 	ObjectivesWeight float64 `json:"objectives_weight"`
-	// Compañeros o personas a su cargo con menos respuestas no cuentan, para que no se sepa quién contestó qué.
+	// De 2 a 20. Compañeros o personas a su cargo con menos respuestas no cuentan, para que no se sepa quién contestó qué.
 	AnonymousMin int64 `json:"anonymous_min"`
 	// Los cortes de desempeño de la matriz de 9 cuadros: debajo del primero es bajo, desde el segundo es alto.
 	BoxCuts []float64 `json:"box_cuts"`
@@ -9473,6 +10243,8 @@ type CreateRuleParamsFollowUpActionColumns struct {
 
 // CreateSalesOrderDeliveryParams: los campos de «Registrar una entrega».
 type CreateSalesOrderDeliveryParams struct {
+	// El almacén del que sale (whs_…). Por omisión, el del pedido.
+	Warehouse *string `json:"warehouse,omitempty"`
 	// Cuánto sale de cada concepto. Por omisión, todo lo que falta por entregar.
 	Items []CreateSalesOrderDeliveryParamsItem `json:"items,omitempty"`
 	// Por omisión, hoy.
@@ -9493,6 +10265,18 @@ type CreateSalesOrderDeliveryParamsItem struct {
 	Line int64 `json:"line"`
 	// Cantidad (Cantidad). Por omisión 1.
 	Quantity float64 `json:"quantity"`
+	// De qué lotes sale, por su código; deben sumar quantity. Por omisión, los que caducan o entraron primero.
+	Lots []CreateSalesOrderDeliveryParamsItemLot `json:"lots,omitempty"`
+	// Qué números de serie salen, uno por unidad.
+	Serials []string `json:"serials,omitempty"`
+}
+
+// CreateSalesOrderDeliveryParamsItemLot: CreateSalesOrderDeliveryParamsItemLot.
+type CreateSalesOrderDeliveryParamsItemLot struct {
+	// Lote del medicamento (LoteMedicamento).
+	Lot string `json:"lot"`
+	// Cantidad (Cantidad). Por omisión 1.
+	Quantity float64 `json:"quantity"`
 }
 
 // CreateSalesOrderParams: los campos de «Crear un pedido».
@@ -9509,6 +10293,8 @@ type CreateSalesOrderParams struct {
 	Confirm *bool `json:"confirm,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
 	Metadata map[string]string `json:"metadata,omitempty"`
+	// true: los conceptos con product y sin unit_price toman el precio del cliente (su lista de precios o la de su grupo, a esa cantidad) y su descuento, como en la app. Por omisión false: el precio del catálogo. No va en lotes ni en facturas recurrentes.
+	UsePriceList *bool `json:"use_price_list,omitempty"`
 	// Moneda, clave ISO 4217 de c_Moneda (MXN, USD, EUR…). Por omisión MXN.
 	Currency *string `json:"currency,omitempty"`
 	// Tipo de cambio a pesos (TipoCambio). Obligatorio si la moneda no es MXN; use el del DOF del día anterior.
@@ -9521,7 +10307,7 @@ type CreateSalesOrderParams struct {
 	PaymentMethod *string `json:"payment_method,omitempty"`
 	// Con PUE: true si aún no le pagan («Por cobrar» en la app) aunque se pagará este mes.
 	PaidLater *bool `json:"paid_later,omitempty"`
-	// Uso del CFDI (UsoCFDI), clave de c_UsoCFDI. Por omisión G03, o S01 con régimen 616.
+	// Uso del CFDI (UsoCFDI), clave de c_UsoCFDI. Por omisión G03, o S01 si el régimen del cliente no lo admite, como 605 y 616.
 	Use *string `json:"use,omitempty"`
 	// Observaciones que aparecen en el PDF (no van en el XML).
 	Notes *string `json:"notes,omitempty"`
@@ -9539,6 +10325,10 @@ type CreateSalesOrderParams struct {
 	InvoicePolicy *string `json:"invoice_policy,omitempty"`
 	// Dónde se entrega.
 	ShipTo *string `json:"ship_to,omitempty"`
+	// La sucursal que vende (brn_…): sus facturas salen con su código postal y, si es de la frontera, con su IVA. null u omitido: la Matriz.
+	Branch *string `json:"branch,omitempty"`
+	// El almacén del que sale (whs_…): ahí se aparta lo pedido al confirmarlo. null u omitido: el de su sucursal.
+	Warehouse *string `json:"warehouse,omitempty"`
 	// Condiciones del pedido.
 	Terms *string `json:"terms,omitempty"`
 	// Nota interna (su cliente no la ve).
@@ -9625,6 +10415,8 @@ type CreateSalesOrderParamsItem struct {
 	Hydrocarbon *CreateSalesOrderParamsItemHydrocarbon `json:"hydrocarbon,omitempty"`
 	// Addenda del receptor (Walmart, Soriana…), con sus propios campos.
 	Addenda map[string]string `json:"addenda,omitempty"`
+	// unit_price y discount van con IVA incluido: el concepto suma exactamente cantidad × unit_price − discount, y Fiscalisto calcula el precio sin impuestos y el IVA que van en el CFDI. Con un product que lleva ISH, también lo incluye. No va en un concepto con IEPS.
+	PriceIncludesTax *bool `json:"price_includes_tax,omitempty"`
 }
 
 // CreateSalesOrderParamsItemHydrocarbon: Complemento de Hidrocarburos y Petrolíferos: obligatorio en cada concepto de diésel (15101505) o gasolina (15101514, 15101515) de una factura o nota de crédito, en litros (LTR).
@@ -9999,11 +10791,25 @@ type CreateTaxDeterminationParams struct {
 	Issuer *string `json:"issuer,omitempty"`
 	// El pago provisional de ISR del mes en pesos (0 si no hay). Por lo general, suggested_isr.
 	ISR float64 `json:"isr"`
+	// Cuánto del IVA del mes paga con saldos a favor de meses anteriores (artículo 6 de la Ley del IVA), de 0 a vat. Sin él, suggested_vat_balance.
+	VatBalanceApplied *float64 `json:"vat_balance_applied,omitempty"`
+	// Cuánto IEPS a favor de meses anteriores compensa de cada clase de bienes (artículo 5 de la Ley del IEPS). De una clase que no mande, su suggested_balance.
+	IEPSByClass []CreateTaxDeterminationParamsIEPSByClassItem `json:"ieps_by_class,omitempty"`
+}
+
+// CreateTaxDeterminationParamsIEPSByClassItem: CreateTaxDeterminationParamsIEPSByClassItem.
+type CreateTaxDeterminationParamsIEPSByClassItem struct {
+	// La clase de bienes, como viene en ieps_by_class al consultar (null: sin clase identificada).
+	//
+	// Valores: alcoholic_beverages, beer, alcohol_and_molasses, tobacco, motor_fuels, energy_drinks, flavored_drinks, fossil_fuels, pesticides, high_calorie_foods.
+	Class *string `json:"class,omitempty"`
+	// Cuánto del IEPS a cargo de esa clase paga con su IEPS a favor de meses anteriores, de 0 a su ieps.
+	BalanceApplied float64 `json:"balance_applied"`
 }
 
 // CreateTestClockParams: los campos de «Crear un reloj de prueba».
 type CreateTestClockParams struct {
-	// Dónde empieza el reloj; si no la manda, ahora.
+	// Dónde empieza el reloj: la hora real o después, no el pasado. Si no la manda, ahora.
 	FrozenTime *string `json:"frozen_time,omitempty"`
 }
 
@@ -10021,7 +10827,7 @@ type CreateTicketParams struct {
 	ExchangeRate *float64 `json:"exchange_rate,omitempty"`
 	// Propina: no va en la factura. El cliente puede escribir el total con ella o sin ella.
 	Tip *float64 `json:"tip,omitempty"`
-	// c_FormaPago de la venta: 01 efectivo, 04 tarjeta de crédito…
+	// c_FormaPago de la venta: 01 efectivo, 04 tarjeta de crédito… Si se pagó con varias, la de mayor monto (Guía de llenado del CFDI, FormaPago); con montos iguales, la que usted elija.
 	PaymentForm string `json:"payment_form"`
 	// Cuándo se vendió: ISO 8601 (2026-10-02T13:45:00-06:00) o la hora de la Ciudad de México sin zona. Por omisión, ahora.
 	SoldAt *string `json:"sold_at,omitempty"`
@@ -10723,7 +11529,7 @@ type Customer struct {
 	Zip string `json:"zip"`
 	// Correo del cliente (varios separados por comas), a donde van sus facturas.
 	Email *string `json:"email,omitempty"`
-	// Uso del CFDI (UsoCFDI), clave de c_UsoCFDI. Por omisión G03, o S01 con régimen 616.
+	// Uso del CFDI (UsoCFDI), clave de c_UsoCFDI. Por omisión G03, o S01 si el régimen del cliente no lo admite, como 605 y 616.
 	Use *string `json:"use,omitempty"`
 	// Si es extranjero: su país de residencia (ResidenciaFiscal, c_Pais) y su número de registro tributario (NumRegIdTrib), con el RFC genérico XEXX010101000.
 	Foreign *CustomerForeign `json:"foreign,omitempty"`
@@ -10731,6 +11537,8 @@ type Customer struct {
 	IEPSTaxpayer bool `json:"ieps_taxpayer"`
 	// Días de crédito que se le dan, de 0 a 365, o null para no cambiar los del cliente.
 	CreditDays *int64 `json:"credit_days,omitempty"`
+	// Su límite de crédito, en pesos; null: sin límite.
+	CreditLimit *float64 `json:"credit_limit,omitempty"`
 	// Días que vale una cotización nueva (1 a 366). En un cliente o grupo, null usa los de su grupo o los de la empresa (Ajustes › Horarios).
 	QuoteValidDays *int64 `json:"quote_valid_days,omitempty"`
 	// Condiciones de pago (CondicionesDePago), hasta 1,000 caracteres sin «|»: «Crédito a 30 días», «50 % anticipo». Van en el XML y en el PDF; solo en ingresos y egresos. No cambian cuándo vence (due_date).
@@ -10747,6 +11555,22 @@ type Customer struct {
 	CreatedAt string `json:"created_at"`
 	// Cuándo cambió por última vez, ISO 8601 (-06:00).
 	UpdatedAt *string `json:"updated_at,omitempty"`
+}
+
+// CustomerAddenda: La addenda que pide un cliente, con sus datos fijos.
+type CustomerAddenda struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor.
+	Issuer string `json:"issuer"`
+	// El cliente (cus_…).
+	Customer StringOr[Customer] `json:"customer"`
+	// Qué addenda pide (walmart, soriana, pemex…); null: ninguna.
+	Type *string `json:"type,omitempty"`
+	// Sus datos fijos, como el número de proveedor.
+	Values map[string]string `json:"values"`
 }
 
 // CustomerCollection: La cobranza de un cliente: si se le recuerda, si está en pausa y cómo puede pagar en línea.
@@ -11063,19 +11887,19 @@ type DeleteCostCenterParams struct {
 
 // DeleteCostOfSalesParams: los campos de «Quitar el costo de ventas de un mes».
 type DeleteCostOfSalesParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
 // DeleteFxRevaluationParams: los campos de «Quitar la revaluación cambiaria de un mes».
 type DeleteFxRevaluationParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
 // DeleteLedgerAccountParams: los campos de «Borrar una cuenta del catálogo».
 type DeleteLedgerAccountParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
@@ -11087,31 +11911,31 @@ type DeleteMemberParams struct {
 
 // DeleteOrgChartAreaParams: los campos de «Borrar un área».
 type DeleteOrgChartAreaParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
 // DeletePaymentPlanTemplateParams: los campos de «Borrar un plan de pagos de la empresa».
 type DeletePaymentPlanTemplateParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
 // DeletePayrollProvisionParams: los campos de «Quitar las cuotas patronales de un mes».
 type DeletePayrollProvisionParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
 // DeleteRoleParams: los campos de «Borrar un rol».
 type DeleteRoleParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
 // DeleteTaxDeterminationParams: los campos de «Quitar la determinación de impuestos de un mes».
 type DeleteTaxDeterminationParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
@@ -11281,6 +12105,40 @@ type DisposeFixedAssetParams struct {
 	Reason *string `json:"reason,omitempty"`
 	// Una nota.
 	Note *string `json:"note,omitempty"`
+}
+
+// DistributePtuParams: los campos de «Repartir la PTU».
+type DistributePtuParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+	// La PTU a repartir, en pesos: el 10% de la renta gravable de la declaración anual (LFT arts. 117 y 120).
+	Amount float64 `json:"amount"`
+	// El año de las utilidades; por omisión, el anterior a payment_date.
+	Year *int64 `json:"year,omitempty"`
+	// El día en que se pagará; por omisión, hoy.
+	PaymentDate *string `json:"payment_date,omitempty"`
+	// true: los ingresos del patrón vienen solo de su trabajo, o se dedica a cuidar bienes que dan rentas o a cobrar créditos e intereses. A nadie le toca más de un mes de salario (LFT art. 127 fr. III).
+	OneMonthCap *bool `json:"one_month_cap,omitempty"`
+	// Solo a quienes hay que corregirles algo: los demás participan con los días y el salario de sus recibos de ese año.
+	Employees []DistributePtuParamsEmployee `json:"employees,omitempty"`
+}
+
+// DistributePtuParamsEmployee: DistributePtuParamsEmployee.
+type DistributePtuParamsEmployee struct {
+	// El empleado (emp_…) del emisor.
+	Employee string `json:"employee"`
+	// Días que trabajó en el año, si no son los de sus recibos. Cuentan como trabajados los de maternidad y los de riesgo de trabajo, no los de enfermedad general (LFT art. 127 fr. IV).
+	DaysWorked *float64 `json:"days_worked,omitempty"`
+	// Salario del año en cuota diaria, sin horas extra, gratificaciones ni otras prestaciones (LFT art. 124), si no es el de sus recibos.
+	Salary *float64 `json:"salary,omitempty"`
+	// true: es director, administrador o gerente general y no participa (LFT art. 127 fr. I).
+	Excluded *bool `json:"excluded,omitempty"`
+	// true: es trabajador de confianza. Su salario cuenta hasta el del sindicalizado mejor pagado (o, si no hay, el del trabajador de planta mejor pagado) más 20% (LFT art. 127 fr. II).
+	Trust *bool `json:"trust,omitempty"`
+	// Solo para el contrato por hora (07): true si es eventual; participa con 60 días trabajados o más (LFT art. 127 fr. VII). Los contratos 02 a 05 ya cuentan como eventuales.
+	Temporary *bool `json:"temporary,omitempty"`
+	// El promedio de la PTU que recibió en los últimos tres años: su tope si le conviene más que tres meses de salario (LFT art. 127 fr. VIII).
+	AveragePtu *float64 `json:"average_ptu,omitempty"`
 }
 
 // DuplicateInvoiceParams: los campos de «Duplicar una factura en un borrador».
@@ -11473,6 +12331,44 @@ type EmployeeDeductionList struct {
 	URL string `json:"url"`
 }
 
+// EmployeeImport: Una importación de empleados: qué pasó con cada uno.
+type EmployeeImport struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// iss_…
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// Cuántos empleados se dieron de alta.
+	Created int64 `json:"created"`
+	// Cuántos ya existían y se cambiaron (update_existing).
+	Updated int64 `json:"updated"`
+	// Cuántos se dejaron como estaban: ya existían o venían repetidos.
+	Skipped int64 `json:"skipped"`
+	// Cuántos no se guardaron (cada uno con su error).
+	Failed int64 `json:"failed"`
+	// Cuántos saldos de vacaciones se guardaron.
+	VacationBalancesSaved int64 `json:"vacation_balances_saved"`
+	// Qué pasó con cada empleado, en el orden en que los mandó.
+	Employees []EmployeeImportEmployee `json:"employees"`
+}
+
+// EmployeeImportEmployee: EmployeeImportEmployee.
+type EmployeeImportEmployee struct {
+	// Su posición en employees, desde 0.
+	Index int64 `json:"index"`
+	// El RFC que mandó.
+	TaxID string `json:"tax_id"`
+	// created (nuevo), updated (ya existía y se cambió), skipped (ya existía o venía repetido) o failed (no se guardó).
+	//
+	// Valores: created, updated, skipped, failed.
+	Status string `json:"status"`
+	// El empleado (emp_…), también el que ya existía, o null.
+	Employee *StringOr[Employee] `json:"employee,omitempty"`
+	// Por qué no se guardó, o qué parte suya no se guardó (su saldo de vacaciones).
+	Error *string `json:"error,omitempty"`
+}
+
 // EmployeeList: Una página de la lista.
 type EmployeeList struct {
 	// Qué tipo de objeto es («invoice», «customer»…).
@@ -11521,7 +12417,7 @@ type EmployeePortal struct {
 	Livemode bool `json:"livemode"`
 	// El empleado (emp_…).
 	Employee StringOr[Employee] `json:"employee"`
-	// Su enlace personal (sin cuenta) para ver, descargar y firmar de recibido sus recibos y pedir vacaciones; null si está apagado.
+	// Su enlace personal (sin cuenta) para ver, descargar y firmar de recibido sus recibos y pedir vacaciones; null si está apagado o si quien creó la llave no puede editar Nómina.
 	URL *string `json:"url,omitempty"`
 	// Cuándo se hizo el enlace.
 	EnabledAt *string `json:"enabled_at,omitempty"`
@@ -11955,7 +12851,7 @@ type ExpenseItem struct {
 	ForeignAmount *float64 `json:"foreign_amount,omitempty"`
 	// Su moneda (USD, EUR…), o null.
 	ForeignCurrency *string `json:"foreign_currency,omitempty"`
-	// Cuántas personas comieron (en alimentos el tope es por persona).
+	// Cuántas personas comieron, noches de hospedaje o días de renta de auto (el tope es por cada una).
 	People int64 `json:"people"`
 	// Cómo se pagó: tarjeta_empresa, tarjeta_propia, efectivo, transferencia u otro, o null.
 	//
@@ -12255,6 +13151,8 @@ type Export struct {
 	From *string `json:"from,omitempty"`
 	// Hasta qué día (incluido), por la fecha de emisión.
 	To *string `json:"to,omitempty"`
+	// El RFC del proveedor, en un expediente de materialidad (POST /v1/materiality_dossiers); null en las demás.
+	MaterialitySupplier *string `json:"materiality_supplier,omitempty"`
 	// Tipo de comprobante (TipoDeComprobante): I ingreso, E egreso, P pago, T traslado, N nómina.
 	//
 	// Valores: I, E, P, T, N.
@@ -12309,19 +13207,19 @@ type ExternalPayrollReceiptCreate struct {
 	Absences *float64 `json:"absences,omitempty"`
 	// Días de incapacidad del periodo, aunque los pague el IMSS. Solo se imprimen en el PDF; no van en el XML (el nodo Incapacidades es solo con la percepción 014 o la deducción 006: use disabilities).
 	DisabilityDays *float64 `json:"disability_days,omitempty"`
-	// El patrón (Emisor del complemento): registro patronal y CURP si es persona física.
+	// Datos del patrón en el complemento (Emisor).
 	Employer *ExternalPayrollReceiptCreateEmployer `json:"employer,omitempty"`
 	// El empleado (Receptor y Nomina/Receptor) con los datos de su sistema de nómina; no usa ni cambia los empleados de Fiscalisto.
 	Employee ExternalPayrollReceiptCreateEmployee `json:"employee"`
-	// Percepciones (Percepcion): sueldo y demás, gravado y exento.
+	// Percepciones, tal como se timbran.
 	Perceptions []ExternalPayrollReceiptCreatePerception `json:"perceptions,omitempty"`
 	// SeparacionIndemnizacion: con las percepciones 022, 023 o 025.
 	Separation *ExternalPayrollReceiptCreateSeparation `json:"separation,omitempty"`
 	// JubilacionPensionRetiro: con las percepciones 039 o 044.
 	Retirement *ExternalPayrollReceiptCreateRetirement `json:"retirement,omitempty"`
-	// Deducciones (Deduccion): ISR, cuotas IMSS y demás.
+	// Deducciones, tal como se timbran.
 	Deductions []ExternalPayrollReceiptCreateDeduction `json:"deductions,omitempty"`
-	// Otros pagos (OtroPago): subsidio para el empleo.
+	// Otros pagos (OtrosPagos), tal como se timbran.
 	OtherPayments []ExternalPayrollReceiptCreateOtherPayment `json:"other_payments,omitempty"`
 	// Incapacidades: con la percepción 014 o la deducción 006.
 	Disabilities []ExternalPayrollReceiptCreateDisability `json:"disabilities,omitempty"`
@@ -12331,7 +13229,7 @@ type ExternalPayrollReceiptCreate struct {
 	References *ExternalPayrollReceiptCreateReferences `json:"references,omitempty"`
 	// El recibo vigente (inv_… o UUID) que este sustituye: relación 04 y se cancela con motivo 01.
 	Replaces *string `json:"replaces,omitempty"`
-	// true para mandar el PDF y el XML por correo al timbrar, con el diseño de Fiscalisto. Por omisión no se envía. A un cliente con «Enviar al timbrar: Nunca» no se le envía aunque sea true: warnings lo dice y POST /v1/invoices/{id}/send sí se la manda.
+	// true manda el recibo a employee.email al timbrarse.
 	SendEmail *bool `json:"send_email,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
 	Metadata map[string]string `json:"metadata,omitempty"`
@@ -12341,9 +13239,9 @@ type ExternalPayrollReceiptCreate struct {
 type ExternalPayrollReceiptCreateDeduction struct {
 	// TipoDeduccion (c_TipoDeduccion): 001 IMSS, 002 ISR, 010 Infonavit…
 	Type string `json:"type"`
-	// El archivo .key en base64 (puede traer el prefijo data:).
+	// Clave del patrón (3 a 15 caracteres).
 	Key string `json:"key"`
-	// Concepto de los egresos (IntegracEgresos/ConceptoS), hasta 100 caracteres.
+	// Concepto de la deducción, como sale en el recibo.
 	Concept string `json:"concept"`
 	// Pesos con hasta 2 decimales, como se timbran: Fiscalisto no los redondea.
 	Amount float64 `json:"amount"`
@@ -12351,9 +13249,9 @@ type ExternalPayrollReceiptCreateDeduction struct {
 
 // ExternalPayrollReceiptCreateDisability: ExternalPayrollReceiptCreateDisability.
 type ExternalPayrollReceiptCreateDisability struct {
-	// Días pagados (NumDiasPagados). Por omisión, todos los del periodo que le tocan.
+	// Días de la incapacidad (DiasIncapacidad).
 	Days float64 `json:"days"`
-	// Tipo de comprobante (TipoDeComprobante): I ingreso, E egreso, P pago, T traslado, N nómina.
+	// TipoIncapacidad (c_TipoIncapacidad): 01 riesgo de trabajo, 02 enfermedad en general, 03 maternidad, 04 licencia por cuidados médicos de hijos con cáncer.
 	Type string `json:"type"`
 	// Pesos con hasta 2 decimales, como se timbran: Fiscalisto no los redondea.
 	Amount *float64 `json:"amount,omitempty"`
@@ -12363,35 +13261,35 @@ type ExternalPayrollReceiptCreateDisability struct {
 type ExternalPayrollReceiptCreateEmployee struct {
 	// RFC del empleado. XAXX010101000 si falleció: con su nombre y su CURP.
 	TaxID string `json:"tax_id"`
-	// Nombre.
+	// Nombre como sale en su Constancia de Situación Fiscal.
 	Name string `json:"name"`
-	// Código postal del domicilio fiscal, 5 dígitos, como en la constancia de situación fiscal. El de un emisor es el lugar de expedición (LugarExpedicion) de sus comprobantes.
+	// Código postal de su domicilio fiscal.
 	Zip string `json:"zip"`
-	// CURP, 18 caracteres.
+	// CURP del empleado (18 caracteres).
 	CURP string `json:"curp"`
 	// NumEmpleado.
 	Number string `json:"number"`
 	// Para send_email; no va en el XML.
 	Email *string `json:"email,omitempty"`
-	// Número de seguridad social (NumSeguridadSocial), 11 dígitos.
+	// Número de seguridad social del IMSS (NumSeguridadSocial).
 	SocialSecurityNumber *string `json:"social_security_number,omitempty"`
 	// FechaInicioRelLaboral.
 	StartDate *string `json:"start_date,omitempty"`
 	// Antigüedad (P52W o P1Y2M3D). Sin el campo y con registro patronal: semanas desde start_date hasta el fin del periodo (días si es menos de una semana, P3D).
 	Seniority *string `json:"seniority,omitempty"`
-	// Tipo de contrato (TipoContrato), c_TipoContrato. Por omisión 01, por tiempo indeterminado.
+	// TipoContrato (c_TipoContrato): 01 tiempo indeterminado…
 	ContractType string `json:"contract_type"`
-	// Tipo de régimen (TipoRegimen): 02 sueldos y salarios.
+	// TipoRegimen (c_TipoRegimen): 02 sueldos, 09 asimilados honorarios…
 	RegimeType string `json:"regime_type"`
-	// true si es sindicalizado (Sindicalizado).
+	// Si es trabajador sindicalizado (Sindicalizado).
 	Unionized *bool `json:"unionized,omitempty"`
-	// Tipo de jornada (TipoJornada), c_TipoJornada. Por omisión 01, diurna.
+	// TipoJornada (c_TipoJornada): 01 diurna…
 	WorkdayType *string `json:"workday_type,omitempty"`
-	// Clase de riesgo del puesto ante el IMSS (RiesgoPuesto), 1 a 5. Por omisión 1.
+	// RiesgoPuesto (c_RiesgoPuesto): 1 clase I a 5 clase V, 99 no aplica.
 	RiskClass *string `json:"risk_class,omitempty"`
-	// Departamento (Departamento).
+	// Departamento.
 	Department *string `json:"department,omitempty"`
-	// Puesto (Puesto).
+	// Puesto.
 	Position *string `json:"position,omitempty"`
 	// SalarioBaseCotApor.
 	ContributionBaseSalary *float64 `json:"contribution_base_salary,omitempty"`
@@ -12409,13 +13307,13 @@ type ExternalPayrollReceiptCreateEmployee struct {
 
 // ExternalPayrollReceiptCreateEmployeeSubcontractingItem: ExternalPayrollReceiptCreateEmployeeSubcontractingItem.
 type ExternalPayrollReceiptCreateEmployeeSubcontractingItem struct {
-	// RFC (Rfc), 12 caracteres una persona moral y 13 una física.
+	// RFC de la persona a quien le prestó el servicio (RfcLabora).
 	TaxID string `json:"tax_id"`
 	// PorcentajeTiempo.
 	Percentage float64 `json:"percentage"`
 }
 
-// ExternalPayrollReceiptCreateEmployer: El patrón (Emisor del complemento): registro patronal y CURP si es persona física.
+// ExternalPayrollReceiptCreateEmployer: Datos del patrón en el complemento (Emisor).
 type ExternalPayrollReceiptCreateEmployer struct {
 	// Registro patronal. Sin el campo: el del emisor cuando el contrato es 01–08. null: sin registro patronal.
 	Registration *string `json:"registration,omitempty"`
@@ -12439,9 +13337,9 @@ type ExternalPayrollReceiptCreateEmployerSncf struct {
 type ExternalPayrollReceiptCreateOtherPayment struct {
 	// TipoOtroPago (c_TipoOtroPago): 002 subsidio para el empleo…
 	Type string `json:"type"`
-	// El archivo .key en base64 (puede traer el prefijo data:).
+	// Clave del patrón (3 a 15 caracteres).
 	Key string `json:"key"`
-	// Concepto del pago (ConceptoPago), c_TipoContribuyenteSujetoRetencion.
+	// Concepto del otro pago, como sale en el recibo.
 	Concept string `json:"concept"`
 	// Pesos con hasta 2 decimales, como se timbran: Fiscalisto no los redondea.
 	Amount float64 `json:"amount"`
@@ -12455,7 +13353,7 @@ type ExternalPayrollReceiptCreateOtherPayment struct {
 type ExternalPayrollReceiptCreateOtherPaymentBalanceCompensation struct {
 	// Pesos con hasta 2 decimales, como se timbran: Fiscalisto no los redondea.
 	Balance float64 `json:"balance"`
-	// Año (Ejercicio).
+	// Año del saldo a favor (Año).
 	Year float64 `json:"year"`
 	// Pesos con hasta 2 decimales, como se timbran: Fiscalisto no los redondea.
 	Remaining float64 `json:"remaining"`
@@ -12467,7 +13365,7 @@ type ExternalPayrollReceiptCreatePerception struct {
 	Type string `json:"type"`
 	// Clave del patrón (3 a 15 caracteres).
 	Key string `json:"key"`
-	// Concepto del pago (ConceptoPago), c_TipoContribuyenteSujetoRetencion.
+	// Concepto de la percepción, como sale en el recibo.
 	Concept string `json:"concept"`
 	// ImporteGravado.
 	Taxed float64 `json:"taxed"`
@@ -12503,11 +13401,11 @@ type ExternalPayrollReceiptCreatePerceptionStockOptions struct {
 
 // ExternalPayrollReceiptCreatePeriod: FechaInicialPago, FechaFinalPago y FechaPago.
 type ExternalPayrollReceiptCreatePeriod struct {
-	// Primer día del periodo (FechaInicialPago), AAAA-MM-DD.
+	// Primer día del periodo pagado (FechaInicialPago).
 	Start string `json:"start"`
-	// Último día del periodo (FechaFinalPago), AAAA-MM-DD.
+	// Último día del periodo pagado (FechaFinalPago).
 	End string `json:"end"`
-	// Fecha de pago (FechaPago), AAAA-MM-DD. Por omisión el último día del periodo.
+	// Día en que se pagó (FechaPago).
 	PaymentDate string `json:"payment_date"`
 }
 
@@ -12627,6 +13525,8 @@ type ExtraordinaryPayrollReceiptPreview struct {
 	ConfirmationToken string `json:"confirmation_token"`
 	// true si se calculó con un end_date supuesto (simulación): el empleado no se dio de baja y este cálculo no se puede timbrar.
 	Simulation bool `json:"simulation"`
+	// Lo que conviene saber antes de timbrarlo; no impide hacerlo. Vacío si no hay nada.
+	Warnings []ExtraordinaryPayrollReceiptPreviewWarning `json:"warnings"`
 	// El empleado (emp_…).
 	Employee StringOr[Employee] `json:"employee"`
 	// Qué paga: aguinaldo, ptu o finiquito.
@@ -12807,6 +13707,16 @@ type ExtraordinaryPayrollReceiptPreviewTotals struct {
 	Subtotal float64 `json:"subtotal"`
 	// Neto a pagar al empleado.
 	Net float64 `json:"net"`
+}
+
+// ExtraordinaryPayrollReceiptPreviewWarning: ExtraordinaryPayrollReceiptPreviewWarning.
+type ExtraordinaryPayrollReceiptPreviewWarning struct {
+	// payroll_rates_pending: se paga con la tarifa del ISR o el subsidio que la ley mantiene en vigor, aún sin confirmar en el DOF para su fecha de pago.
+	//
+	// Valores: payroll_rates_pending.
+	Code string `json:"code"`
+	// Qué pasó y cómo corregirlo, para una persona.
+	Message string `json:"message"`
 }
 
 // FillPayrollVacancyParams: los campos de «Cubrir una vacante».
@@ -13243,6 +14153,154 @@ type FixedAssetList struct {
 	URL string `json:"url"`
 }
 
+// ForeignOperation: Lo que un emisor pagó en un mes a un proveedor extranjero: entra a su DIOT, su IVA, su ISR y su contabilidad.
+type ForeignOperation struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El emisor que la pagó y la declara.
+	Issuer string `json:"issuer"`
+	// El proveedor extranjero (fsu_…).
+	Supplier string `json:"supplier"`
+	// El mes en que se pagó (AAAA-MM).
+	Month string `json:"month"`
+	// Bienes tangibles importados.
+	Goods ForeignOperationGoods `json:"goods"`
+	// Servicios e intangibles.
+	Services ForeignOperationServices `json:"services"`
+	// Importaciones exentas.
+	Exempt float64 `json:"exempt"`
+	// Actos no objeto del IVA.
+	NotSubject float64 `json:"not_subject"`
+	// La moneda en que se capturó. Los importes de arriba siempre son pesos.
+	Currency string `json:"currency"`
+	// Pesos por unidad; null en pesos.
+	ExchangeRate *float64 `json:"exchange_rate,omitempty"`
+	// El día en que se pagó; null en pesos.
+	PaidOn *string `json:"paid_on,omitempty"`
+	// Los importes en su moneda, como se capturaron; null en pesos.
+	OriginalAmounts *ForeignOperationOriginalAmounts `json:"original_amounts,omitempty"`
+	// Su nota, o null.
+	Note *string `json:"note,omitempty"`
+}
+
+// ForeignOperationGoods: Bienes tangibles importados.
+type ForeignOperationGoods struct {
+	// El valor, sin IVA.
+	Value float64 `json:"value"`
+	// Devoluciones, descuentos y bonificaciones.
+	Returns float64 `json:"returns"`
+	// El IVA pagado.
+	IVA float64 `json:"iva"`
+	// La parte de ese IVA que no se acredita.
+	IVANotCreditable float64 `json:"iva_not_creditable"`
+}
+
+// ForeignOperationList: Una página de la lista.
+type ForeignOperationList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []ForeignOperation `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// ForeignOperationOriginalAmounts: ForeignOperationOriginalAmounts.
+type ForeignOperationOriginalAmounts struct {
+	// Bienes tangibles importados.
+	Goods ForeignOperationOriginalAmountsGoods `json:"goods"`
+	// Servicios e intangibles.
+	Services ForeignOperationOriginalAmountsServices `json:"services"`
+	// Importaciones exentas.
+	Exempt float64 `json:"exempt"`
+	// Actos no objeto del IVA.
+	NotSubject float64 `json:"not_subject"`
+}
+
+// ForeignOperationOriginalAmountsGoods: Bienes tangibles importados.
+type ForeignOperationOriginalAmountsGoods struct {
+	// El valor, sin IVA.
+	Value float64 `json:"value"`
+	// Devoluciones, descuentos y bonificaciones.
+	Returns float64 `json:"returns"`
+	// El IVA pagado.
+	IVA float64 `json:"iva"`
+	// La parte de ese IVA que no se acredita.
+	IVANotCreditable float64 `json:"iva_not_creditable"`
+}
+
+// ForeignOperationOriginalAmountsServices: Servicios e intangibles.
+type ForeignOperationOriginalAmountsServices struct {
+	// El valor, sin IVA.
+	Value float64 `json:"value"`
+	// Devoluciones, descuentos y bonificaciones.
+	Returns float64 `json:"returns"`
+	// El IVA pagado.
+	IVA float64 `json:"iva"`
+	// La parte de ese IVA que no se acredita.
+	IVANotCreditable float64 `json:"iva_not_creditable"`
+}
+
+// ForeignOperationServices: Servicios e intangibles.
+type ForeignOperationServices struct {
+	// El valor, sin IVA.
+	Value float64 `json:"value"`
+	// Devoluciones, descuentos y bonificaciones.
+	Returns float64 `json:"returns"`
+	// El IVA pagado.
+	IVA float64 `json:"iva"`
+	// La parte de ese IVA que no se acredita.
+	IVANotCreditable float64 `json:"iva_not_creditable"`
+}
+
+// ForeignSupplier: Un proveedor del extranjero, sin CFDI, de los de la DIOT (tipo de tercero 05).
+type ForeignSupplier struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El emisor.
+	Issuer string `json:"issuer"`
+	// Su número de identificación fiscal en su país.
+	TaxNumber string `json:"tax_number"`
+	// Su nombre o razón social.
+	Name string `json:"name"`
+	// Su país, con la clave de tres letras de la DIOT.
+	Country string `json:"country"`
+	// Su jurisdicción fiscal, solo con country ZZZ.
+	Jurisdiction *string `json:"jurisdiction,omitempty"`
+	// El tipo de operación de la DIOT: goods_sale (02), professional_services (03) o import (07).
+	//
+	// Valores: goods_sale, professional_services, import.
+	Operation string `json:"operation"`
+	// Su RFC en México, o null.
+	RFC *string `json:"rfc,omitempty"`
+	// Plataforma de servicios digitales inscrita en el RFC: el IVA de su comprobante se acredita.
+	DigitalServices bool `json:"digital_services"`
+	// La cuenta en que se registran sus operaciones; null: Gastos sin categoría.
+	Account *string `json:"account,omitempty"`
+}
+
+// ForeignSupplierList: Una página de la lista.
+type ForeignSupplierList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []ForeignSupplier `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
 // FxRevaluation: La revaluación cambiaria de un mes (NIF B-15): las facturas PPD en otra moneda que seguían pendientes al cierre, lo que se debe por moneda con el tipo de cambio de cierre que sugerimos (el FIX del DOF) y la póliza de ajuste que registra la diferencia, si ya se registró.
 type FxRevaluation struct {
 	// Qué tipo de objeto es («invoice», «customer»…).
@@ -13263,6 +14321,8 @@ type FxRevaluation struct {
 	BankAccounts []FxRevaluationBankAccount `json:"bank_accounts"`
 	// La póliza de revaluación (mje_…) si ya se registró, o null. Es una póliza a mano de tipo adjustment con reverse_next_month.
 	ManualEntry *string `json:"manual_entry,omitempty"`
+	// true si la póliza registrada ya no coincide con las facturas pendientes y los saldos de banco al cierre, por ejemplo porque después se canceló una factura. Regístrela de nuevo, o quítela si ya no queda nada que revaluar.
+	Outdated bool `json:"outdated"`
 }
 
 // FxRevaluationBankAccount: FxRevaluationBankAccount.
@@ -13385,13 +14445,13 @@ type GeneralLedgerAccountMovement struct {
 
 // GetAccountingSettingsParams: los campos de «Ver cómo se lleva la contabilidad».
 type GetAccountingSettingsParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
 // GetAnnualAdjustmentParams: los campos de «Ajuste anual del ISR».
 type GetAnnualAdjustmentParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 	// El ejercicio: 2026.
 	Year int64 `json:"year"`
@@ -13399,21 +14459,23 @@ type GetAnnualAdjustmentParams struct {
 
 // GetAnnualReturnParams: los campos de «Calcular la declaración anual de una persona moral».
 type GetAnnualReturnParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 	// El último mes, de 1 a 12, para estimar el año en curso. Por omisión 12 en un año pasado y el mes actual en el año en curso.
 	ThroughMonth *int64 `json:"through_month,omitempty"`
+	// El día en que se paga (AAAA-MM-DD). Si ya venció la anual y hay algo que pagar, late_payment trae la actualización, los recargos y el total (artículos 17-A y 21 del CFF); en una complementaria, sobre la diferencia.
+	PaymentDate *string `json:"payment_date,omitempty"`
 }
 
 // GetApprovalPolicyParams: los campos de «Ver las aprobaciones de facturas».
 type GetApprovalPolicyParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
 // GetAttendanceCalendarParams: los campos de «Ver el calendario de turnos».
 type GetAttendanceCalendarParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 	// El mes, AAAA-MM.
 	Month string `json:"month"`
@@ -13423,7 +14485,7 @@ type GetAttendanceCalendarParams struct {
 
 // GetAttendanceParams: los campos de «Ver la asistencia de un periodo».
 type GetAttendanceParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 	// Primer día, AAAA-MM-DD.
 	From string `json:"from"`
@@ -13435,13 +14497,13 @@ type GetAttendanceParams struct {
 
 // GetAttendanceSettingsParams: los campos de «Ver las reglas de asistencia».
 type GetAttendanceSettingsParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
 // GetAutomaticEntryParams: los campos de «Ver la póliza de un CFDI».
 type GetAutomaticEntryParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
@@ -13451,18 +14513,26 @@ type GetBooksExportParams struct {
 	FromMonth string `json:"from_month"`
 	// El último mes (AAAA-MM), hasta 24 meses después y no después del mes actual; por omisión, from_month.
 	ToMonth *string `json:"to_month,omitempty"`
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
 // GetBudgetParams: los campos de «Ver el presupuesto de un año contra lo real».
 type GetBudgetParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 	// El centro de costo (ccn_…). Sin él, toda la empresa.
 	CostCenter *string `json:"cost_center,omitempty"`
 	// El mes de la comparación, de 1 a 12. Por omisión el actual en el año en curso, 12 en uno pasado.
 	Month *int64 `json:"month,omitempty"`
+}
+
+// GetCashFlowAnnualReturnParams: los campos de «Calcular la declaración anual del sector primario, coordinados o cooperativas».
+type GetCashFlowAnnualReturnParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+	// El último mes, de 1 a 12, para estimar el año en curso. Por omisión 12 en un año pasado y el mes actual en el año en curso.
+	ThroughMonth *int64 `json:"through_month,omitempty"`
 }
 
 // GetCashFlowParams: los campos de «Ver el estado de flujos de efectivo».
@@ -13473,13 +14543,13 @@ type GetCashFlowParams struct {
 	//
 	// Valores: month, year_to_date.
 	Period *string `json:"period,omitempty"`
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
 // GetCashForecastParams: los campos de «Ver el flujo de efectivo».
 type GetCashForecastParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 	// Escenario: sus clientes le pagan estos días después (0 a 120).
 	CustomersPayDaysLater *int64 `json:"customers_pay_days_later,omitempty"`
@@ -13495,7 +14565,7 @@ type GetCashForecastParams struct {
 
 // GetClimateParams: los campos de «Clima laboral».
 type GetClimateParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
@@ -13503,13 +14573,13 @@ type GetClimateParams struct {
 type GetClosedPeriodChangesParams struct {
 	// El mes (AAAA-MM).
 	Month string `json:"month"`
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
 // GetClosedPeriodParams: los campos de «Ver hasta qué mes está cerrada la contabilidad».
 type GetClosedPeriodParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
@@ -13521,7 +14591,7 @@ type GetCollectionSettingsParams struct {
 
 // GetCompanyReportParams: los campos de «Ver el reporte de la empresa».
 type GetCompanyReportParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 	// Desde este día (AAAA-MM-DD).
 	DateGte *string `json:"date_gte,omitempty"`
@@ -13541,7 +14611,7 @@ type GetComparativeStatementsParams struct {
 	//
 	// Valores: previous_year, previous_month.
 	CompareTo *string `json:"compare_to,omitempty"`
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
@@ -13551,19 +14621,19 @@ type GetConsolidatedStatementsParams struct {
 	Rfcs string `json:"rfcs"`
 	// El mes (AAAA-MM).
 	Month string `json:"month"`
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
 // GetCostCenterResultsParams: los campos de «Ver el estado de resultados por centro de costo».
 type GetCostCenterResultsParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
 // GetCostOfSalesParams: los campos de «Ver el costo de ventas de un mes».
 type GetCostOfSalesParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
@@ -13575,7 +14645,7 @@ type GetCrossCheckCfdiParams struct {
 	//
 	// Valores: vat_charged, vat_creditable, vat_withheld, isr_income, isr_withheld_salaries, isr_withheld_suppliers, vat_withheld_suppliers.
 	Key string `json:"key"`
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
@@ -13583,13 +14653,13 @@ type GetCrossCheckCfdiParams struct {
 type GetCrossChecksParams struct {
 	// El ejercicio. Por omisión, el actual.
 	Year *int64 `json:"year,omitempty"`
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
 // GetDepreciationReconciliationParams: los campos de «Comparar la depreciación contable con la fiscal».
 type GetDepreciationReconciliationParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
@@ -13599,7 +14669,7 @@ type GetDiotFileParams struct {
 	Month string `json:"month"`
 	// true para agrupar proveedores de hasta $50,000 en el mes (regla 4.5.2).
 	GroupSmallSuppliers *bool `json:"group_small_suppliers,omitempty"`
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
@@ -13607,7 +14677,7 @@ type GetDiotFileParams struct {
 type GetDiotParams struct {
 	// El mes (AAAA-MM).
 	Month string `json:"month"`
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
@@ -13633,7 +14703,7 @@ type GetElectronicAccountingParams struct {
 	OrderNumber *string `json:"order_number,omitempty"`
 	// DE y CO: el número de trámite (AB123456789012).
 	ProcedureNumber *string `json:"procedure_number,omitempty"`
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
@@ -13641,13 +14711,13 @@ type GetElectronicAccountingParams struct {
 type GetElectronicAccountingReceiptsParams struct {
 	// El ejercicio (AAAA).
 	Year int64 `json:"year"`
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
 // GetEmployeeNoticeSettingsParams: los campos de «Avisos a empleados».
 type GetEmployeeNoticeSettingsParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
@@ -13677,13 +14747,13 @@ type GetEmployeeVacationsParams struct {
 type GetEquityChangesParams struct {
 	// El mes (AAAA-MM).
 	Month string `json:"month"`
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
 // GetExpensePolicyParams: los campos de «Ver la política».
 type GetExpensePolicyParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
@@ -13691,7 +14761,7 @@ type GetExpensePolicyParams struct {
 type GetFinancialRatiosParams struct {
 	// El mes (AAAA-MM).
 	Month string `json:"month"`
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
@@ -13699,13 +14769,13 @@ type GetFinancialRatiosParams struct {
 type GetFinancialStatementsParams struct {
 	// El mes (AAAA-MM).
 	Month string `json:"month"`
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
 // GetFxRevaluationParams: los campos de «Ver la revaluación cambiaria de un mes».
 type GetFxRevaluationParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
@@ -13719,13 +14789,13 @@ type GetGeneralLedgerParams struct {
 	Account *string `json:"account,omitempty"`
 	// Solo las cuentas de este código agrupador del SAT (102 trae 102.01, 102.02…), como el renglón de un estado financiero. Con account no se usa.
 	GroupingCode *string `json:"grouping_code,omitempty"`
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
 // GetHiringParams: los campos de «Página de empleos».
 type GetHiringParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
@@ -13737,7 +14807,7 @@ type GetIepsCustomersFileParams struct {
 	//
 	// Valores: 1, 2, 3, 4.
 	Quarter string `json:"quarter"`
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
@@ -13749,19 +14819,27 @@ type GetIepsCustomersParams struct {
 	//
 	// Valores: 1, 2, 3, 4.
 	Quarter *string `json:"quarter,omitempty"`
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+}
+
+// GetIncomeTaxSettingsParams: los campos de «Ver los ajustes del ISR de un ejercicio».
+type GetIncomeTaxSettingsParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
 // GetIndividualAnnualReturnParams: los campos de «Calcular la declaración anual de una persona física».
 type GetIndividualAnnualReturnParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
+	// El día en que se paga (AAAA-MM-DD). Si ya venció la anual y hay algo que pagar, late_payment trae la actualización, los recargos y el total (artículos 17-A y 21 del CFF); en una complementaria, sobre la diferencia.
+	PaymentDate *string `json:"payment_date,omitempty"`
 }
 
 // GetInflationAdjustmentParams: los campos de «Calcular el ajuste anual por inflación».
 type GetInflationAdjustmentParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 	// El primer mes del ejercicio, de 1 a 12. Por omisión 1; otro si la empresa empezó en el año.
 	FromMonth *int64 `json:"from_month,omitempty"`
@@ -13775,7 +14853,7 @@ type GetInventoryReportParams struct {
 	//
 	// Valores: valuation, rotation, slow_moving, expiring, abc.
 	Type string `json:"type"`
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 	// Solo este almacén (whs_…). Por omisión, todos.
 	Warehouse *string `json:"warehouse,omitempty"`
@@ -13787,7 +14865,7 @@ type GetInventoryReportParams struct {
 
 // GetInventorySettingsParams: los campos de «Ver la configuración del inventario».
 type GetInventorySettingsParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
@@ -13819,7 +14897,7 @@ type GetInvoiceXmlParams struct {
 
 // GetNonprofitAnnualReturnParams: los campos de «Calcular la declaración anual de una persona moral con fines no lucrativos».
 type GetNonprofitAnnualReturnParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 	// El último mes, de 1 a 12, para estimar el año en curso. Por omisión 12 en un año pasado y el mes actual en el año en curso.
 	ThroughMonth *int64 `json:"through_month,omitempty"`
@@ -13833,25 +14911,25 @@ type GetOnlinePaymentSettingsParams struct {
 
 // GetOpeningBalancesParams: los campos de «Ver los saldos iniciales».
 type GetOpeningBalancesParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
 // GetOrgChartParams: los campos de «Ver el organigrama».
 type GetOrgChartParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
 // GetPayoutsPauseParams: los campos de «Ver si los pagos están en pausa».
 type GetPayoutsPauseParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
 // GetPayrollAccumulatedParams: los campos de «Acumulados de nómina».
 type GetPayrollAccumulatedParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 	// El año: 2026 (por omisión, el actual).
 	Year *int64 `json:"year,omitempty"`
@@ -13861,7 +14939,7 @@ type GetPayrollAccumulatedParams struct {
 
 // GetPayrollCalendarParams: los campos de «Calendario de nómina».
 type GetPayrollCalendarParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 	// Hasta cuántos días adelante (por omisión 90, hasta 366).
 	DaysAhead *int64 `json:"days_ahead,omitempty"`
@@ -13871,7 +14949,7 @@ type GetPayrollCalendarParams struct {
 
 // GetPayrollCostParams: los campos de «Costo de la nómina».
 type GetPayrollCostParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 	// El año: 2026 (por omisión, el actual).
 	Year *int64 `json:"year,omitempty"`
@@ -13879,7 +14957,7 @@ type GetPayrollCostParams struct {
 
 // GetPayrollOrgChartParams: los campos de «Organigrama».
 type GetPayrollOrgChartParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 	// Un día pasado (YYYY-MM-DD): el organigrama como estaba al cierre de ese día, con los jefes, departamentos y sucursales que tenían (se guardan desde el 21 de noviembre de 2026).
 	AsOf *string `json:"as_of,omitempty"`
@@ -13887,13 +14965,13 @@ type GetPayrollOrgChartParams struct {
 
 // GetPayrollProvisionParams: los campos de «Ver las cuotas patronales de un mes».
 type GetPayrollProvisionParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
 // GetPayrollTaxParams: los campos de «Impuesto sobre nómina del mes».
 type GetPayrollTaxParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 	// El mes: 2026-11.
 	Month string `json:"month"`
@@ -13901,7 +14979,7 @@ type GetPayrollTaxParams struct {
 
 // GetPosReportParams: los campos de «Consultar reporte operativo de Punto de venta».
 type GetPosReportParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 	// Periodo a consultar: `today`, `7d`, `30d` o `month`. Por omisión `today`.
 	//
@@ -13913,34 +14991,36 @@ type GetPosReportParams struct {
 
 // GetPrepaidExpenseParams: los campos de «Ver si una factura se amortiza».
 type GetPrepaidExpenseParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
 // GetPurchaseApprovalStepsParams: los campos de «Ver los pasos de aprobación de compras».
 type GetPurchaseApprovalStepsParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
 // GetRepseProfileParams: los campos de «Ver los datos del sujeto obligado».
 type GetRepseProfileParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
 // GetRepseReturnParams: los campos de «Informes ICSOE y SISUB de un cuatrimestre».
 type GetRepseReturnParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
 // GetResicoAnnualReturnParams: los campos de «Calcular la declaración anual de una persona moral del RESICO».
 type GetResicoAnnualReturnParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 	// El último mes, de 1 a 12, para estimar el año en curso. Por omisión 12 en un año pasado y el mes actual en el año en curso.
 	ThroughMonth *int64 `json:"through_month,omitempty"`
+	// El día en que se paga (AAAA-MM-DD). Si ya venció la anual y hay algo que pagar, late_payment trae la actualización, los recargos y el total (artículos 17-A y 21 del CFF); en una complementaria, sobre la diferencia.
+	PaymentDate *string `json:"payment_date,omitempty"`
 }
 
 // GetRetentionBatchParams: los campos de «Ver un lote de constancias».
@@ -13971,7 +15051,7 @@ type GetRetentionXmlParams struct {
 
 // GetSatAnnualPreloadParams: los campos de «Ver la precarga de la anual de una persona física».
 type GetSatAnnualPreloadParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 	// El ejercicio, como 2025. Por omisión, el anterior (el que se declara).
 	Year *int64 `json:"year,omitempty"`
@@ -13987,7 +15067,7 @@ type GetSatCatalogParams struct {
 
 // GetSatDeclarationCalendarParams: los campos de «Ver el año mes por mes».
 type GetSatDeclarationCalendarParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 	// El ejercicio, como 2026. Por omisión, el actual.
 	Year *int64 `json:"year,omitempty"`
@@ -13995,19 +15075,19 @@ type GetSatDeclarationCalendarParams struct {
 
 // GetSatRiskCheckParams: los campos de «Revisar como el SAT».
 type GetSatRiskCheckParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
 // GetScheduleSettingsParams: los campos de «Ver los horarios».
 type GetScheduleSettingsParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
 // GetSupplierPortalSettingsParams: los campos de «Ver la configuración del portal».
 type GetSupplierPortalSettingsParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
@@ -14017,19 +15097,19 @@ type GetTaxDeadlinesParams struct {
 	//
 	// Valores: true, false.
 	Pending *string `json:"pending,omitempty"`
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
 // GetTaxDeterminationParams: los campos de «Ver la determinación de impuestos de un mes».
 type GetTaxDeterminationParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
 // GetTaxDiscrepancyParams: los campos de «Calcular la discrepancia fiscal».
 type GetTaxDiscrepancyParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 	// El ejercicio (por omisión, el año pasado).
 	Year *int64 `json:"year,omitempty"`
@@ -14045,7 +15125,7 @@ type GetTrainingCertificatesPdfParams struct {
 
 // GetTrainingParams: los campos de «Capacitación».
 type GetTrainingParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
@@ -14053,13 +15133,13 @@ type GetTrainingParams struct {
 type GetTrialBalanceParams struct {
 	// El mes (AAAA-MM).
 	Month string `json:"month"`
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
 // GetVariableSalaryParams: los campos de «Salario variable de un bimestre».
 type GetVariableSalaryParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 	// AAAA-B: 2026-5 es septiembre–octubre de 2026.
 	Bimester string `json:"bimester"`
@@ -14069,8 +15149,56 @@ type GetVariableSalaryParams struct {
 type GetVatRefundParams struct {
 	// El mes del saldo a revisar (AAAA-MM). Sin él, solo los saldos.
 	Month *string `json:"month,omitempty"`
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
+}
+
+// GlobalInvoice: Una factura global de tickets: el CFDI a público en general con las ventas de un periodo que nadie facturó.
+type GlobalInvoice struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El emisor de los tickets.
+	Issuer string `json:"issuer"`
+	// stamping (se está timbrando), stamped, failed (el SAT la rechazó: vea error; sus tickets siguen pendientes), unknown (no llegó la respuesta: reintente) o canceled.
+	//
+	// Valores: stamping, stamped, failed, unknown, canceled.
+	Status string `json:"status"`
+	// El primer día de su periodo (AAAA-MM-DD).
+	PeriodStart string `json:"period_start"`
+	// El último día de su periodo (AAAA-MM-DD).
+	PeriodEnd string `json:"period_end"`
+	// c_Periodicidad: 01 diaria, 02 semanal o 04 mensual.
+	Periodicity string `json:"periodicity"`
+	// La moneda de sus tickets (c_Moneda).
+	Currency string `json:"currency"`
+	// La sucursal de la frontera que la expide; null, la Matriz.
+	Branch *string `json:"branch,omitempty"`
+	// Cuántos tickets tomó.
+	TicketCount int64 `json:"ticket_count"`
+	// Lo que suman, impuestos incluidos.
+	Total float64 `json:"total"`
+	// Su CFDI (inv_…), o null si no se timbró.
+	Invoice *StringOr[Invoice] `json:"invoice,omitempty"`
+	// Por qué no se timbró, o null.
+	Error *string `json:"error,omitempty"`
+	// Cuándo se generó.
+	CreatedAt *string `json:"created_at,omitempty"`
+}
+
+// GlobalInvoiceList: Una página de la lista.
+type GlobalInvoiceList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []GlobalInvoice `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
 }
 
 // HireCandidateParams: los campos de «Contratar a un candidato».
@@ -14655,6 +15783,24 @@ type IdseSync struct {
 	Connection IdseConnection `json:"connection"`
 }
 
+// ImportLedgerAccountsParams: los campos de «Importar un catálogo de cuentas».
+type ImportLedgerAccountsParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// Las cuentas de su catálogo, hasta 5,000 por solicitud.
+	Accounts []ImportLedgerAccountsParamsAccount `json:"accounts"`
+}
+
+// ImportLedgerAccountsParamsAccount: ImportLedgerAccountsParamsAccount.
+type ImportLedgerAccountsParamsAccount struct {
+	// Su número en el catálogo, por ejemplo 210-01-01. No se repite.
+	Number string `json:"number"`
+	// Su nombre.
+	Name string `json:"name"`
+	// Una subcuenta del código agrupador del SAT (Anexo 24), por ejemplo 210.01.
+	GroupingCode string `json:"grouping_code"`
+}
+
 // ImportManualEntriesParams: los campos de «Importar pólizas de otro sistema».
 type ImportManualEntriesParams struct {
 	// El emisor (iss_…). Por omisión, su único emisor.
@@ -14867,6 +16013,66 @@ type ImssMovementList struct {
 	URL string `json:"url"`
 }
 
+// IncomeTaxSettings: Lo que el ISR de un ejercicio necesita y los CFDI no dicen, como «Ajustes del cálculo» en Impuestos.
+type IncomeTaxSettings struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor.
+	Issuer string `json:"issuer"`
+	// El ejercicio.
+	Year int64 `json:"year"`
+	// El régimen con que se calcula; null si aún no se sabe (no hay constancia ni se ha guardado).
+	//
+	// Valores: corporation, business_activity, rental, resico, resico_corporation, primary_sector, transport_coordinator.
+	Regime *string `json:"regime,omitempty"`
+	// Coeficiente de utilidad (persona moral).
+	ProfitCoefficient float64 `json:"profit_coefficient"`
+	// PTU pagada en el año.
+	ProfitSharingPaid float64 `json:"profit_sharing_paid"`
+	// Pérdidas fiscales por amortizar.
+	TaxLosses float64 `json:"tax_losses"`
+	// Primer ejercicio de una persona moral.
+	FirstYear bool `json:"first_year"`
+	// true: las prestaciones exentas no bajaron, y se deduce el 53% de ellas.
+	PayrollExemptionsNotReduced bool `json:"payroll_exemptions_not_reduced"`
+	// El ISR provisional ya pagado, por mes (1 a 12).
+	Payments map[string]any `json:"payments"`
+	// Solo con regime rental; null en los demás.
+	Rental *IncomeTaxSettingsRental `json:"rental,omitempty"`
+	// RESICO persona física que vive solo de actividades del campo o la pesca.
+	AgriculturalOnly bool `json:"agricultural_only"`
+	// primary_sector: paga ISR, IVA y retenciones por semestre.
+	SemiannualPayments bool `json:"semiannual_payments"`
+	// Dictamina sus estados financieros ese ejercicio.
+	AuditedStatements bool `json:"audited_statements"`
+	// El porcentaje de ingresos en la región fronteriza, o null sin el estímulo.
+	BorderRegionPercent *float64 `json:"border_region_percent,omitempty"`
+	// Si las deducciones de su última declaración anual pasaron de 96.67% de sus ingresos, o null.
+	//
+	// Valores: up_to_limit, over_limit.
+	DeductionsLimit *string `json:"deductions_limit,omitempty"`
+	// Si acredita el IEPS que le trasladan; null: se presume.
+	IEPSCreditable *bool `json:"ieps_creditable,omitempty"`
+	// Lo mismo por clase de bien (A, beer, B, C, D, F, G, H, I, J).
+	IEPSCreditableClasses map[string]any `json:"ieps_creditable_classes"`
+	// La actividad en que usa su otra maquinaria y equipo, o null.
+	MachineryActivity *string `json:"machinery_activity,omitempty"`
+}
+
+// IncomeTaxSettingsRental: IncomeTaxSettingsRental.
+type IncomeTaxSettingsRental struct {
+	// flat_35, actual o null si aún no la elige.
+	//
+	// Valores: flat_35, actual.
+	Deduction *string `json:"deduction,omitempty"`
+	// Paga cada trimestre.
+	Quarterly bool `json:"quarterly"`
+	// El predial pagado, por mes.
+	PropertyTax map[string]any `json:"property_tax"`
+}
+
 // IncomeUpTo4m: Si los ingresos de un año de una persona física llegaron a $4,000,000 (regla 2.8.1.17).
 type IncomeUpTo4m struct {
 	// Qué tipo de objeto es («invoice», «customer»…).
@@ -14907,6 +16113,10 @@ type IndividualAnnualReturn struct {
 	RelievedFromFiling bool `json:"relieved_from_filing"`
 	// Los capítulos de ingresos.
 	Chapters []IndividualAnnualReturnChapter `json:"chapters"`
+	// El cálculo de cada venta de asset_sales, en el mismo orden; null en la que no lleva calculation. gain y years_held capturados se usan en lugar de los calculados.
+	AssetSaleCalculations []*IndividualAnnualReturnAssetSaleCalculation `json:"asset_sale_calculations"`
+	// Las pérdidas fiscales de la actividad empresarial y profesional (artículo 109, fracción I).
+	BusinessLosses IndividualAnnualReturnBusinessLosses `json:"business_losses"`
 	// Todos los ingresos, exentos incluidos: la base del tope de 15% del artículo 151.
 	TotalIncome float64 `json:"total_income"`
 	// Los ingresos acumulables, después de restar las pérdidas por intereses y por enajenación y las deducciones de arrendamiento mayores a sus ingresos (artículo 195 del Reglamento).
@@ -14935,6 +16145,10 @@ type IndividualAnnualReturn struct {
 	BalanceInFavor float64 `json:"balance_in_favor"`
 	// Las parcialidades de la regla 3.17.3 de la RMF, si las pidió.
 	Installments *IndividualAnnualReturnInstallments `json:"installments,omitempty"`
+	// La complementaria contra la declaración que corrige (artículo 32 del CFF), si capturó lo ya pagado o devuelto. balance_due y balance_in_favor no cambian.
+	AmendedReturn *IndividualAnnualReturnAmendedReturn `json:"amended_return,omitempty"`
+	// Lo que se paga el día payment_date si la anual ya venció; null sin payment_date, a tiempo o sin saldo a cargo. Es un estimado: el portal del SAT da la cifra final.
+	LatePayment *IndividualAnnualReturnLatePayment `json:"late_payment,omitempty"`
 	// Acciones vendidas en bolsa o mercado reconocido (art. 129), si las capturó o hay constancia.
 	StockExchange *IndividualAnnualReturnStockExchange `json:"stock_exchange,omitempty"`
 	// Facilidad administrativa de autotransporte terrestre (RFA 2026 reglas 2.2, 3.3 y 4.2): deducción de hasta 8% sin comprobante e ISR definitivo del 16%.
@@ -14951,6 +16165,134 @@ type IndividualAnnualReturn struct {
 	Computed IndividualAnnualReturnCapture `json:"computed"`
 	// captured.
 	Captured IndividualAnnualReturnCapture `json:"captured"`
+}
+
+// IndividualAnnualReturnAmendedReturn: IndividualAnnualReturnAmendedReturn.
+type IndividualAnnualReturnAmendedReturn struct {
+	// El ISR que ya pagó con la declaración que corrige.
+	PreviouslyPaid float64 `json:"previously_paid"`
+	// El saldo a favor de esa declaración que ya le devolvieron o compensó.
+	PreviouslyRefunded float64 `json:"previously_refunded"`
+	// Lo que falta pagar, antes de actualización y recargos: balance_due más el ISR definitivo que se paga con la anual y lo devuelto de más, menos previously_paid.
+	RemainingDue float64 `json:"remaining_due"`
+	// Lo que pagó de más, que puede pedir como pago de lo indebido (artículo 22 del CFF).
+	Overpaid float64 `json:"overpaid"`
+	// De balance_in_favor, lo que aún no le devuelven ni ha compensado.
+	RemainingInFavor float64 `json:"remaining_in_favor"`
+}
+
+// IndividualAnnualReturnAssetSaleCalculation: IndividualAnnualReturnAssetSaleCalculation.
+type IndividualAnnualReturnAssetSaleCalculation struct {
+	// La parte del precio exenta: la casa habitación, hasta 700,000 UDIS (artículo 93, fracción XIX, inciso a).
+	Exempt float64 `json:"exempt"`
+	// La parte gravada del precio.
+	TaxablePrice float64 `json:"taxable_price"`
+	// El costo de adquisición actualizado; si es un inmueble, al menos el 10% del precio.
+	UpdatedCost float64 `json:"updated_cost"`
+	// Se usó el mínimo del 10% del precio.
+	MinimumCostApplied bool `json:"minimum_cost_applied"`
+	// Mejoras y construcción posterior a la compra, actualizadas.
+	UpdatedImprovements float64 `json:"updated_improvements"`
+	// Gastos de compra, actualizados, y gastos de venta.
+	UpdatedExpenses float64 `json:"updated_expenses"`
+	// La parte de lo anterior que se resta del precio gravado.
+	Deductions float64 `json:"deductions"`
+	// La ganancia; negativa si es pérdida.
+	Gain float64 `json:"gain"`
+	// Años completos entre la compra y la venta, al menos 1.
+	YearsHeld int64 `json:"years_held"`
+	// Terreno y construcción por separado, si se construyó después de comprar (artículo 200 del Reglamento); null si no.
+	Parts *IndividualAnnualReturnAssetSaleCalculationParts `json:"parts,omitempty"`
+	// Lo que se suma a los demás ingresos del año: la ganancia entre los años, hasta 20 (artículo 120).
+	Accumulable float64 `json:"accumulable"`
+	// El factor de actualización desde el mes de compra.
+	InflationFactor float64 `json:"inflation_factor"`
+	// Lo que hay que revisar, en español.
+	Notices []string `json:"notices"`
+}
+
+// IndividualAnnualReturnAssetSaleCalculationParts: IndividualAnnualReturnAssetSaleCalculationParts.
+type IndividualAnnualReturnAssetSaleCalculationParts struct {
+	// El terreno.
+	Land IndividualAnnualReturnAssetSaleCalculationPartsLand `json:"land"`
+	// La construcción, con las mejoras.
+	Construction IndividualAnnualReturnAssetSaleCalculationPartsConstruction `json:"construction"`
+}
+
+// IndividualAnnualReturnAssetSaleCalculationPartsConstruction: La construcción, con las mejoras.
+type IndividualAnnualReturnAssetSaleCalculationPartsConstruction struct {
+	// Su ganancia; negativa si es pérdida.
+	Gain float64 `json:"gain"`
+	// Años completos, al menos 1.
+	YearsHeld int64 `json:"years_held"`
+}
+
+// IndividualAnnualReturnAssetSaleCalculationPartsLand: El terreno.
+type IndividualAnnualReturnAssetSaleCalculationPartsLand struct {
+	// Su ganancia; negativa si es pérdida.
+	Gain float64 `json:"gain"`
+	// Años completos, al menos 1.
+	YearsHeld int64 `json:"years_held"`
+}
+
+// IndividualAnnualReturnBusinessLosses: Las pérdidas fiscales de la actividad empresarial y profesional (artículo 109, fracción I).
+type IndividualAnnualReturnBusinessLosses struct {
+	// Lo que se restó este año.
+	Applied float64 `json:"applied"`
+	// Lo que queda de los años anteriores después de este.
+	Remaining float64 `json:"remaining"`
+	// Cada pérdida de prior_losses_by_year y lo que este año hizo con ella; vacío si solo hay un monto sin año.
+	Rows []IndividualAnnualReturnBusinessLossesRow `json:"rows"`
+	// La pérdida de este año, actualizada de julio a diciembre; null si no hubo.
+	NewLoss *IndividualAnnualReturnBusinessLossesNewLoss `json:"new_loss,omitempty"`
+	// Con lo que empieza el año siguiente, sin las que ya vencen. carry_forward lo pone ahí.
+	NextYear []IndividualAnnualReturnBusinessLossesNextYearItem `json:"next_year"`
+}
+
+// IndividualAnnualReturnBusinessLossesNewLoss: IndividualAnnualReturnBusinessLossesNewLoss.
+type IndividualAnnualReturnBusinessLossesNewLoss struct {
+	// El ejercicio en que nació.
+	Year int64 `json:"year"`
+	// Lo que queda por aplicar, actualizado hasta updated_to.
+	Amount float64 `json:"amount"`
+	// AAAA-MM de su última actualización.
+	UpdatedTo string `json:"updated_to"`
+}
+
+// IndividualAnnualReturnBusinessLossesNextYearItem: IndividualAnnualReturnBusinessLossesNextYearItem.
+type IndividualAnnualReturnBusinessLossesNextYearItem struct {
+	// El ejercicio en que nació.
+	Year int64 `json:"year"`
+	// Lo que queda por aplicar, actualizado hasta updated_to.
+	Amount float64 `json:"amount"`
+	// AAAA-MM de su última actualización.
+	UpdatedTo string `json:"updated_to"`
+}
+
+// IndividualAnnualReturnBusinessLossesRow: IndividualAnnualReturnBusinessLossesRow.
+type IndividualAnnualReturnBusinessLossesRow struct {
+	// El ejercicio en que nació.
+	Year int64 `json:"year"`
+	// Lo que quedaba, actualizado hasta updated_to.
+	Amount float64 `json:"amount"`
+	// AAAA-MM de su última actualización.
+	UpdatedTo string `json:"updated_to"`
+	// El factor de actualización hasta junio del año (artículo 57, cuarto párrafo, o 109, fracción I; CFF 17-A), al diezmilésimo y nunca menor que 1; 1 si el año no aplica nada.
+	Factor float64 `json:"factor"`
+	// amount por factor.
+	UpdatedAmount float64 `json:"updated_amount"`
+	// Lo aplicado este año.
+	Applied float64 `json:"applied"`
+	// Lo que queda para los años siguientes.
+	Remaining float64 `json:"remaining"`
+	// AAAA-MM hasta el que está remaining.
+	RemainingUpdatedTo string `json:"remaining_updated_to"`
+	// El último ejercicio en que se puede aplicar.
+	LastYear int64 `json:"last_year"`
+	// true si pasó su plazo: se perdió.
+	Expired bool `json:"expired"`
+	// true si algún INPC aún no se publica.
+	Estimated bool `json:"estimated"`
 }
 
 // IndividualAnnualReturnCapture: Las cifras de la declaración anual de una persona física, por capítulo: lo que calculó Fiscalisto o lo capturado con POST.
@@ -14979,6 +16321,8 @@ type IndividualAnnualReturnCapture struct {
 	AssetAcquisition *IndividualAnnualReturnCaptureAssetAcquisition `json:"asset_acquisition,omitempty"`
 	// Demás ingresos (capítulo IX, artículos 141 a 146).
 	OtherIncome *IndividualAnnualReturnCaptureOtherIncome `json:"other_income,omitempty"`
+	// Si ya presentó la anual de este año y la va a corregir (artículo 32 del CFF): lo que ya pagó o ya le devolvieron, para saber cuánto falta.
+	AmendedReturn *IndividualAnnualReturnCaptureAmendedReturn `json:"amended_return,omitempty"`
 	// Ventas de bienes: inmuebles, acciones fuera de bolsa (capítulo IV).
 	AssetSales []IndividualAnnualReturnCaptureAssetSale `json:"asset_sales,omitempty"`
 	// Ingresos del extranjero por país: el ISR pagado allá se acredita hasta el impuesto mexicano sobre ese ingreso (artículo 5).
@@ -14997,6 +16341,14 @@ type IndividualAnnualReturnCapture struct {
 	OtherFinalTaxIncome *float64 `json:"other_final_tax_income,omitempty"`
 	// Pagar el ISR a cargo en parcialidades (regla 3.17.3 de la RMF), de 2 a 6.
 	Installments *int64 `json:"installments,omitempty"`
+}
+
+// IndividualAnnualReturnCaptureAmendedReturn: Si ya presentó la anual de este año y la va a corregir (artículo 32 del CFF): lo que ya pagó o ya le devolvieron, para saber cuánto falta.
+type IndividualAnnualReturnCaptureAmendedReturn struct {
+	// ISR que ya pagó con la declaración que corrige, sin actualización, recargos ni financiamiento de parcialidades; incluye el 10% de acciones en bolsa y el 16% de autotransporte que pagó con ella, y no el de la anual de RESICO. Es el campo «Monto pagado con anterioridad» del SAT.
+	PreviouslyPaid *float64 `json:"previously_paid,omitempty"`
+	// Saldo a favor de la declaración que corrige que ya le devolvieron o ya compensó, sin actualización ni intereses.
+	PreviouslyRefunded *float64 `json:"previously_refunded,omitempty"`
 }
 
 // IndividualAnnualReturnCaptureAssetAcquisition: Adquisición de bienes (capítulo V, artículos 130 a 132): donaciones no exentas, tesoros, prescripción, diferencia de avalúo mayor al 10% o mejoras a beneficio del propietario.
@@ -15025,10 +16377,10 @@ type IndividualAnnualReturnCaptureAssetSale struct {
 	AssetType *string `json:"asset_type,omitempty"`
 	// El ingreso por la venta.
 	SalePrice float64 `json:"sale_price"`
-	// Precio menos las deducciones del artículo 121 (costo actualizado, mejoras, gastos notariales, impuestos y derechos, avalúo y comisiones); negativo si fue pérdida (artículo 122, solo inmuebles o acciones).
-	Gain float64 `json:"gain"`
-	// Años completos que tuvo el bien, para el artículo 120.
-	YearsHeld int64 `json:"years_held"`
+	// Sin gain, la de calculation. Precio menos las deducciones del artículo 121 (costo actualizado, mejoras, gastos notariales, impuestos y derechos, avalúo y comisiones); negativo si fue pérdida (artículo 122, solo inmuebles o acciones).
+	Gain *float64 `json:"gain,omitempty"`
+	// Años completos que tuvo el bien, para el artículo 120. Sin years_held, los de calculation.
+	YearsHeld *int64 `json:"years_held,omitempty"`
 	// El pago provisional que hizo el notario (artículo 126), con el 5% que enteró a la entidad federativa (artículo 127): ese 5% se acredita contra él.
 	ProvisionalPayment float64 `json:"provisional_payment"`
 	// Tasa promedio de los últimos cinco ejercicios, incluido el de la venta, en decimal (0.2135 = 21.35%) (artículo 120, fracción III, inciso b).
@@ -15045,6 +16397,58 @@ type IndividualAnnualReturnCaptureAssetSale struct {
 	TaxInterestGuaranteed *bool `json:"tax_interest_guaranteed,omitempty"`
 	// Plazo pactado para cobrar el precio, en meses. El ISR de la parte no acumulable solo se difiere a los años de cobro si el plazo es mayor a 18 meses y se garantizó el interés fiscal; si no, se paga completo en el año de la venta (artículo 120, último párrafo).
 	TermMonths *int64 `json:"term_months,omitempty"`
+	// Lo que se sabe de la venta, para calcular la parte exenta, el costo actualizado, la ganancia y los años (artículos 93, 121, 123 y 124). Lo que mande en gain o years_held se queda. Para inmuebles y acciones.
+	Calculation *IndividualAnnualReturnCaptureAssetSaleCalculation `json:"calculation,omitempty"`
+}
+
+// IndividualAnnualReturnCaptureAssetSaleCalculation: Lo que se sabe de la venta, para calcular la parte exenta, el costo actualizado, la ganancia y los años (artículos 93, 121, 123 y 124). Lo que mande en gain o years_held se queda. Para inmuebles y acciones.
+type IndividualAnnualReturnCaptureAssetSaleCalculation struct {
+	// El día de la compra (AAAA-MM-DD). Si lo heredó o se lo donaron, el día en que lo compró quien se lo dejó (artículo 124).
+	AcquiredOn string `json:"acquired_on"`
+	// El día de la venta (AAAA-MM-DD).
+	SoldOn string `json:"sold_on"`
+	// Lo que se pagó por el bien, sin intereses. En acciones, su costo promedio ajustado (artículo 22), ya actualizado. Con later_construction, solo el terreno.
+	Cost float64 `json:"cost"`
+	// De cost, lo del terreno: de la escritura, del avalúo o del valor catastral de la compra. Sin él, 20% (artículo 124, fracción I; artículo 209 del Reglamento).
+	LandCost *float64 `json:"land_cost,omitempty"`
+	// Vendió solo un terreno: no baja 3% por año.
+	LandOnly *bool `json:"land_only,omitempty"`
+	// Si construyó después de comprar el terreno: la ganancia de cada uno va por separado, con sus años (artículo 200 del Reglamento).
+	LaterConstruction *IndividualAnnualReturnCaptureAssetSaleCalculationLaterConstruction `json:"later_construction,omitempty"`
+	// Construcciones, mejoras y ampliaciones; no el mantenimiento (artículo 121, fracción II).
+	Improvements []IndividualAnnualReturnCaptureAssetSaleCalculationImprovement `json:"improvements,omitempty"`
+	// Notario, impuestos, derechos, avalúo y comisiones de la compra (artículo 121, fracciones III y IV).
+	PurchaseExpenses *float64 `json:"purchase_expenses,omitempty"`
+	// Los mismos gastos, de la venta, que pagó quien vende.
+	SaleExpenses *float64 `json:"sale_expenses,omitempty"`
+	// Era su casa habitación y la venta es ante notario: exento hasta 700,000 UDIS (artículo 93, fracción XIX, inciso a). Necesita udi_value.
+	WasHome *bool `json:"was_home,omitempty"`
+	// Del precio, el porcentaje de la casa; el resto es un local o terreno de más de tres veces lo construido (artículo 154 del Reglamento). Por omisión 100.
+	HomePercent *float64 `json:"home_percent,omitempty"`
+	// Ya usó esa exención en los tres años anteriores a la venta: no se aplica otra vez.
+	ExemptionUsed *bool `json:"exemption_used,omitempty"`
+	// El valor de la UDI del día de la venta, que publica Banxico.
+	UdiValue *float64 `json:"udi_value,omitempty"`
+	// El INPC del mes de compra si fue antes de 2000, en la base actual del INEGI. Sin él, ese costo no se actualiza.
+	AcquisitionInpc *float64 `json:"acquisition_inpc,omitempty"`
+}
+
+// IndividualAnnualReturnCaptureAssetSaleCalculationImprovement: IndividualAnnualReturnCaptureAssetSaleCalculationImprovement.
+type IndividualAnnualReturnCaptureAssetSaleCalculationImprovement struct {
+	// Lo que costó.
+	Amount float64 `json:"amount"`
+	// El día en que se hizo.
+	Date string `json:"date"`
+}
+
+// IndividualAnnualReturnCaptureAssetSaleCalculationLaterConstruction: Si construyó después de comprar el terreno: la ganancia de cada uno va por separado, con sus años (artículo 200 del Reglamento).
+type IndividualAnnualReturnCaptureAssetSaleCalculationLaterConstruction struct {
+	// El día en que terminó la construcción.
+	BuiltOn string `json:"built_on"`
+	// Lo que costó construir, con comprobantes.
+	Cost float64 `json:"cost"`
+	// Del precio de venta, lo que es de la construcción.
+	SalePrice float64 `json:"sale_price"`
 }
 
 // IndividualAnnualReturnCaptureBusinessActivity: Actividad empresarial y profesional (capítulo II, sección I).
@@ -15055,7 +16459,7 @@ type IndividualAnnualReturnCaptureBusinessActivity struct {
 	Deductions *float64 `json:"deductions,omitempty"`
 	// PTU pagada en el año.
 	ProfitSharingPaid *float64 `json:"profit_sharing_paid,omitempty"`
-	// Pérdidas de ejercicios anteriores por amortizar.
+	// Pérdidas de ejercicios anteriores por amortizar en un solo monto, que se resta tal como está; con prior_losses_by_year no se usa.
 	PriorLosses *float64 `json:"prior_losses,omitempty"`
 	// Pagos provisionales hechos.
 	ProvisionalPayments *float64 `json:"provisional_payments,omitempty"`
@@ -15073,6 +16477,18 @@ type IndividualAnnualReturnCaptureBusinessActivity struct {
 	TransportUnreceiptedExpenses *float64 `json:"transport_unreceipted_expenses,omitempty"`
 	// Pagos provisionales efectuados a la tasa del 16% por la facilidad de autotransporte (RFA 2026 reglas 2.2, 3.3 y 4.2, fr. IV).
 	TransportProvisional16 *float64 `json:"transport_provisional_16,omitempty"`
+	// Las pérdidas de ejercicios anteriores, una por ejercicio (artículo 109, fracción I): se actualizan a junio del año, se aplica la más antigua primero y vencen a los diez ejercicios. Reemplazan prior_losses y la cifra de sus pagos provisionales.
+	PriorLossesByYear []IndividualAnnualReturnCaptureBusinessActivityPriorLossesByYearItem `json:"prior_losses_by_year,omitempty"`
+}
+
+// IndividualAnnualReturnCaptureBusinessActivityPriorLossesByYearItem: IndividualAnnualReturnCaptureBusinessActivityPriorLossesByYearItem.
+type IndividualAnnualReturnCaptureBusinessActivityPriorLossesByYearItem struct {
+	// El ejercicio en que ocurrió la pérdida.
+	Year int64 `json:"year"`
+	// Lo que queda por aplicar, actualizado hasta updated_to.
+	Amount float64 `json:"amount"`
+	// AAAA-MM de su última actualización: diciembre de su ejercicio si aún no se aplica nada, o junio del último ejercicio en que se aplicó.
+	UpdatedTo string `json:"updated_to"`
 }
 
 // IndividualAnnualReturnCaptureDividends: Dividendos (capítulo VIII).
@@ -15335,6 +16751,36 @@ type IndividualAnnualReturnCaptureStockExchange struct {
 	PriorLosses *float64 `json:"prior_losses,omitempty"`
 }
 
+// IndividualAnnualReturnCarryForward: Lo que pasó al año siguiente de la declaración anual de una persona física.
+type IndividualAnnualReturnCarryForward struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor.
+	Issuer string `json:"issuer"`
+	// El ejercicio del que salen.
+	Year int64 `json:"year"`
+	// El ejercicio al que pasan.
+	ToYear int64 `json:"to_year"`
+	// Las pérdidas que pasaron.
+	Losses []IndividualAnnualReturnCarryForwardLoss `json:"losses"`
+	// La suma de las pérdidas que pasaron.
+	TotalLosses float64 `json:"total_losses"`
+	// true si se pusieron en los pagos provisionales del año siguiente (no tenían pérdidas en Impuestos).
+	ProvisionalPaymentsUpdated bool `json:"provisional_payments_updated"`
+}
+
+// IndividualAnnualReturnCarryForwardLoss: IndividualAnnualReturnCarryForwardLoss.
+type IndividualAnnualReturnCarryForwardLoss struct {
+	// El ejercicio en que nació.
+	Year int64 `json:"year"`
+	// Lo que queda por aplicar, actualizado hasta updated_to.
+	Amount float64 `json:"amount"`
+	// AAAA-MM de su última actualización.
+	UpdatedTo string `json:"updated_to"`
+}
+
 // IndividualAnnualReturnChapter: IndividualAnnualReturnChapter.
 type IndividualAnnualReturnChapter struct {
 	// El capítulo de la ley (título IV, capítulos I a IX).
@@ -15401,6 +16847,30 @@ type IndividualAnnualReturnInstallments struct {
 	Factor float64 `json:"factor"`
 }
 
+// IndividualAnnualReturnLatePayment: IndividualAnnualReturnLatePayment.
+type IndividualAnnualReturnLatePayment struct {
+	// El día en que venció la anual (AAAA-MM-DD).
+	DueDate string `json:"due_date"`
+	// El payment_date que mandó.
+	PaymentDate string `json:"payment_date"`
+	// El impuesto que falta pagar; en una complementaria, la diferencia contra lo ya pagado.
+	Amount float64 `json:"amount"`
+	// INPC del mes anterior al del pago entre el del mes anterior al del vencimiento, al diezmilésimo y nunca menor que 1 (artículo 17-A del CFF). Si ese INPC no se ha publicado, el último publicado.
+	InflationFactor float64 `json:"inflation_factor"`
+	// La actualización de amount.
+	InflationAdjustment float64 `json:"inflation_adjustment"`
+	// Los meses o fracciones de retraso, hasta 60 (cinco años).
+	Months int64 `json:"months"`
+	// La suma de las tasas de cada mes: 0.0147 hasta 2025 y 0.0207 desde 2026 (artículo 21 del CFF y Ley de Ingresos).
+	SurchargeRate float64 `json:"surcharge_rate"`
+	// Los recargos sobre el monto actualizado.
+	Surcharges float64 `json:"surcharges"`
+	// amount más la actualización y los recargos.
+	Total float64 `json:"total"`
+	// En una complementaria, lo que le devolvieron o compensó de más. No está en total: sus recargos corren desde el día de esa devolución (artículo 22 del CFF).
+	RefundToReturn float64 `json:"refund_to_return"`
+}
+
 // IndividualAnnualReturnPersonalDeductions: Las deducciones personales del artículo 151.
 type IndividualAnnualReturnPersonalDeductions struct {
 	// Lo menor de 5 UMA anuales o 15% del total de ingresos.
@@ -15453,8 +16923,34 @@ type IndividualAnnualReturnResico struct {
 	ExitMonth *int64 `json:"exit_month,omitempty"`
 	// Al salir de RESICO: true si los pagos de los meses en RESICO quedan definitivos (regla 3.13.5, fr. I; ley desde 2027); false si se recalcula el año completo acreditando lo pagado (fr. II).
 	PriorMonthsFinal bool `json:"prior_months_final"`
+	// Lo que se paga el día payment_date si la anual ya venció; null sin payment_date, a tiempo o sin saldo a cargo. Es un estimado: el portal del SAT da la cifra final.
+	LatePayment *IndividualAnnualReturnResicoLatePayment `json:"late_payment,omitempty"`
 	// De dónde sale cada cifra.
 	Sources []IndividualAnnualReturnResicoSource `json:"sources"`
+}
+
+// IndividualAnnualReturnResicoLatePayment: IndividualAnnualReturnResicoLatePayment.
+type IndividualAnnualReturnResicoLatePayment struct {
+	// El día en que venció la anual (AAAA-MM-DD).
+	DueDate string `json:"due_date"`
+	// El payment_date que mandó.
+	PaymentDate string `json:"payment_date"`
+	// El impuesto que falta pagar; en una complementaria, la diferencia contra lo ya pagado.
+	Amount float64 `json:"amount"`
+	// INPC del mes anterior al del pago entre el del mes anterior al del vencimiento, al diezmilésimo y nunca menor que 1 (artículo 17-A del CFF). Si ese INPC no se ha publicado, el último publicado.
+	InflationFactor float64 `json:"inflation_factor"`
+	// La actualización de amount.
+	InflationAdjustment float64 `json:"inflation_adjustment"`
+	// Los meses o fracciones de retraso, hasta 60 (cinco años).
+	Months int64 `json:"months"`
+	// La suma de las tasas de cada mes: 0.0147 hasta 2025 y 0.0207 desde 2026 (artículo 21 del CFF y Ley de Ingresos).
+	SurchargeRate float64 `json:"surcharge_rate"`
+	// Los recargos sobre el monto actualizado.
+	Surcharges float64 `json:"surcharges"`
+	// amount más la actualización y los recargos.
+	Total float64 `json:"total"`
+	// En una complementaria, lo que le devolvieron o compensó de más. No está en total: sus recargos corren desde el día de esa devolución (artículo 22 del CFF).
+	RefundToReturn float64 `json:"refund_to_return"`
 }
 
 // IndividualAnnualReturnResicoSource: IndividualAnnualReturnResicoSource.
@@ -15897,7 +17393,7 @@ type Invoice struct {
 	Date *string `json:"date,omitempty"`
 	// El cliente (Receptor) como quedó en el CFDI: RFC, nombre, régimen fiscal y código postal (y foreign si es extranjero).
 	Customer InvoiceCustomer `json:"customer"`
-	// Uso del CFDI (UsoCFDI), clave de c_UsoCFDI. Por omisión G03, o S01 con régimen 616.
+	// Uso del CFDI (UsoCFDI), clave de c_UsoCFDI. Por omisión G03, o S01 si el régimen del cliente no lo admite, como 605 y 616.
 	Use *string `json:"use,omitempty"`
 	// Forma de pago (FormaPago), clave de c_FormaPago: 01 efectivo, 03 transferencia, 04 tarjeta de crédito, 28 débito, 99 por definir… Obligatoria con PUE; con PPD es 99.
 	PaymentForm *string `json:"payment_form,omitempty"`
@@ -16117,14 +17613,18 @@ type InvoiceBatchInvoice struct {
 	//
 	// Valores: processing, valid, failed.
 	Status string `json:"status"`
-	// La factura timbrada (inv_…).
+	// La factura (inv_…): la timbrada, o la que el SAT rechazó (status dice cuál).
 	Invoice *StringOr[Invoice] `json:"invoice,omitempty"`
 	// Folio fiscal que asigna el SAT (UUID del Timbre Fiscal Digital), en mayúsculas.
 	UUID *string `json:"uuid,omitempty"`
 	// Total en la moneda del comprobante (Total).
 	Total float64 `json:"total"`
-	// Por qué no se timbró.
+	// Por qué no se timbró, en español.
 	Error *string `json:"error,omitempty"`
+	// El código con que el SAT o el PAC la rechazó (CFDI40145…); null si no la rechazaron ellos.
+	SATCode *string `json:"sat_code,omitempty"`
+	// El dato de esa factura que hay que corregir (customer, use, items, issuer), si el código lo dice.
+	Param *string `json:"param,omitempty"`
 	// Solo en la respuesta de POST /v1/invoice_batches: los avisos de esta factura antes de timbrarla, los mismos que daría POST /v1/invoices. Se timbra como se mandó.
 	Warnings []string `json:"warnings,omitempty"`
 }
@@ -16215,6 +17715,8 @@ type InvoiceCreate struct {
 	Customer StringOr[InvoiceCreateCustomer] `json:"customer,omitzero"`
 	// Conceptos (Conceptos), al menos uno.
 	Items []InvoiceCreateItem `json:"items"`
+	// true: los conceptos con product y sin unit_price toman el precio del cliente (su lista de precios o la de su grupo, a esa cantidad) y su descuento, como en la app. Por omisión false: el precio del catálogo. No va en lotes ni en facturas recurrentes.
+	UsePriceList *bool `json:"use_price_list,omitempty"`
 	// I ingreso (por omisión; con global, factura global) o T traslado. Notas de crédito: POST /v1/credit_notes. Pagos: POST /v1/payments.
 	//
 	// Valores: I, T.
@@ -16255,7 +17757,7 @@ type InvoiceCreate struct {
 	ComercioExterior *InvoiceCreateComercioExterior `json:"comercio_exterior,omitempty"`
 	// Factura global a público en general (InformacionGlobal): periodicidad, meses y año.
 	Global *InvoiceCreateGlobal `json:"global,omitempty"`
-	// Uso del CFDI (UsoCFDI), clave de c_UsoCFDI. Por omisión G03, o S01 con régimen 616.
+	// Uso del CFDI (UsoCFDI), clave de c_UsoCFDI. Por omisión G03, o S01 si el régimen del cliente no lo admite, como 605 y 616.
 	Use *string `json:"use,omitempty"`
 	// Forma de pago (FormaPago), clave de c_FormaPago: 01 efectivo, 03 transferencia, 04 tarjeta de crédito, 28 débito, 99 por definir… Obligatoria con PUE; con PPD es 99.
 	PaymentForm *string `json:"payment_form,omitempty"`
@@ -17217,6 +18719,8 @@ type InvoiceCreateItem struct {
 	Hydrocarbon *InvoiceCreateItemHydrocarbon `json:"hydrocarbon,omitempty"`
 	// Addenda del receptor (Walmart, Soriana…), con sus propios campos.
 	Addenda map[string]string `json:"addenda,omitempty"`
+	// unit_price y discount van con IVA incluido: el concepto suma exactamente cantidad × unit_price − discount, y Fiscalisto calcula el precio sin impuestos y el IVA que van en el CFDI. Con un product que lleva ISH, también lo incluye. No va en un concepto con IEPS.
+	PriceIncludesTax *bool `json:"price_includes_tax,omitempty"`
 }
 
 // InvoiceCreateItemHydrocarbon: Complemento de Hidrocarburos y Petrolíferos: obligatorio en cada concepto de diésel (15101505) o gasolina (15101514, 15101515) de una factura o nota de crédito, en litros (LTR).
@@ -18023,7 +19527,7 @@ type InvoicePreview struct {
 	Date *string `json:"date,omitempty"`
 	// Cliente (Receptor): el id de uno de su catálogo (cus_…) o sus datos en un objeto.
 	Customer InvoicePreviewCustomer `json:"customer"`
-	// Uso del CFDI (UsoCFDI), clave de c_UsoCFDI. Por omisión G03, o S01 con régimen 616.
+	// Uso del CFDI (UsoCFDI), clave de c_UsoCFDI. Por omisión G03, o S01 si el régimen del cliente no lo admite, como 605 y 616.
 	Use *string `json:"use,omitempty"`
 	// Forma de pago (FormaPago), clave de c_FormaPago: 01 efectivo, 03 transferencia, 04 tarjeta de crédito, 28 débito, 99 por definir… Obligatoria con PUE; con PPD es 99.
 	PaymentForm *string `json:"payment_form,omitempty"`
@@ -18259,6 +19763,8 @@ type InvoiceTaxes struct {
 
 // InvoiceTicketParams: los campos de «Facturar un ticket a un cliente».
 type InvoiceTicketParams struct {
+	// Cuánto facturar ahora, impuestos incluidos, cuando la cuenta se divide entre varios (la autofactura debe permitirlo: `split_max`). Lo demás sigue por facturar. Pide el encabezado `Idempotency-Key`: así un reintento no timbra otra parte. Por omisión, todo lo que queda.
+	Amount *float64 `json:"amount,omitempty"`
 	// RFC del cliente (XEXX010101000 para uno del extranjero).
 	TaxID string `json:"tax_id"`
 	// Su nombre o razón social, como en su constancia de situación fiscal.
@@ -18661,6 +20167,34 @@ type LedgerAccount struct {
 	//
 	// Valores: debit, credit.
 	Nature string `json:"nature"`
+}
+
+// LedgerAccountImport: El resultado de importar un catálogo.
+type LedgerAccountImport struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor.
+	Issuer string `json:"issuer"`
+	// Cuántas cuentas se agregaron.
+	Added int64 `json:"added"`
+	// Cuántas no.
+	Skipped int64 `json:"skipped"`
+	// Cada cuenta que mandó, en su orden.
+	Data []LedgerAccountImportDataItem `json:"data"`
+}
+
+// LedgerAccountImportDataItem: LedgerAccountImportDataItem.
+type LedgerAccountImportDataItem struct {
+	// El número de cuenta que mandó.
+	Number string `json:"number"`
+	// added (se agregó) o skipped (no).
+	//
+	// Valores: added, skipped.
+	Status string `json:"status"`
+	// Por qué no se agregó; null si se agregó.
+	Reason *string `json:"reason,omitempty"`
 }
 
 // LedgerAccountList: Una página de la lista.
@@ -19183,6 +20717,12 @@ type ListEmployeesParams struct {
 	StartingAfter *string `json:"starting_after,omitempty"`
 	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
 	Issuer *string `json:"issuer,omitempty"`
+	// El empleado con este RFC, completo.
+	TaxID *string `json:"tax_id,omitempty"`
+	// El empleado con esta CURP, completa.
+	CURP *string `json:"curp,omitempty"`
+	// El empleado con este número de empleado.
+	Number *string `json:"number,omitempty"`
 	// Filtrar por registro patronal ante el IMSS (11 caracteres).
 	EmployerRegistration *string `json:"employer_registration,omitempty"`
 	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
@@ -19335,6 +20875,38 @@ type ListFixedAssetsParams struct {
 	Issuer *string `json:"issuer,omitempty"`
 }
 
+// ListForeignOperationsParams: los campos de «Listar operaciones con extranjeros».
+type ListForeignOperationsParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+	// El mes (AAAA-MM). Por omisión, el actual.
+	Month *string `json:"month,omitempty"`
+}
+
+// ListForeignSuppliersParams: los campos de «Listar proveedores extranjeros».
+type ListForeignSuppliersParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+}
+
+// ListGlobalInvoicesParams: los campos de «Listar facturas globales».
+type ListGlobalInvoicesParams struct {
+	// Cuántos por página, de 1 a 100. Por omisión 10.
+	Limit *int64 `json:"limit,omitempty"`
+	// El id del último de la página anterior, para la siguiente.
+	StartingAfter *string `json:"starting_after,omitempty"`
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGte *string `json:"created[gte],omitempty"`
+	// Creados después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGt *string `json:"created[gt],omitempty"`
+	// Creados hasta, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLte *string `json:"created[lte],omitempty"`
+	// Creados antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLt *string `json:"created[lt],omitempty"`
+}
+
 // ListIdseEmisionesParams: los campos de «Listar emisiones mensuales (EMA/EBA)».
 type ListIdseEmisionesParams struct {
 	// Cuántos por página, de 1 a 100. Por omisión 10.
@@ -19461,6 +21033,8 @@ type ListInvoicesParams struct {
 	DateLte *string `json:"date[lte],omitempty"`
 	// Con fecha del CFDI antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
 	DateLt *string `json:"date[lt],omitempty"`
+	// Los CFDI timbrados sobre esta factura (inv_… o su UUID): sus notas de crédito (con type=E), la que la sustituyó o los complementos que la pagan primero.
+	RelatedTo *string `json:"related_to,omitempty"`
 	// Solo las de este centro de costo (ccn_…), o none para las que no tienen.
 	CostCenter *string `json:"cost_center,omitempty"`
 	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
@@ -20479,6 +22053,14 @@ type ListSatInvoicesParams struct {
 	CashConfirmedAtLte *string `json:"cash_confirmed_at[lte],omitempty"`
 	// Solo las PUE recibidas en efectivo que una persona confirmó (cash_confirmed_at) antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
 	CashConfirmedAtLt *string `json:"cash_confirmed_at[lt],omitempty"`
+	// Solo las que llegaron a Fiscalisto (downloaded_at) desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	DownloadedAtGte *string `json:"downloaded_at[gte],omitempty"`
+	// Solo las que llegaron a Fiscalisto (downloaded_at) después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	DownloadedAtGt *string `json:"downloaded_at[gt],omitempty"`
+	// Solo las que llegaron a Fiscalisto (downloaded_at) hasta, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	DownloadedAtLte *string `json:"downloaded_at[lte],omitempty"`
+	// Solo las que llegaron a Fiscalisto (downloaded_at) antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	DownloadedAtLt *string `json:"downloaded_at[lt],omitempty"`
 	// Igual que date[gte]; se conserva por compatibilidad.
 	//
 	// Deprecated: se conserva por compatibilidad.
@@ -21203,6 +22785,28 @@ type MarkSupplierInvoicePaidParams struct {
 type MatchBankTransactionParams struct {
 	// Las facturas (inv_… o UUID) que pagó este depósito, de un mismo cliente. Sin ellas, las de suggested_match.
 	Invoices []string `json:"invoices,omitempty"`
+}
+
+// MaterialityEvidenceRequest: Una solicitud de evidencia a un proveedor, que la contesta en su portal.
+type MaterialityEvidenceRequest struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El emisor que recibió las facturas.
+	Issuer string `json:"issuer"`
+	// El RFC del proveedor.
+	SupplierTaxID string `json:"supplier_tax_id"`
+	// Los UUID de las facturas.
+	Invoices []string `json:"invoices"`
+	// Qué se le pidió: contract, delivery, photo o payment.
+	Kinds []string `json:"kinds"`
+	// El mensaje al proveedor, o null.
+	Note *string `json:"note,omitempty"`
+	// true: también salió por correo. false: solo está en su portal (no tiene correo registrado, o es de pruebas).
+	Emailed bool `json:"emailed"`
 }
 
 // MaterialityInvoice: Una factura recibida (ingreso) con lo que prueba que la operación existió: qué tiene, qué le falta y de dónde salió cada evidencia.
@@ -22367,6 +23971,90 @@ type PaymentPlanTemplateStep struct {
 	Invoice string `json:"invoice"`
 }
 
+// PaymentPreview: Un complemento de pago revisado y sin timbrar: lo que se timbraría ahora con POST /v1/payments y el mismo cuerpo.
+type PaymentPreview struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// Sucursal (brn_…) desde donde se factura: su código postal va en LugarExpedicion, su dirección en el PDF y, si las tiene, sus series. Sin ella, el domicilio fiscal del emisor (la Matriz).
+	Branch *string `json:"branch,omitempty"`
+	// Cliente (Receptor): el id de uno de su catálogo (cus_…) o sus datos en un objeto.
+	Customer PaymentPreviewCustomer `json:"customer"`
+	// Fecha de emisión (Fecha), hora de la Ciudad de México.
+	Date string `json:"date"`
+	// Forma de pago (FormaPago), clave de c_FormaPago: 01 efectivo, 03 transferencia, 04 tarjeta de crédito, 28 débito, 99 por definir… Obligatoria con PUE; con PPD es 99.
+	PaymentForm string `json:"payment_form"`
+	// Moneda, clave ISO 4217 de c_Moneda (MXN, USD, EUR…). Por omisión MXN.
+	Currency string `json:"currency"`
+	// Tipo de cambio a pesos (TipoCambio). Obligatorio si la moneda no es MXN; use el del DOF del día anterior.
+	ExchangeRate *float64 `json:"exchange_rate,omitempty"`
+	// Importe.
+	Amount float64 `json:"amount"`
+	// Número de operación del pago (NumOperacion), como el rastreo SPEI.
+	OperationNumber *string `json:"operation_number,omitempty"`
+	// El UUID del complemento que sustituye, si mandó `replaces`.
+	Replaces *string `json:"replaces,omitempty"`
+	// Las facturas que paga (DoctoRelacionado).
+	Documents []PaymentPreviewDocument `json:"documents"`
+	// Lo que conviene revisar antes de timbrar, como un tipo de cambio lejos del oficial; no impide timbrar.
+	Warnings []string `json:"warnings"`
+}
+
+// PaymentPreviewCustomer: Cliente (Receptor): el id de uno de su catálogo (cus_…) o sus datos en un objeto.
+type PaymentPreviewCustomer struct {
+	// RFC (Rfc), 12 caracteres una persona moral y 13 una física.
+	TaxID string `json:"tax_id"`
+	// Nombre o razón social tal como está en la constancia de situación fiscal, sin el régimen de capital (sin «S.A. de C.V.»).
+	LegalName string `json:"legal_name"`
+	// Régimen fiscal (RegimenFiscal), clave de c_RegimenFiscal: 601, 612, 626… Obligatorio salvo con XEXX010101000, que lleva 616 si lo omite.
+	TaxSystem *string `json:"tax_system,omitempty"`
+	// Código postal del domicilio fiscal del cliente (DomicilioFiscalReceptor), 5 dígitos. Obligatorio salvo con XEXX010101000, que lleva el del lugar de expedición si lo omite.
+	Zip *string `json:"zip,omitempty"`
+}
+
+// PaymentPreviewDocument: PaymentPreviewDocument.
+type PaymentPreviewDocument struct {
+	// Folio fiscal que asigna el SAT (UUID del Timbre Fiscal Digital), en mayúsculas.
+	UUID string `json:"uuid"`
+	// Serie de la factura pagada.
+	Series *string `json:"series,omitempty"`
+	// Folio de la factura pagada.
+	Folio *string `json:"folio,omitempty"`
+	// Moneda de la factura pagada (MonedaDR).
+	Currency string `json:"currency"`
+	// Número de parcialidad (NumParcialidad).
+	Partiality int64 `json:"partiality"`
+	// Saldo anterior de la factura (ImpSaldoAnt).
+	PreviousBalance float64 `json:"previous_balance"`
+	// Lo que se paga de esa factura (ImpPagado), en la moneda de la factura.
+	Amount float64 `json:"amount"`
+	// Saldo insoluto después de este pago (ImpSaldoInsoluto).
+	Remaining float64 `json:"remaining"`
+	// Unidades de la moneda de la factura por una de la del pago (EquivalenciaDR); 1 si es la misma.
+	Equivalence float64 `json:"equivalence"`
+	// Los impuestos de la factura que cubre este pago (ImpuestosDR). rate null: exento.
+	Taxes []PaymentPreviewDocumentTax `json:"taxes"`
+}
+
+// PaymentPreviewDocumentTax: PaymentPreviewDocumentTax.
+type PaymentPreviewDocumentTax struct {
+	// Impuesto: isr, iva o ieps (ImpuestoRet 001, 002, 003).
+	//
+	// Valores: iva, isr, ieps.
+	Tax string `json:"tax"`
+	// Total retenido (MontoTotRet).
+	Withheld bool `json:"withheld"`
+	// Tasa en por ciento (TasadeTraslado o TasadeRetencion).
+	Rate *float64 `json:"rate,omitempty"`
+	// Base del impuesto retenido (BaseRet).
+	Base float64 `json:"base"`
+	// Monto retenido (MontoRet).
+	Amount float64 `json:"amount"`
+}
+
 // Payout: Un pago a proveedores con Fintoc: una o varias transferencias SPEI que salen juntas en su día, después de las firmas que la empresa pide. La API lo prepara; solo se firma en la app.
 type Payout struct {
 	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
@@ -22829,6 +24517,8 @@ type PayrollBankFilePayment struct {
 	Amount float64 `json:"amount"`
 	// La CLABE a donde se paga.
 	CLABE string `json:"clabe"`
+	// true si la CLABE del empleado cambió desde su última nómina pagada: confírmela con la persona antes de subir el archivo.
+	CLABEChanged bool `json:"clabe_changed"`
 	// true: a otro banco por SPEI; false: a una cuenta del mismo banco.
 	Spei bool `json:"spei"`
 	// Serie y folio de los recibos que paga.
@@ -22851,7 +24541,7 @@ type PayrollBatch struct {
 	//
 	// Valores: fiscalisto, external.
 	Calculation string `json:"calculation"`
-	// processing: timbrando. completed: ya no queda ningún recibo por timbrar.
+	// processing: timbrando. completed: ya se intentaron todos los recibos; alguno puede seguir esperando la respuesta del PAC (processing mayor que 0).
 	//
 	// Valores: processing, completed.
 	Status string `json:"status"`
@@ -22861,7 +24551,7 @@ type PayrollBatch struct {
 	Stamped int64 `json:"stamped"`
 	// Cuántos no se timbraron (cada uno con su error).
 	Failed int64 `json:"failed"`
-	// Cuántos faltan por timbrar.
+	// Cuántos faltan: los que no se han mandado a timbrar y los que esperan la respuesta del PAC. Con el lote completed, cada uno de estos termina con su invoice.stamped o invoice.failed.
 	Processing int64 `json:"processing"`
 	// Cuándo se creó, ISO 8601 con la hora de la Ciudad de México (-06:00).
 	CreatedAt *string `json:"created_at,omitempty"`
@@ -22899,7 +24589,7 @@ type PayrollBatchReceipt struct {
 	//
 	// Valores: processing, valid, failed.
 	Status string `json:"status"`
-	// El recibo (inv_…, una factura tipo N); también el que el SAT rechazó.
+	// El recibo (inv_…, una factura tipo N): el timbrado, el que el SAT rechazó o el que espera la respuesta del PAC. null si todavía no se manda a timbrar o no llegó a ser factura.
 	Invoice *StringOr[Invoice] `json:"invoice,omitempty"`
 	// Folio fiscal que asigna el SAT (UUID del Timbre Fiscal Digital), en mayúsculas.
 	UUID *string `json:"uuid,omitempty"`
@@ -22993,7 +24683,7 @@ type PayrollCost struct {
 	Issuer StringOr[Issuer] `json:"issuer"`
 	// Año (Ejercicio).
 	Year float64 `json:"year"`
-	// Si las cuotas del patrón y el ISN del año se pueden calcular.
+	// Si las cuotas del patrón y el ISN se pueden calcular en todos los meses del reporte; en los que no, van en null.
 	RatesLoaded bool `json:"rates_loaded"`
 	// Cada mes con recibos, del más antiguo al más reciente.
 	Months []PayrollCostMonth `json:"months"`
@@ -24303,8 +25993,40 @@ type PosRegister struct {
 	Name string `json:"name"`
 	// Giro preconfigurado (retail, restaurant, etc.).
 	Preset string `json:"preset"`
+	// Su sucursal (brn_…), o null en la Matriz.
+	Branch *string `json:"branch,omitempty"`
+	// El almacén (whs_…) del que sale lo que vende, o null.
+	Warehouse *string `json:"warehouse,omitempty"`
 	// Modo de corte (`open`, `blind_reveal`, `blind_strict`).
 	CloseMode string `json:"close_mode"`
+	// Si pide NIP de cajero.
+	//
+	// Valores: off, optional, required.
+	CashierPin string `json:"cashier_pin"`
+	// Las formas de pago que acepta.
+	PaymentMethods []string `json:"payment_methods"`
+	// El fondo inicial que propone al abrir turno, en pesos.
+	DefaultOpeningCash float64 `json:"default_opening_cash"`
+	// La diferencia de corte, en pesos, que no se avisa.
+	VarianceTolerance float64 `json:"variance_tolerance"`
+	// El descuento máximo (%) que da un cajero sin un supervisor.
+	MaxCashierDiscountPct float64 `json:"max_cashier_discount_pct"`
+	// Si acepta propinas.
+	TipsEnabled bool `json:"tips_enabled"`
+	// Si una venta se puede pagar con varias formas.
+	SplitPaymentsEnabled bool `json:"split_payments_enabled"`
+	// Si vende conceptos libres, fuera del catálogo.
+	FreeItemsEnabled bool `json:"free_items_enabled"`
+	// Si permite descuentos por renglón.
+	LineDiscountsEnabled bool `json:"line_discounts_enabled"`
+	// Si permite un descuento a toda la venta.
+	GlobalDiscountsEnabled bool `json:"global_discounts_enabled"`
+	// Si vende fiado.
+	CreditSalesEnabled bool `json:"credit_sales_enabled"`
+	// Si hace apartados.
+	LayawaysEnabled bool `json:"layaways_enabled"`
+	// Si acepta ventas cobradas sin internet, con su `sold_at`.
+	OfflineEnabled bool `json:"offline_enabled"`
 	// Si envía comandas a la pantalla de cocina (KDS).
 	KdsEnabled bool `json:"kds_enabled"`
 	// Si acumula y canjea puntos de lealtad.
@@ -24399,7 +26121,11 @@ type PosReturn struct {
 type PosReturnItem struct {
 	// El renglón de la venta.
 	LineIndex int64 `json:"line_index"`
-	// El producto, o null.
+	// El producto (prd_…) del catálogo, o null en un concepto libre.
+	Product *StringOr[Product] `json:"product,omitempty"`
+	// Use `product`. El número interno del producto.
+	//
+	// Deprecated: se conserva por compatibilidad.
 	ProductID *int64 `json:"product_id,omitempty"`
 	// Descripción.
 	Description string `json:"description"`
@@ -24475,7 +26201,11 @@ type PosSale struct {
 type PosSaleLine struct {
 	// Su número de renglón: el que se manda al devolverlo.
 	LineIndex int64 `json:"line_index"`
-	// El producto del catálogo, o null en un concepto libre.
+	// El producto (prd_…) del catálogo, o null en un concepto libre.
+	Product *StringOr[Product] `json:"product,omitempty"`
+	// Use `product`. El número interno del producto.
+	//
+	// Deprecated: se conserva por compatibilidad.
 	ProductID *int64 `json:"product_id,omitempty"`
 	// Descripción.
 	Description string `json:"description"`
@@ -24649,6 +26379,8 @@ type PreviewApplyAdvanceParams struct {
 	Customer StringOr[InvoiceCreateCustomer] `json:"customer,omitzero"`
 	// Conceptos (Conceptos), al menos uno.
 	Items []InvoiceCreateItem `json:"items"`
+	// true: los conceptos con product y sin unit_price toman el precio del cliente (su lista de precios o la de su grupo, a esa cantidad) y su descuento, como en la app. Por omisión false: el precio del catálogo. No va en lotes ni en facturas recurrentes.
+	UsePriceList *bool `json:"use_price_list,omitempty"`
 	// I ingreso (por omisión; con global, factura global) o T traslado. Notas de crédito: POST /v1/credit_notes. Pagos: POST /v1/payments.
 	//
 	// Valores: I, T.
@@ -24689,7 +26421,7 @@ type PreviewApplyAdvanceParams struct {
 	ComercioExterior *InvoiceCreateComercioExterior `json:"comercio_exterior,omitempty"`
 	// Factura global a público en general (InformacionGlobal): periodicidad, meses y año.
 	Global *InvoiceCreateGlobal `json:"global,omitempty"`
-	// Uso del CFDI (UsoCFDI), clave de c_UsoCFDI. Por omisión G03, o S01 con régimen 616.
+	// Uso del CFDI (UsoCFDI), clave de c_UsoCFDI. Por omisión G03, o S01 si el régimen del cliente no lo admite, como 605 y 616.
 	Use *string `json:"use,omitempty"`
 	// Forma de pago (FormaPago), clave de c_FormaPago: 01 efectivo, 03 transferencia, 04 tarjeta de crédito, 28 débito, 99 por definir… Obligatoria con PUE; con PPD es 99.
 	PaymentForm *string `json:"payment_form,omitempty"`
@@ -24775,9 +26507,9 @@ type PreviewExtraordinaryPayrollReceiptParams struct {
 	//
 	// Valores: lower, art96, art174.
 	ISRMethod *string `json:"isr_method,omitempty"`
-	// finiquito: resignation (renuncia, común acuerdo o fin de contrato, por omisión; prima de antigüedad solo con 15 años o más), dismissal (despido sin causa: suma 3 meses de salario integrado y la prima de antigüedad), justified_dismissal (despido por una causa del art. 47 de la LFT: sin indemnización, con prima de antigüedad), worker_rescission (el trabajador rescinde por una causa del art. 51: 3 meses, 20 días por año y prima de antigüedad) o death (fallecimiento: prima de antigüedad a sus beneficiarios, sin importar los años).
+	// finiquito: resignation (renuncia, común acuerdo o fin de contrato, por omisión; prima de antigüedad solo con 15 años o más), dismissal (despido sin causa: suma 3 meses de salario integrado y la prima de antigüedad), justified_dismissal (despido por una causa del art. 47 de la LFT: sin indemnización, con prima de antigüedad), worker_rescission (el trabajador rescinde por una causa del art. 51: 3 meses, 20 días por año y prima de antigüedad), business_closure (la empresa o el establecimiento cierra o termina sus trabajos, art. 434: 3 meses y prima de antigüedad, art. 436), workforce_reduction (reducción de personal por maquinaria o procedimientos nuevos, art. 439: 4 meses, 20 días por año y prima de antigüedad), disability (incapacidad que no viene del trabajo, art. 54: 1 mes de salario y 12 días por año, sin importar los años) o death (fallecimiento: prima de antigüedad a sus beneficiarios, sin importar los años).
 	//
-	// Valores: resignation, dismissal, justified_dismissal, worker_rescission, death.
+	// Valores: resignation, dismissal, justified_dismissal, worker_rescission, business_closure, workforce_reduction, disability, death.
 	ExitReason *string `json:"exit_reason,omitempty"`
 	// finiquito con dismissal: incluye 20 días por año de servicio (LFT art. 50 fr. II), cuando el patrón no lo reinstala; si el tipo de contrato del empleado es por obra o tiempo determinado (02, 03), la indemnización de la fr. I (la mitad del tiempo servido si fue menos de un año; 6 meses más 20 días por año siguiente).
 	TwentyDaysPerYear *bool `json:"twenty_days_per_year,omitempty"`
@@ -24785,12 +26517,56 @@ type PreviewExtraordinaryPayrollReceiptParams struct {
 	VacationDaysTaken *float64 `json:"vacation_days_taken,omitempty"`
 	// finiquito: los días de vacaciones de años de servicio cumplidos que no disfrutó ni han prescrito; se pagan con su prima vacacional. Por omisión, pending_days de sus vacaciones.
 	VacationDaysOwed *float64 `json:"vacation_days_owed,omitempty"`
+	// aguinaldo y finiquito: lo que el empleado gana en comisiones por día, en promedio del último año (LFT art. 289); se suma a su salario diario en todo el cálculo. Por omisión, el promedio de las comisiones (028) de sus recibos timbrados; 0 las deja fuera.
+	DailyCommissions *float64 `json:"daily_commissions,omitempty"`
 	// true para mandar el PDF y el XML por correo al timbrar, con el diseño de Fiscalisto. Por omisión no se envía. A un cliente con «Enviar al timbrar: Nunca» no se le envía aunque sea true: warnings lo dice y POST /v1/invoices/{id}/send sí se la manda.
 	SendEmail *bool `json:"send_email,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
 	Metadata map[string]string `json:"metadata,omitempty"`
 	// finiquito: un último día trabajado supuesto, para simular el finiquito o la liquidación sin dar de baja al empleado: no cambia su end_date, no deja movimiento de baja en el IMSS ni timbra (simulation: true). Con exit_reason compare renuncia y despido. payment_date puede ser ese mismo día; el confirmation_token de una simulación no sirve para timbrar: registre la baja (POST /v1/employees/{id} con end_date y exit_reason) y calcúlelo de nuevo. Solo días del año cuyas tablas ya se cargaron.
 	EndDate *string `json:"end_date,omitempty"`
+}
+
+// PreviewPaymentParams: los campos de «Revisar un complemento de pago sin timbrar».
+type PreviewPaymentParams struct {
+	// Emisor (iss_…). Si la llave tiene un solo emisor o la cuenta tiene uno solo, puede omitirse.
+	Issuer *string `json:"issuer,omitempty"`
+	// Fecha en que le pagaron (FechaPago), AAAA-MM-DD. Por omisión hoy.
+	Date *string `json:"date,omitempty"`
+	// Forma de pago (FormaPago), clave de c_FormaPago: 01 efectivo, 03 transferencia, 04 tarjeta de crédito, 28 débito, 99 por definir… Obligatoria con PUE; con PPD es 99.
+	PaymentForm string `json:"payment_form"`
+	// Número de operación del pago (NumOperacion), como el rastreo SPEI.
+	OperationNumber *string `json:"operation_number,omitempty"`
+	// Moneda, clave ISO 4217 de c_Moneda (MXN, USD, EUR…). Por omisión MXN.
+	Currency *string `json:"currency,omitempty"`
+	// Tipo de cambio a pesos (TipoCambio). Obligatorio si la moneda no es MXN; use el del DOF del día anterior.
+	ExchangeRate *float64 `json:"exchange_rate,omitempty"`
+	// Serie (Serie), hasta 25 caracteres. Cada serie lleva sus propios folios.
+	Series *string `json:"series,omitempty"`
+	// El complemento de pago que este sustituye (inv_… o su UUID): se timbra el corregido relacionado 04, con su parcialidad y el saldo de antes, y después se cancela el anterior con motivo 01.
+	Replaces *string `json:"replaces,omitempty"`
+	// Las facturas que paga (DoctoRelacionado).
+	Documents []PreviewPaymentParamsDocument `json:"documents"`
+	// true para mandar el PDF y el XML por correo al timbrar, con el diseño de Fiscalisto. Por omisión no se envía. A un cliente con «Enviar al timbrar: Nunca» no se le envía aunque sea true: warnings lo dice y POST /v1/invoices/{id}/send sí se la manda.
+	SendEmail *bool `json:"send_email,omitempty"`
+	// Correo a donde se envía (varios separados por comas). Solo se usa si se pide enviarlo.
+	Email *string `json:"email,omitempty"`
+	// Correos con copia, separados por comas.
+	EmailCc *string `json:"email_cc,omitempty"`
+	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
+	Metadata map[string]string `json:"metadata,omitempty"`
+	// El depósito (btx_…) con que le pagaron: queda conciliado con este complemento, y date es su día si no manda otra.
+	BankTransaction *string `json:"bank_transaction,omitempty"`
+}
+
+// PreviewPaymentParamsDocument: PreviewPaymentParamsDocument.
+type PreviewPaymentParamsDocument struct {
+	// La factura (inv_… o su UUID).
+	Invoice string `json:"invoice"`
+	// Lo que se paga de esa factura (ImpPagado), en la moneda de la factura.
+	Amount float64 `json:"amount"`
+	// Solo si la factura es de otra moneda que el pago: lo que recibió por ella en la moneda del pago. Fiscalisto calcula la equivalencia (EquivalenciaDR).
+	Received *float64 `json:"received,omitempty"`
 }
 
 // PreviewPayrollReceiptParams: los campos de «Calcular un recibo sin timbrar».
@@ -24805,7 +26581,7 @@ type PreviewPayrollReceiptParams struct {
 	Absences *int64 `json:"absences,omitempty"`
 	// Días de incapacidad que expidió el IMSS en el periodo, de 0 a 31: no se pagan (salen de days) y no causan cuotas obreras del IMSS (LSS art. 31 fr. IV).
 	DisabilityDays *int64 `json:"disability_days,omitempty"`
-	// Incidencias del periodo, como en Nómina › Emitir recibos: horas extra, domingos, descansos y festivos trabajados, vacaciones, premios y comisiones. Fiscalisto calcula sus importes, su parte exenta y el ISR con el sueldo.
+	// Incidencias del periodo, como en Nómina › Emitir recibos: horas extra, domingos, descansos y festivos trabajados, vacaciones, incapacidad que paga la empresa, retroactivo, premios y comisiones. Fiscalisto calcula sus importes, su parte exenta y el ISR con el sueldo.
 	Incidents *PreviewPayrollReceiptParamsIncidents `json:"incidents,omitempty"`
 	// El recibo vigente (inv_… o UUID) que este corrige, calculado por Fiscalisto para el mismo empleado: el nuevo se calcula con los datos del empleado como están ahora, va relacionado con 04 y el anterior se cancela con motivo 01. Para un recibo que calculó su sistema use POST /v1/payroll_receipts/external con replaces.
 	Replaces *string `json:"replaces,omitempty"`
@@ -24815,7 +26591,7 @@ type PreviewPayrollReceiptParams struct {
 	Metadata map[string]string `json:"metadata,omitempty"`
 }
 
-// PreviewPayrollReceiptParamsIncidents: Incidencias del periodo, como en Nómina › Emitir recibos: horas extra, domingos, descansos y festivos trabajados, vacaciones, premios y comisiones. Fiscalisto calcula sus importes, su parte exenta y el ISR con el sueldo.
+// PreviewPayrollReceiptParamsIncidents: Incidencias del periodo, como en Nómina › Emitir recibos: horas extra, domingos, descansos y festivos trabajados, vacaciones, incapacidad que paga la empresa, retroactivo, premios y comisiones. Fiscalisto calcula sus importes, su parte exenta y el ISR con el sueldo.
 type PreviewPayrollReceiptParamsIncidents struct {
 	// Horas extra dobles (pagadas al doble), horas completas: hasta 9 por semana en 2026 y 2027, 10 en 2028, 11 en 2029 y 12 desde 2030 (LFT arts. 66 y transitorio cuarto del decreto DOF 01-05-2026). Exentas la mitad, hasta 5 UMA por semana; todas si gana el salario mínimo (LISR art. 93 fr. I).
 	DoubleHours *int64 `json:"double_hours,omitempty"`
@@ -24865,7 +26641,7 @@ type PreviewPayrollReceiptParamsIncidentsDisabilityPay struct {
 type PreviewPayrollReceiptParamsIncidentsRetroactive struct {
 	// Día desde el que rige el aumento (YYYY-MM-DD), antes del periodo y hasta un año antes.
 	From string `json:"from"`
-	// Salario diario que tenía el empleado antes del aumento. El de ahora es el del empleado: cámbielo antes con PATCH /v1/employees/{id}.
+	// Salario diario que tenía el empleado antes del aumento. El de ahora es el del empleado: cámbielo antes con POST /v1/employees/{id}.
 	PreviousSalary float64 `json:"previous_salary"`
 	// Días que se pagaron con el salario anterior desde from. Si no lo manda, los de los periodos ya pagados desde ese día.
 	Days *float64 `json:"days,omitempty"`
@@ -25171,6 +26947,56 @@ type ProductionOrderOtherCost struct {
 	Description string `json:"description"`
 	// Importe.
 	Amount float64 `json:"amount"`
+}
+
+// PtuDistribution: El reparto de la PTU de un año entre los empleados del emisor (LFT arts. 123 a 127). No guarda ni timbra nada.
+type PtuDistribution struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// iss_…
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// El año de las utilidades.
+	Year int64 `json:"year"`
+	// El día de pago con que se calculó.
+	PaymentDate string `json:"payment_date"`
+	// La PTU a repartir que mandó.
+	Amount float64 `json:"amount"`
+	// Lo que suman las partes de los empleados.
+	Distributed float64 `json:"distributed"`
+	// Lo que no se reparte por los topes, más los centavos del redondeo (puede ser negativo por centavos).
+	Remaining float64 `json:"remaining"`
+	// Los empleados que trabajaron ese año.
+	Employees []PtuDistributionEmployee `json:"employees"`
+}
+
+// PtuDistributionEmployee: PtuDistributionEmployee.
+type PtuDistributionEmployee struct {
+	// emp_…
+	Employee StringOr[Employee] `json:"employee"`
+	// Su número de empleado.
+	Number string `json:"number"`
+	// Su nombre.
+	Name string `json:"name"`
+	// false: no participa (excluded, sin días trabajados, o eventual con menos de 60 días).
+	Participates bool `json:"participates"`
+	// Los días del año que se le contaron.
+	DaysWorked float64 `json:"days_worked"`
+	// Días de incapacidad de sus recibos de ese año, que siguen contados en days_worked: si fueron por enfermedad general, réstelos y mande days_worked (LFT art. 127 fr. IV).
+	DisabilityDays float64 `json:"disability_days"`
+	// El salario del año que se le contó.
+	Salary float64 `json:"salary"`
+	// Su parte de la mitad que va por días.
+	ByDays float64 `json:"by_days"`
+	// Su parte de la mitad que va por salario.
+	BySalary float64 `json:"by_salary"`
+	// El tope que se le aplicó (LFT art. 127 fr. VIII), o null si no lo alcanza.
+	Cap *float64 `json:"cap,omitempty"`
+	// Lo que le toca: el ptu_amount de su recibo extraordinario con kind ptu.
+	PtuAmount float64 `json:"ptu_amount"`
+	// true: su contrato es por hora (07) y se contó como de planta. Si es eventual, mande temporary true.
+	ConfirmContract bool `json:"confirm_contract"`
 }
 
 // PublishPayrollVacancyParams: los campos de «Publicar una vacante».
@@ -26103,6 +27929,8 @@ type Quote struct {
 	URL *string `json:"url,omitempty"`
 	// A quién va: tax_id null si aún no tiene sus datos fiscales; catalog_id es su cliente (cus_…) en su catálogo, o null.
 	Customer QuoteCustomer `json:"customer"`
+	// La sucursal que vende (brn_…), o null si es la Matriz.
+	Branch *string `json:"branch,omitempty"`
 	// La moneda.
 	Currency string `json:"currency"`
 	// Los conceptos, como los de una factura.
@@ -26517,7 +28345,7 @@ type RemovePayrollDepartmentParams struct {
 
 // RemovePrepaidExpenseParams: los campos de «Dejar de amortizar una factura».
 type RemovePrepaidExpenseParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
@@ -26553,6 +28381,12 @@ type RenumberAccountsParamsMappingItem struct {
 	From string `json:"from"`
 	// Su número nuevo.
 	To string `json:"to"`
+}
+
+// ReopenSatInvoiceFindingsParams: los campos de «Volver a abrir los hallazgos de una factura».
+type ReopenSatInvoiceFindingsParams struct {
+	// Los hallazgos (code) de findings de la factura. Sin codes, todos los que tiene.
+	Codes []string `json:"codes,omitempty"`
 }
 
 // ReopenSupplierInvoiceDifferencesParams: los campos de «Volver a retener las diferencias aceptadas».
@@ -26995,14 +28829,20 @@ type ResicoAnnualReturn struct {
 	Income float64 `json:"income"`
 	// Las deducciones autorizadas pagadas en el año, las inversiones con los porcientos del artículo 209 (artículos 208 a 210).
 	Deductions float64 `json:"deductions"`
+	// El inventario que traía del régimen general y se deduce conforme se vende (transitorio 2022, fracción V, y regla 3.13.35 de la RMF 2026).
+	GeneralRegimeInventory ResicoAnnualReturnGeneralRegimeInventory `json:"general_regime_inventory"`
 	// La PTU pagada en el año (artículos 9 y 211).
 	ProfitSharingPaid float64 `json:"profit_sharing_paid"`
 	// La utilidad fiscal: ingresos menos deducciones menos la PTU pagada, no menos de cero (artículo 212).
 	TaxProfit float64 `json:"tax_profit"`
 	// La pérdida fiscal del año: solo cuando las deducciones pasan los ingresos, más la PTU pagada (artículo 212). Se resta, actualizada, de la utilidad de los diez años siguientes (artículo 57).
 	Loss float64 `json:"loss"`
-	// Las pérdidas de años anteriores aplicadas, las capturadas en Impuestos › ISR (artículos 57 y 212).
+	// Las pérdidas de años anteriores aplicadas (artículos 57 y 212): las de prior_losses o, sin ellas, el monto capturado en Impuestos › ISR, sin actualizar.
 	PriorLossesApplied float64 `json:"prior_losses_applied"`
+	// Cada pérdida capturada por ejercicio con losses, actualizada y aplicada (artículo 57); vacío sin ellas.
+	PriorLosses []ResicoAnnualReturnPriorLoss `json:"prior_losses"`
+	// La pérdida de este año actualizada al último mes del ejercicio (artículo 57), lista para el siguiente.
+	NewLoss *ResicoAnnualReturnNewLoss `json:"new_loss,omitempty"`
 	// El resultado fiscal: utilidad fiscal menos pérdidas aplicadas.
 	TaxResult float64 `json:"tax_result"`
 	// El ISR del ejercicio: 30% del resultado fiscal (artículos 9 y 212).
@@ -27017,8 +28857,14 @@ type ResicoAnnualReturn struct {
 	Withholdings float64 `json:"withholdings"`
 	// El ISR del ejercicio menos acreditamientos (artículo 212, fracción II), pagos provisionales y retenciones: positivo a cargo, negativo a favor.
 	Balance float64 `json:"balance"`
+	// Lo que se paga el día payment_date si la anual ya venció; null sin payment_date, a tiempo o sin saldo a cargo. Es un estimado: el portal del SAT da la cifra final.
+	LatePayment *ResicoAnnualReturnLatePayment `json:"late_payment,omitempty"`
 	// La renta gravable para la PTU: ingresos menos deducciones, sin restar la PTU pagada ni las pérdidas, y menos la nómina exenta no deducible por la fracción XXX del artículo 28 (artículos 9 y 212).
 	ProfitSharingBase float64 `json:"profit_sharing_base"`
+	// La utilidad fiscal neta del ejercicio (artículo 77, vía artículo 213).
+	NetTaxProfit ResicoAnnualReturnNetTaxProfit `json:"net_tax_profit"`
+	// La CUFIN (artículo 77) y la CUCA (artículo 78) del año, con sus dividendos y movimientos de capital.
+	TaxAccounts ResicoAnnualReturnTaxAccounts `json:"tax_accounts"`
 	// El cálculo renglón por renglón.
 	Lines []ResicoAnnualReturnLine `json:"lines"`
 	// Avisos: pérdidas que quedan, la pérdida del año, la base de la PTU.
@@ -27033,13 +28879,125 @@ type ResicoAnnualReturnCaptured struct {
 	DividendTaxCredit float64 `json:"dividend_tax_credit"`
 	// ISR acreditable pagado en el extranjero capturado (artículo 5).
 	ForeignTaxCredit float64 `json:"foreign_tax_credit"`
+	// Las pérdidas capturadas.
+	Losses []ResicoAnnualReturnCapturedLoss `json:"losses"`
+	// El inventario pendiente capturado.
+	PendingInventory float64 `json:"pending_inventory"`
+	// Lo vendido este año de ese inventario.
+	InventorySold float64 `json:"inventory_sold"`
+	// Los gastos no deducibles capturados.
+	NonDeductibleExpenses float64 `json:"non_deductible_expenses"`
+	// La captura guardada de cuentas fiscales (CUFIN, CUCA, movimientos e ISR del artículo 10 pendiente).
+	TaxAccounts ResicoAnnualReturnCapturedTaxAccounts `json:"tax_accounts"`
+}
+
+// ResicoAnnualReturnCapturedLoss: ResicoAnnualReturnCapturedLoss.
+type ResicoAnnualReturnCapturedLoss struct {
+	// El ejercicio en que nació.
+	Year int64 `json:"year"`
+	// Lo que queda por aplicar, actualizado hasta updated_to.
+	Amount float64 `json:"amount"`
+	// AAAA-MM de su última actualización.
+	UpdatedTo string `json:"updated_to"`
+}
+
+// ResicoAnnualReturnCapturedTaxAccounts: La captura guardada de cuentas fiscales (CUFIN, CUCA, movimientos e ISR del artículo 10 pendiente).
+type ResicoAnnualReturnCapturedTaxAccounts struct {
+	// Los saldos iniciales de CUFIN y CUCA capturados; null si aún no se capturan.
+	Opening *ResicoAnnualReturnCapturedTaxAccountsOpening `json:"opening,omitempty"`
+	// Los movimientos de CUFIN y CUCA capturados para el ejercicio.
+	Movements []ResicoAnnualReturnCapturedTaxAccountsMovement `json:"movements"`
+	// El ISR del artículo 10 pendiente de acreditar capturado.
+	PendingDividendTax []ResicoAnnualReturnCapturedTaxAccountsPendingDividendTaxItem `json:"pending_dividend_tax"`
+}
+
+// ResicoAnnualReturnCapturedTaxAccountsMovement: ResicoAnnualReturnCapturedTaxAccountsMovement.
+type ResicoAnnualReturnCapturedTaxAccountsMovement struct {
+	// Fecha de emisión (Fecha), hora de la Ciudad de México.
+	Date string `json:"date"`
+	// Tipo de comprobante (TipoDeComprobante): I ingreso, E egreso, P pago, T traslado, N nómina.
+	//
+	// Valores: dividend_paid, dividend_received, capital_contribution, capital_reduction.
+	Type string `json:"type"`
+	// Importe.
+	Amount float64 `json:"amount"`
+	// De qué CUFIN sale primero.
+	//
+	// Valores: cufin, cufin_2013.
+	Account string `json:"account"`
+	// true si es a una persona física o del extranjero.
+	Individual bool `json:"individual"`
+	// capital_reduction: las acciones reembolsadas capturadas.
+	Shares *float64 `json:"shares,omitempty"`
+	// capital_reduction: el total de acciones capturado a la fecha del movimiento.
+	TotalShares *float64 `json:"total_shares,omitempty"`
+	// capital_reduction: el capital contable actualizado capturado (artículo 78, fracción II).
+	Equity *float64 `json:"equity,omitempty"`
+	// Fecha en que efectivamente se pagó el ISR del artículo 10, si se capturó distinta a date.
+	TaxPaidOn *string `json:"tax_paid_on,omitempty"`
+}
+
+// ResicoAnnualReturnCapturedTaxAccountsOpening: ResicoAnnualReturnCapturedTaxAccountsOpening.
+type ResicoAnnualReturnCapturedTaxAccountsOpening struct {
+	// La CUFIN de 2014 en adelante.
+	Cufin float64 `json:"cufin"`
+	// La CUFIN hasta 2013.
+	Cufin2013 float64 `json:"cufin_2013"`
+	// La cuenta de capital de aportación.
+	Cuca float64 `json:"cuca"`
+	// AAAA-MM de la última actualización de la CUFIN.
+	CufinUpdatedTo string `json:"cufin_updated_to"`
+	// AAAA-MM de la última actualización de la CUCA.
+	CucaUpdatedTo string `json:"cuca_updated_to"`
+}
+
+// ResicoAnnualReturnCapturedTaxAccountsPendingDividendTaxItem: ResicoAnnualReturnCapturedTaxAccountsPendingDividendTaxItem.
+type ResicoAnnualReturnCapturedTaxAccountsPendingDividendTaxItem struct {
+	// Año (Ejercicio).
+	Year int64 `json:"year"`
+	// Importe.
+	Amount float64 `json:"amount"`
+}
+
+// ResicoAnnualReturnGeneralRegimeInventory: El inventario que traía del régimen general y se deduce conforme se vende (transitorio 2022, fracción V, y regla 3.13.35 de la RMF 2026).
+type ResicoAnnualReturnGeneralRegimeInventory struct {
+	// Lo pendiente de deducir al empezar el año.
+	Pending float64 `json:"pending"`
+	// Lo que se dedujo este año por lo vendido, ya sumado en deductions.
+	Deducted float64 `json:"deducted"`
+	// Lo que pasa al año siguiente.
+	Remaining float64 `json:"remaining"`
+}
+
+// ResicoAnnualReturnLatePayment: ResicoAnnualReturnLatePayment.
+type ResicoAnnualReturnLatePayment struct {
+	// El día en que venció la anual (AAAA-MM-DD).
+	DueDate string `json:"due_date"`
+	// El payment_date que mandó.
+	PaymentDate string `json:"payment_date"`
+	// El impuesto que falta pagar; en una complementaria, la diferencia contra lo ya pagado.
+	Amount float64 `json:"amount"`
+	// INPC del mes anterior al del pago entre el del mes anterior al del vencimiento, al diezmilésimo y nunca menor que 1 (artículo 17-A del CFF). Si ese INPC no se ha publicado, el último publicado.
+	InflationFactor float64 `json:"inflation_factor"`
+	// La actualización de amount.
+	InflationAdjustment float64 `json:"inflation_adjustment"`
+	// Los meses o fracciones de retraso, hasta 60 (cinco años).
+	Months int64 `json:"months"`
+	// La suma de las tasas de cada mes: 0.0147 hasta 2025 y 0.0207 desde 2026 (artículo 21 del CFF y Ley de Ingresos).
+	SurchargeRate float64 `json:"surcharge_rate"`
+	// Los recargos sobre el monto actualizado.
+	Surcharges float64 `json:"surcharges"`
+	// amount más la actualización y los recargos.
+	Total float64 `json:"total"`
+	// En una complementaria, lo que le devolvieron o compensó de más. No está en total: sus recargos corren desde el día de esa devolución (artículo 22 del CFF).
+	RefundToReturn float64 `json:"refund_to_return"`
 }
 
 // ResicoAnnualReturnLine: ResicoAnnualReturnLine.
 type ResicoAnnualReturnLine struct {
 	// El archivo .key en base64 (puede traer el prefijo data:).
 	//
-	// Valores: income, deductions, profit_sharing, tax_profit, prior_losses_applied, tax_result, income_tax, dividend_tax_credit, foreign_tax_credit, provisional_payments, withholdings.
+	// Valores: income, deductions, general_regime_inventory, profit_sharing, tax_profit, prior_losses_applied, tax_result, income_tax, dividend_tax_credit, foreign_tax_credit, provisional_payments, withholdings.
 	Key string `json:"key"`
 	// Concepto del pago (ConceptoPago), c_TipoContribuyenteSujetoRetencion.
 	Concept string `json:"concept"`
@@ -27047,6 +29005,194 @@ type ResicoAnnualReturnLine struct {
 	Amount float64 `json:"amount"`
 	// El artículo de la Ley del ISR.
 	LegalBasis string `json:"legal_basis"`
+}
+
+// ResicoAnnualReturnNetTaxProfit: La utilidad fiscal neta del ejercicio (artículo 77, vía artículo 213).
+type ResicoAnnualReturnNetTaxProfit struct {
+	// La nómina exenta no deducible más non_deductible_expenses.
+	NonDeductibles float64 `json:"non_deductibles"`
+	// Lo que resta por el ISR de dividendos acreditado (artículo 10, segundo párrafo).
+	DividendTaxReduction float64 `json:"dividend_tax_reduction"`
+	// La utilidad fiscal neta; negativa, disminuye la CUFIN.
+	Amount float64 `json:"amount"`
+}
+
+// ResicoAnnualReturnNewLoss: ResicoAnnualReturnNewLoss.
+type ResicoAnnualReturnNewLoss struct {
+	// El ejercicio en que nació.
+	Year int64 `json:"year"`
+	// Lo que queda por aplicar, actualizado hasta updated_to.
+	Amount float64 `json:"amount"`
+	// AAAA-MM de su última actualización.
+	UpdatedTo string `json:"updated_to"`
+}
+
+// ResicoAnnualReturnPriorLoss: ResicoAnnualReturnPriorLoss.
+type ResicoAnnualReturnPriorLoss struct {
+	// El ejercicio en que nació.
+	Year int64 `json:"year"`
+	// Lo que quedaba, actualizado hasta updated_to.
+	Amount float64 `json:"amount"`
+	// AAAA-MM de su última actualización.
+	UpdatedTo string `json:"updated_to"`
+	// El factor de actualización hasta junio del año (artículo 57, cuarto párrafo, o 109, fracción I; CFF 17-A), al diezmilésimo y nunca menor que 1; 1 si el año no aplica nada.
+	Factor float64 `json:"factor"`
+	// amount por factor.
+	UpdatedAmount float64 `json:"updated_amount"`
+	// Lo aplicado este año.
+	Applied float64 `json:"applied"`
+	// Lo que queda para los años siguientes.
+	Remaining float64 `json:"remaining"`
+	// AAAA-MM hasta el que está remaining.
+	RemainingUpdatedTo string `json:"remaining_updated_to"`
+	// El último ejercicio en que se puede aplicar.
+	LastYear int64 `json:"last_year"`
+	// true si pasó su plazo: se perdió.
+	Expired bool `json:"expired"`
+	// true si algún INPC aún no se publica.
+	Estimated bool `json:"estimated"`
+}
+
+// ResicoAnnualReturnTaxAccounts: La CUFIN (artículo 77) y la CUCA (artículo 78) del año, con sus dividendos y movimientos de capital.
+type ResicoAnnualReturnTaxAccounts struct {
+	// true si no se han capturado los saldos al cierre del año anterior: se calcula desde cero.
+	OpeningMissing bool `json:"opening_missing"`
+	// Los saldos al inicio del año.
+	Opening ResicoAnnualReturnTaxAccountsOpening `json:"opening"`
+	// Cada movimiento del año, en orden de fecha.
+	Movements []ResicoAnnualReturnTaxAccountsMovement `json:"movements"`
+	// El ISR del artículo 10 de los movimientos del año.
+	DividendTax float64 `json:"dividend_tax"`
+	// El ISR del artículo 10 pagado en este ejercicio y acreditable contra el ISR del año (artículo 10, fracción I).
+	DividendTaxPaidInYear float64 `json:"dividend_tax_paid_in_year"`
+	// Los saldos al 31 de diciembre, actualizados y con la utilidad fiscal neta del año.
+	YearEnd ResicoAnnualReturnTaxAccountsYearEnd `json:"year_end"`
+	// Lo que una utilidad fiscal neta negativa de años anteriores restó a la de este año.
+	NegativeNetTaxProfitApplied float64 `json:"negative_net_tax_profit_applied"`
+	// Lo que pasa al año siguiente además de los saldos.
+	NextYear ResicoAnnualReturnTaxAccountsNextYear `json:"next_year"`
+}
+
+// ResicoAnnualReturnTaxAccountsMovement: ResicoAnnualReturnTaxAccountsMovement.
+type ResicoAnnualReturnTaxAccountsMovement struct {
+	// El día del movimiento.
+	Date string `json:"date"`
+	// El tipo de movimiento.
+	//
+	// Valores: dividend_paid, dividend_received, capital_contribution, capital_reduction.
+	Type string `json:"type"`
+	// Lo pagado, recibido o aportado.
+	Amount float64 `json:"amount"`
+	// De qué CUFIN sale primero.
+	//
+	// Valores: cufin, cufin_2013.
+	Account string `json:"account"`
+	// true si es a una persona física o del extranjero.
+	Individual bool `json:"individual"`
+	// capital_reduction: las acciones reembolsadas capturadas.
+	Shares *float64 `json:"shares,omitempty"`
+	// capital_reduction: el total de acciones capturado a la fecha del movimiento.
+	TotalShares *float64 `json:"total_shares,omitempty"`
+	// capital_reduction: el capital contable actualizado capturado (artículo 78, fracción II).
+	Equity *float64 `json:"equity,omitempty"`
+	// El factor con que se actualizó la cuenta al mes del movimiento (artículos 77 y 78).
+	Factor float64 `json:"factor"`
+	// true si algún INPC aún no se publica.
+	Estimated bool `json:"estimated"`
+	// La utilidad distribuida: el dividendo, o la del artículo 78 en un reembolso.
+	DistributedProfit float64 `json:"distributed_profit"`
+	// Lo que sale de la CUFIN de 2014 en adelante.
+	FromCufin float64 `json:"from_cufin"`
+	// Lo que sale de la CUFIN hasta 2013.
+	FromCufin2013 float64 `json:"from_cufin_2013"`
+	// Lo que no sale de la CUFIN: paga el ISR del artículo 10.
+	NotFromCufin float64 `json:"not_from_cufin"`
+	// El ISR del artículo 10: not_from_cufin × 1.4286 × 30%.
+	DividendTax float64 `json:"dividend_tax"`
+	// El día 17 del mes siguiente, cuando se entera (artículo 10).
+	DividendTaxDue *string `json:"dividend_tax_due,omitempty"`
+	// Fecha en que efectivamente se pagó el ISR del artículo 10, si se capturó distinta a date.
+	DividendTaxPaidOn *string `json:"dividend_tax_paid_on,omitempty"`
+	// Ejercicio en que se pagó el ISR del artículo 10 y a partir del cual es acreditable (artículo 10, fracción I).
+	DividendTaxPaymentYear *int64 `json:"dividend_tax_payment_year,omitempty"`
+	// El 10% a retener a una persona física (artículo 140), sobre lo de 2014 en adelante.
+	Withholding float64 `json:"withholding"`
+	// capital_reduction: la CUCA por acción a esa fecha.
+	CucaPerShare *float64 `json:"cuca_per_share,omitempty"`
+	// capital_reduction: lo que sale de la CUCA.
+	FromCuca float64 `json:"from_cuca"`
+	// capital_reduction: la utilidad distribuida de la fracción I.
+	DistributedProfitFractionI float64 `json:"distributed_profit_fraction_i"`
+	// capital_reduction: la de la fracción II, que después cuenta como aportación.
+	DistributedProfitFractionIi float64 `json:"distributed_profit_fraction_ii"`
+	// Los saldos después del movimiento.
+	Balances ResicoAnnualReturnTaxAccountsMovementBalances `json:"balances"`
+}
+
+// ResicoAnnualReturnTaxAccountsMovementBalances: Los saldos después del movimiento.
+type ResicoAnnualReturnTaxAccountsMovementBalances struct {
+	// La CUFIN de 2014 en adelante.
+	Cufin float64 `json:"cufin"`
+	// La CUFIN hasta 2013.
+	Cufin2013 float64 `json:"cufin_2013"`
+	// La cuenta de capital de aportación.
+	Cuca float64 `json:"cuca"`
+	// AAAA-MM de la última actualización de la CUFIN.
+	CufinUpdatedTo string `json:"cufin_updated_to"`
+	// AAAA-MM de la última actualización de la CUCA.
+	CucaUpdatedTo string `json:"cuca_updated_to"`
+}
+
+// ResicoAnnualReturnTaxAccountsNextYear: Lo que pasa al año siguiente además de los saldos.
+type ResicoAnnualReturnTaxAccountsNextYear struct {
+	// El ISR del artículo 10 que se acredita en los años siguientes (fracción I).
+	PendingDividendTax []ResicoAnnualReturnTaxAccountsNextYearPendingDividendTaxItem `json:"pending_dividend_tax"`
+	// Una utilidad fiscal neta negativa que la CUFIN no alcanzó (artículo 77, quinto párrafo).
+	NegativeNetTaxProfit *ResicoAnnualReturnTaxAccountsNextYearNegativeNetTaxProfit `json:"negative_net_tax_profit,omitempty"`
+}
+
+// ResicoAnnualReturnTaxAccountsNextYearNegativeNetTaxProfit: ResicoAnnualReturnTaxAccountsNextYearNegativeNetTaxProfit.
+type ResicoAnnualReturnTaxAccountsNextYearNegativeNetTaxProfit struct {
+	// Lo que falta disminuir.
+	Amount float64 `json:"amount"`
+	// AAAA-MM de su última actualización.
+	UpdatedTo string `json:"updated_to"`
+}
+
+// ResicoAnnualReturnTaxAccountsNextYearPendingDividendTaxItem: ResicoAnnualReturnTaxAccountsNextYearPendingDividendTaxItem.
+type ResicoAnnualReturnTaxAccountsNextYearPendingDividendTaxItem struct {
+	// El año en que se pagó.
+	Year int64 `json:"year"`
+	// Lo que falta acreditar.
+	Amount float64 `json:"amount"`
+}
+
+// ResicoAnnualReturnTaxAccountsOpening: Los saldos al inicio del año.
+type ResicoAnnualReturnTaxAccountsOpening struct {
+	// La CUFIN de 2014 en adelante.
+	Cufin float64 `json:"cufin"`
+	// La CUFIN hasta 2013.
+	Cufin2013 float64 `json:"cufin_2013"`
+	// La cuenta de capital de aportación.
+	Cuca float64 `json:"cuca"`
+	// AAAA-MM de la última actualización de la CUFIN.
+	CufinUpdatedTo string `json:"cufin_updated_to"`
+	// AAAA-MM de la última actualización de la CUCA.
+	CucaUpdatedTo string `json:"cuca_updated_to"`
+}
+
+// ResicoAnnualReturnTaxAccountsYearEnd: Los saldos al 31 de diciembre, actualizados y con la utilidad fiscal neta del año.
+type ResicoAnnualReturnTaxAccountsYearEnd struct {
+	// La CUFIN de 2014 en adelante.
+	Cufin float64 `json:"cufin"`
+	// La CUFIN hasta 2013.
+	Cufin2013 float64 `json:"cufin_2013"`
+	// La cuenta de capital de aportación.
+	Cuca float64 `json:"cuca"`
+	// AAAA-MM de la última actualización de la CUFIN.
+	CufinUpdatedTo string `json:"cufin_updated_to"`
+	// AAAA-MM de la última actualización de la CUCA.
+	CucaUpdatedTo string `json:"cuca_updated_to"`
 }
 
 // ResolveAttendanceRequestParams: los campos de «Aprobar o rechazar una corrección».
@@ -27057,6 +29203,60 @@ type ResolveAttendanceRequestParams struct {
 	Status string `json:"status"`
 	// Por qué (obligatorio al rechazar; el empleado lo ve).
 	Comment *string `json:"comment,omitempty"`
+}
+
+// Restock: La devolución de un cliente en Compras y gastos › Por recibir: lo que regresa una nota de crédito relacionada 03.
+type Restock struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// La nota de crédito (inv_…).
+	CreditNote StringOr[Invoice] `json:"credit_note"`
+	// El almacén (whs_…) al que entra si no manda otro.
+	Warehouse *string `json:"warehouse,omitempty"`
+	// pending: nada ha entrado; partially_received: falta algo; received: entró todo; canceled: la nota se canceló; closed: se cerró en la app sin recibir más.
+	//
+	// Valores: pending, partially_received, received, canceled, closed.
+	Status string `json:"status"`
+	// Los productos con existencias que regresan.
+	Items []RestockItem `json:"items"`
+}
+
+// RestockCreditNoteParams: los campos de «Regresar al inventario lo devuelto».
+type RestockCreditNoteParams struct {
+	// El almacén (whs_…) al que entra. Por omisión, el de la sucursal de la nota (`warehouse`).
+	Warehouse *string `json:"warehouse,omitempty"`
+	// Lo que regresó. Sin items, todo lo que falta por recibir.
+	Items []RestockCreditNoteParamsItem `json:"items,omitempty"`
+}
+
+// RestockCreditNoteParamsItem: RestockCreditNoteParamsItem.
+type RestockCreditNoteParamsItem struct {
+	// La línea de la devolución (`line`): 0 es la primera.
+	Line int64 `json:"line"`
+	// Cuántas unidades regresaron. Por omisión, las que faltan.
+	Quantity *float64 `json:"quantity,omitempty"`
+	// El lote, si el producto lleva lotes.
+	Lot *string `json:"lot,omitempty"`
+	// La caducidad de ese lote (AAAA-MM-DD).
+	ExpiresOn *string `json:"expires_on,omitempty"`
+	// Los números de serie, si el producto lleva series: uno por pieza.
+	Serials []string `json:"serials,omitempty"`
+}
+
+// RestockItem: RestockItem.
+type RestockItem struct {
+	// La línea, para `items` al recibirla: 0 es la primera.
+	Line int64 `json:"line"`
+	// El producto (prd_…).
+	Product *StringOr[Product] `json:"product,omitempty"`
+	// Descripción del concepto (Descripcion), hasta 1,000 caracteres.
+	Description *string `json:"description,omitempty"`
+	// Las unidades que regresa la nota. Si la nota es por importe, las que vendió la factura.
+	Quantity float64 `json:"quantity"`
+	// Las que ya entraron al almacén.
+	QuantityReceived float64 `json:"quantity_received"`
 }
 
 // Retention: Una constancia de retenciones e información de pagos (CFDI de retenciones 2.0).
@@ -27319,7 +29519,7 @@ type ReturnExpenseReportParams struct {
 
 // RevertAutomaticEntryParams: los campos de «Volver a la póliza original de un CFDI».
 type RevertAutomaticEntryParams struct {
-	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 }
 
@@ -27599,8 +29799,14 @@ type ReviewResultRelation struct {
 	Answers int64 `json:"answers"`
 	// Su promedio.
 	Score *float64 `json:"score,omitempty"`
-	// Menos respuestas que anonymous_min: no cuenta ni se muestra.
+	// Con el ciclo abierto, falta alguno de ellos por contestar, o son menos respuestas que anonymous_min: no cuentan ni se muestran.
 	Hidden bool `json:"hidden"`
+}
+
+// ReviewSatInvoiceFindingsParams: los campos de «Marcar como revisados los hallazgos de una factura».
+type ReviewSatInvoiceFindingsParams struct {
+	// Los hallazgos (code) de findings de la factura. Sin codes, todos los que tiene.
+	Codes []string `json:"codes,omitempty"`
 }
 
 // Role: Un rol de la empresa: un nombre y sus permisos.
@@ -28035,7 +30241,7 @@ type RuleList struct {
 type RuleMatch struct {
 	// Qué tipo de objeto es («invoice», «customer»…).
 	Object string `json:"object"`
-	// Siempre true: las reglas son de producción.
+	// true en las reglas de la app y de emisores de producción; false en las de un emisor de pruebas.
 	Livemode bool `json:"livemode"`
 	// La regla que se cumplió.
 	Rule RuleMatchRule `json:"rule"`
@@ -28793,6 +30999,8 @@ type SATInvoice struct {
 	//
 	// Valores: active, canceled.
 	SATStatus *string `json:"sat_status,omitempty"`
+	// Solo emitidas: cómo va su cancelación. Null si nadie la ha pedido o si ya se canceló (sat_status canceled).
+	Cancellation *SATInvoiceCancellation `json:"cancellation,omitempty"`
 	// Solo recibidas, marcadas con mark_paid, en la app o por una regla: without_complement true en una PPD pagada sin complemento de pago (el SAT la sigue viendo sin pagar); false en una PUE, donde solo se anotó de dónde salió el dinero.
 	PaidOtherwise *SATInvoicePaidOtherwise `json:"paid_otherwise,omitempty"`
 	// Solo en una PUE recibida pagada en efectivo cuando la empresa pide confirmar estos pagos (Ajustes › Pagos de facturas recibidas › Efectivo (PUE)): pending hasta que alguien anote de dónde salió el dinero (mark_paid con money_source), confirmed después. Null en las demás. Sus impuestos no cambian.
@@ -28805,12 +31013,40 @@ type SATInvoice struct {
 	CostCenter *string `json:"cost_center,omitempty"`
 	// El número de cuenta de su catálogo en que se registra su ingreso o gasto en vez de la de su categoría (en la app, en una regla de Ajustes › Reglas o con account). Null: la de su categoría.
 	Account *string `json:"account,omitempty"`
+	// Solo recibidas: su categoría de gasto, que da su cuenta contable (la pone la IA, una regla, su proveedor o una persona; se cambia con category). Null si aún no tiene o es emitida.
+	Category *string `json:"category,omitempty"`
 	// Sus etiquetas, por nombre. automatic: true en las que puso una regla (la orden de compra a la que se vinculó o una regla de Ajustes › Reglas). Cámbielas con POST /v1/sat_invoices/{id}.
 	Tags []SATInvoiceTag `json:"tags"`
+	// Lo que Fiscalisto encontró en ella. Se marcan con POST /v1/sat_invoices/{id}/review_findings.
+	Findings []SATInvoiceFinding `json:"findings"`
 	// La descarga (sdl_…) que la trajo, o null.
 	SATDownload *StringOr[SATDownload] `json:"sat_download,omitempty"`
 	// Cuándo llegó.
 	DownloadedAt *string `json:"downloaded_at,omitempty"`
+}
+
+// SATInvoiceCancellation: SATInvoiceCancellation.
+type SATInvoiceCancellation struct {
+	// processing: se está pidiendo en el portal del SAT (uno o dos minutos, o más si el portal falla); pending: el SAT la tiene y el cliente debe aceptarla; rejected: el cliente la rechazó; expired: venció el plazo sin cancelarse; failed: no se pudo pedir (error dice por qué). En las tres últimas la factura sigue vigente y puede pedirse de nuevo.
+	//
+	// Valores: processing, pending, rejected, expired, failed.
+	Status string `json:"status"`
+	// El motivo con que se pidió en Fiscalisto, o null si se pidió en otro lado.
+	Motive *string `json:"motive,omitempty"`
+	// Con motivo 01, el UUID de la factura que la sustituye.
+	Substitution *string `json:"substitution,omitempty"`
+	// Con failed, por qué no se canceló.
+	Error *string `json:"error,omitempty"`
+	// Cuándo se pidió.
+	RequestedAt *string `json:"requested_at,omitempty"`
+}
+
+// SATInvoiceFinding: SATInvoiceFinding.
+type SATInvoiceFinding struct {
+	// El tipo de hallazgo (code de GET /v1/sat_findings).
+	Code string `json:"code"`
+	// Cuándo alguien lo marcó como revisado; null sin revisar.
+	ReviewedAt *string `json:"reviewed_at,omitempty"`
 }
 
 // SATInvoiceIssuedBy: Quien la emitió (Emisor).
@@ -29341,6 +31577,10 @@ type SalesOrder struct {
 	CustomerPo *string `json:"customer_po,omitempty"`
 	// La cotización (quo_…) de donde salió, o null.
 	Quote *StringOr[Quote] `json:"quote,omitempty"`
+	// La sucursal que vende (brn_…), o null si es la Matriz.
+	Branch *string `json:"branch,omitempty"`
+	// El almacén del que sale (whs_…), o null si es el de su sucursal.
+	Warehouse *string `json:"warehouse,omitempty"`
 	// La moneda.
 	Currency string `json:"currency"`
 	// Los conceptos: id (para entregar o facturar una parte), lo pedido, lo entregado, lo facturado y lo que ya no se entregará (canceled). goods es true cuando sale del almacén.
@@ -29425,6 +31665,8 @@ type SalesOrderDelivery struct {
 	Status string `json:"status"`
 	// El día en que salió (AAAA-MM-DD).
 	DeliveredOn string `json:"delivered_on"`
+	// El almacén del que salió (whs_…).
+	Warehouse *string `json:"warehouse,omitempty"`
 	// El transporte, o null.
 	Carrier *string `json:"carrier,omitempty"`
 	// El número de guía, o null.
@@ -29565,6 +31807,52 @@ type SaveAnnualReturnParams struct {
 	TaxAccounts *SaveAnnualReturnParamsTaxAccounts `json:"tax_accounts,omitempty"`
 	// Los estímulos fiscales del año, capturados por usted (Fiscalisto no decide si cumple los requisitos). Sin este campo se quedan los guardados.
 	TaxIncentives *SaveAnnualReturnParamsTaxIncentives `json:"tax_incentives,omitempty"`
+	// El ISR pagado en el extranjero (artículo 5), por país. Sin este campo se queda lo guardado.
+	ForeignTax *SaveAnnualReturnParamsForeignTax `json:"foreign_tax,omitempty"`
+	// Si esta declaración es complementaria (artículo 32 del CFF): lo de las anteriores del mismo ejercicio. null si es la normal. Sin este campo se queda lo guardado.
+	Amendment *SaveAnnualReturnParamsAmendment `json:"amendment,omitempty"`
+}
+
+// SaveAnnualReturnParamsAmendment: SaveAnnualReturnParamsAmendment.
+type SaveAnnualReturnParamsAmendment struct {
+	// El ISR del ejercicio que ya pagó con las declaraciones anteriores, sin actualización ni recargos.
+	Paid *float64 `json:"paid,omitempty"`
+	// Lo que ya le devolvieron o compensó del saldo a favor que declaró.
+	Refunded *float64 `json:"refunded,omitempty"`
+}
+
+// SaveAnnualReturnParamsForeignTax: El ISR pagado en el extranjero (artículo 5), por país. Sin este campo se queda lo guardado.
+type SaveAnnualReturnParamsForeignTax struct {
+	// Un renglón por país, o por dividendo con corporate_tax.
+	Countries []SaveAnnualReturnParamsForeignTaxCountry `json:"countries,omitempty"`
+	// El ISR del extranjero de los diez ejercicios anteriores que estaba dentro del límite y no se acreditó. carry_forward lo pone en el año siguiente.
+	Pending []SaveAnnualReturnParamsForeignTaxPendingItem `json:"pending,omitempty"`
+}
+
+// SaveAnnualReturnParamsForeignTaxCountry: SaveAnnualReturnParamsForeignTaxCountry.
+type SaveAnnualReturnParamsForeignTaxCountry struct {
+	// El país del ingreso. El límite se calcula por país: los renglones del mismo país se suman.
+	Country string `json:"country"`
+	// Lo que ganó ahí en el año, en pesos y con el impuesto extranjero incluido. Ya debe estar en su contabilidad.
+	Income float64 `json:"income"`
+	// Las deducciones que son solo de ese ingreso (cuentan al 100%).
+	Deductions *float64 `json:"deductions,omitempty"`
+	// Las deducciones comunes con otros ingresos: cuentan en la proporción de ese ingreso en los ingresos acumulables.
+	SharedDeductions *float64 `json:"shared_deductions,omitempty"`
+	// El ISR que le retuvieron o pagó en ese país, en pesos con el promedio del tipo de cambio del DOF del mes en que se pagó.
+	TaxPaid *float64 `json:"tax_paid,omitempty"`
+	// Solo en un dividendo de una sociedad de la que tuvo al menos 10% del capital los seis meses anteriores: el ISR que ella pagó, en la proporción del dividendo. Se suma a los ingresos acumulables. Use un renglón por dividendo.
+	CorporateTax *float64 `json:"corporate_tax,omitempty"`
+}
+
+// SaveAnnualReturnParamsForeignTaxPendingItem: SaveAnnualReturnParamsForeignTaxPendingItem.
+type SaveAnnualReturnParamsForeignTaxPendingItem struct {
+	// El ejercicio en que nació.
+	Year int64 `json:"year"`
+	// Lo que queda por aplicar, actualizado hasta updated_to.
+	Amount float64 `json:"amount"`
+	// AAAA-MM de su última actualización: diciembre de su ejercicio si aún no se aplica nada.
+	UpdatedTo string `json:"updated_to"`
 }
 
 // SaveAnnualReturnParamsItem: SaveAnnualReturnParamsItem.
@@ -29757,6 +32045,130 @@ type SaveBudgetParamsLine struct {
 	Months []float64 `json:"months"`
 }
 
+// SaveCashFlowAnnualReturnParams: los campos de «Capturar lo que los CFDI no dicen de esa declaración anual».
+type SaveCashFlowAnnualReturnParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// 622: cuántos socios o asociados tiene. La exención es de 20 UMA anuales por cada uno, hasta 200 (artículo 74, décimo primer párrafo). Sin él no se resta.
+	MembersCount *int64 `json:"members_count,omitempty"`
+	// 622: true si es ejido o comunidad: la exención no tiene el tope de 200 UMA.
+	Ejido *bool `json:"ejido,omitempty"`
+	// 622: true si es una sociedad o asociación de productores (artículo 74, décimo tercer párrafo) u otra persona moral solo de personas físicas dentro de sus límites (regla 1.11 de la Resolución de Facilidades Administrativas 2026): la reducción llega a 4,230 UMA anuales de ingresos, en vez de 423.
+	ProducersAssociation *bool `json:"producers_association,omitempty"`
+	// true si cumple por cuenta de sus integrantes (artículos 72 y 74): el ISR se calcula por cada uno con members.
+	FilesForMembers *bool `json:"files_for_members,omitempty"`
+	// true si todos sus integrantes son personas físicas: la declaración vence en abril. Con members completos se toma de ahí.
+	AllMembersIndividuals *bool `json:"all_members_individuals,omitempty"`
+	// Con files_for_members, sus integrantes con la parte de la utilidad de cada uno, hasta sumar 100.
+	Members []SaveCashFlowAnnualReturnParamsMember `json:"members,omitempty"`
+	// Ingresos cobrados en el año que no están en sus CFDI, sin IVA.
+	OtherIncome *float64 `json:"other_income,omitempty"`
+	// Deducciones pagadas en el año que no están en sus CFDI ni en su nómina.
+	OtherDeductions *float64 `json:"other_deductions,omitempty"`
+	// De todos los ingresos, los que no son de la actividad: no llevan exención ni reducción.
+	UnrelatedIncome *float64 `json:"unrelated_income,omitempty"`
+	// De todas las deducciones, las de esos ingresos.
+	UnrelatedDeductions *float64 `json:"unrelated_deductions,omitempty"`
+	// La PTU pagada en el año. Sin él se toma de su nómina.
+	ProfitSharingPaid *float64 `json:"profit_sharing_paid,omitempty"`
+	// Los pagos provisionales de ISR del año. Sin él se toman los de Impuestos › ISR o los de sus declaraciones del SAT.
+	ProvisionalPayments *float64 `json:"provisional_payments,omitempty"`
+	// 624: gastos del autotransporte sin requisitos fiscales, sin combustibles (reglas 2.2, 3.3 y 4.2 de la Resolución de Facilidades Administrativas 2026). Se deducen hasta el 8% de los ingresos propios sin pasar de $1,000,000, con un ISR definitivo del 16%.
+	TransportUnreceiptedExpenses *float64 `json:"transport_unreceipted_expenses,omitempty"`
+	// 624: los pagos provisionales de ese 16%.
+	TransportUnreceiptedPayments *float64 `json:"transport_unreceipted_payments,omitempty"`
+	// 622: mano de obra de eventuales del campo sin requisitos fiscales (regla 1.2). Con livestock_feed y minor_expenses se deduce hasta el 10% de los ingresos propios sin pasar de $800,000.
+	CasualFieldLabor *float64 `json:"casual_field_labor,omitempty"`
+	// 622: alimentación de ganado sin requisitos fiscales (regla 1.2).
+	LivestockFeed *float64 `json:"livestock_feed,omitempty"`
+	// 622: gastos menores sin requisitos fiscales, de hasta $5,000 cada uno y sin combustibles (regla 1.2).
+	MinorExpenses *float64 `json:"minor_expenses,omitempty"`
+	// 622: qué porcentaje de esos tres conceptos fueron los gastos menores el año pasado; si fue menor que el de este año, se usa ese (regla 1.2).
+	PriorMinorExpensesShare *float64 `json:"prior_minor_expenses_share,omitempty"`
+	// 622: estímulo de diésel en maquinaria (artículo 20, apartado A, fracciones I a III de la LIF 2026).
+	DieselMachinery *float64 `json:"diesel_machinery,omitempty"`
+	// 622 y 624: estímulo de diésel en transporte (fracción IV).
+	DieselTransport *float64 `json:"diesel_transport,omitempty"`
+	// 624: peajes pagados en la Red Nacional de Autopistas de Cuota, sin IVA: se acredita el 50% (fracción V).
+	Tolls *float64 `json:"tolls,omitempty"`
+	// Las pérdidas fiscales de ejercicios anteriores pendientes de aplicar, una por ejercicio (artículo 109).
+	Losses []SaveCashFlowAnnualReturnParamsLoss `json:"losses,omitempty"`
+}
+
+// SaveCashFlowAnnualReturnParamsLoss: SaveCashFlowAnnualReturnParamsLoss.
+type SaveCashFlowAnnualReturnParamsLoss struct {
+	// El ejercicio en que nació.
+	Year int64 `json:"year"`
+	// Lo que queda por aplicar, actualizado hasta updated_to.
+	Amount float64 `json:"amount"`
+	// AAAA-MM de su última actualización: diciembre de su ejercicio si aún no se aplica nada.
+	UpdatedTo string `json:"updated_to"`
+}
+
+// SaveCashFlowAnnualReturnParamsMember: SaveCashFlowAnnualReturnParamsMember.
+type SaveCashFlowAnnualReturnParamsMember struct {
+	// Su nombre, para distinguirlo.
+	Name *string `json:"name,omitempty"`
+	// individual (tarifa del artículo 152) o legal_entity (30%, artículo 9).
+	//
+	// Valores: individual, legal_entity.
+	Type string `json:"type"`
+	// Su parte de la utilidad, en porcentaje.
+	Share float64 `json:"share"`
+	// 624: true si esa persona física eligió la tasa máxima de la tarifa (35%), por cinco ejercicios (artículo 72, fracción II, último párrafo).
+	MaximumRate *bool `json:"maximum_rate,omitempty"`
+}
+
+// SaveForeignOperationParams: los campos de «Guardar la operación del mes con un extranjero».
+type SaveForeignOperationParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// El proveedor extranjero (fsu_…).
+	Supplier string `json:"supplier"`
+	// El mes en que se pagó (AAAA-MM).
+	Month string `json:"month"`
+	// Bienes tangibles importados por aduana, como en el pedimento.
+	Goods *SaveForeignOperationParamsGoods `json:"goods,omitempty"`
+	// Servicios e intangibles. En una plataforma digital inscrita, con el IVA desglosado en su comprobante.
+	Services *SaveForeignOperationParamsServices `json:"services,omitempty"`
+	// Importaciones exentas de IVA.
+	Exempt *float64 `json:"exempt,omitempty"`
+	// Actos no objeto del IVA.
+	NotSubject *float64 `json:"not_subject,omitempty"`
+	// La moneda de los importes. En una distinta de MXN, mande también exchange_rate y paid_on: se guardan en pesos.
+	Currency *string `json:"currency,omitempty"`
+	// Pesos por unidad: el que publicó el DOF el día anterior al pago (artículo 20 del Código Fiscal). Se rechaza si difiere más de 10% del oficial.
+	ExchangeRate *float64 `json:"exchange_rate,omitempty"`
+	// El día en que se pagó, dentro de month.
+	PaidOn *string `json:"paid_on,omitempty"`
+	// Una nota.
+	Note *string `json:"note,omitempty"`
+}
+
+// SaveForeignOperationParamsGoods: Bienes tangibles importados por aduana, como en el pedimento.
+type SaveForeignOperationParamsGoods struct {
+	// El valor de los bienes tangibles importados, sin IVA.
+	Value float64 `json:"value"`
+	// Las devoluciones, descuentos y bonificaciones. Por omisión, 0.
+	Returns *float64 `json:"returns,omitempty"`
+	// El IVA pagado. Por omisión, 0.
+	IVA *float64 `json:"iva,omitempty"`
+	// La parte de ese IVA que no se acredita. Por omisión, 0.
+	IVANotCreditable *float64 `json:"iva_not_creditable,omitempty"`
+}
+
+// SaveForeignOperationParamsServices: Servicios e intangibles. En una plataforma digital inscrita, con el IVA desglosado en su comprobante.
+type SaveForeignOperationParamsServices struct {
+	// El valor de los servicios o intangibles importados, sin IVA.
+	Value float64 `json:"value"`
+	// Las devoluciones, descuentos y bonificaciones. Por omisión, 0.
+	Returns *float64 `json:"returns,omitempty"`
+	// El IVA pagado. Por omisión, 0.
+	IVA *float64 `json:"iva,omitempty"`
+	// La parte de ese IVA que no se acredita. Por omisión, 0.
+	IVANotCreditable *float64 `json:"iva_not_creditable,omitempty"`
+}
+
 // SaveIndividualAnnualReturnParams: los campos de «Capturar o corregir datos de la declaración anual de una persona física».
 type SaveIndividualAnnualReturnParams struct {
 	// Sueldos y salarios (capítulo I).
@@ -29783,6 +32195,8 @@ type SaveIndividualAnnualReturnParams struct {
 	AssetAcquisition *SaveIndividualAnnualReturnParamsAssetAcquisition `json:"asset_acquisition,omitempty"`
 	// Demás ingresos (capítulo IX, artículos 141 a 146).
 	OtherIncome *SaveIndividualAnnualReturnParamsOtherIncome `json:"other_income,omitempty"`
+	// Si ya presentó la anual de este año y la va a corregir (artículo 32 del CFF): lo que ya pagó o ya le devolvieron, para saber cuánto falta.
+	AmendedReturn *SaveIndividualAnnualReturnParamsAmendedReturn `json:"amended_return,omitempty"`
 	// Ventas de bienes: inmuebles, acciones fuera de bolsa (capítulo IV).
 	AssetSales []SaveIndividualAnnualReturnParamsAssetSale `json:"asset_sales,omitempty"`
 	// Ingresos del extranjero por país: el ISR pagado allá se acredita hasta el impuesto mexicano sobre ese ingreso (artículo 5).
@@ -29803,6 +32217,14 @@ type SaveIndividualAnnualReturnParams struct {
 	Installments *int64 `json:"installments,omitempty"`
 	// El emisor; por omisión, el de la llave.
 	Issuer *string `json:"issuer,omitempty"`
+}
+
+// SaveIndividualAnnualReturnParamsAmendedReturn: Si ya presentó la anual de este año y la va a corregir (artículo 32 del CFF): lo que ya pagó o ya le devolvieron, para saber cuánto falta.
+type SaveIndividualAnnualReturnParamsAmendedReturn struct {
+	// ISR que ya pagó con la declaración que corrige, sin actualización, recargos ni financiamiento de parcialidades; incluye el 10% de acciones en bolsa y el 16% de autotransporte que pagó con ella, y no el de la anual de RESICO. Es el campo «Monto pagado con anterioridad» del SAT.
+	PreviouslyPaid *float64 `json:"previously_paid,omitempty"`
+	// Saldo a favor de la declaración que corrige que ya le devolvieron o ya compensó, sin actualización ni intereses.
+	PreviouslyRefunded *float64 `json:"previously_refunded,omitempty"`
 }
 
 // SaveIndividualAnnualReturnParamsAssetAcquisition: Adquisición de bienes (capítulo V, artículos 130 a 132): donaciones no exentas, tesoros, prescripción, diferencia de avalúo mayor al 10% o mejoras a beneficio del propietario.
@@ -29831,10 +32253,10 @@ type SaveIndividualAnnualReturnParamsAssetSale struct {
 	AssetType *string `json:"asset_type,omitempty"`
 	// El ingreso por la venta.
 	SalePrice float64 `json:"sale_price"`
-	// Precio menos las deducciones del artículo 121 (costo actualizado, mejoras, gastos notariales, impuestos y derechos, avalúo y comisiones); negativo si fue pérdida (artículo 122, solo inmuebles o acciones).
-	Gain float64 `json:"gain"`
-	// Años completos que tuvo el bien, para el artículo 120.
-	YearsHeld int64 `json:"years_held"`
+	// Sin gain, la de calculation. Precio menos las deducciones del artículo 121 (costo actualizado, mejoras, gastos notariales, impuestos y derechos, avalúo y comisiones); negativo si fue pérdida (artículo 122, solo inmuebles o acciones).
+	Gain *float64 `json:"gain,omitempty"`
+	// Años completos que tuvo el bien, para el artículo 120. Sin years_held, los de calculation.
+	YearsHeld *int64 `json:"years_held,omitempty"`
 	// El pago provisional que hizo el notario (artículo 126), con el 5% que enteró a la entidad federativa (artículo 127): ese 5% se acredita contra él.
 	ProvisionalPayment float64 `json:"provisional_payment"`
 	// Tasa promedio de los últimos cinco ejercicios, incluido el de la venta, en decimal (0.2135 = 21.35%) (artículo 120, fracción III, inciso b).
@@ -29851,6 +32273,58 @@ type SaveIndividualAnnualReturnParamsAssetSale struct {
 	TaxInterestGuaranteed *bool `json:"tax_interest_guaranteed,omitempty"`
 	// Plazo pactado para cobrar el precio, en meses. El ISR de la parte no acumulable solo se difiere a los años de cobro si el plazo es mayor a 18 meses y se garantizó el interés fiscal; si no, se paga completo en el año de la venta (artículo 120, último párrafo).
 	TermMonths *int64 `json:"term_months,omitempty"`
+	// Lo que se sabe de la venta, para calcular la parte exenta, el costo actualizado, la ganancia y los años (artículos 93, 121, 123 y 124). Lo que mande en gain o years_held se queda. Para inmuebles y acciones.
+	Calculation *SaveIndividualAnnualReturnParamsAssetSaleCalculation `json:"calculation,omitempty"`
+}
+
+// SaveIndividualAnnualReturnParamsAssetSaleCalculation: Lo que se sabe de la venta, para calcular la parte exenta, el costo actualizado, la ganancia y los años (artículos 93, 121, 123 y 124). Lo que mande en gain o years_held se queda. Para inmuebles y acciones.
+type SaveIndividualAnnualReturnParamsAssetSaleCalculation struct {
+	// El día de la compra (AAAA-MM-DD). Si lo heredó o se lo donaron, el día en que lo compró quien se lo dejó (artículo 124).
+	AcquiredOn string `json:"acquired_on"`
+	// El día de la venta (AAAA-MM-DD).
+	SoldOn string `json:"sold_on"`
+	// Lo que se pagó por el bien, sin intereses. En acciones, su costo promedio ajustado (artículo 22), ya actualizado. Con later_construction, solo el terreno.
+	Cost float64 `json:"cost"`
+	// De cost, lo del terreno: de la escritura, del avalúo o del valor catastral de la compra. Sin él, 20% (artículo 124, fracción I; artículo 209 del Reglamento).
+	LandCost *float64 `json:"land_cost,omitempty"`
+	// Vendió solo un terreno: no baja 3% por año.
+	LandOnly *bool `json:"land_only,omitempty"`
+	// Si construyó después de comprar el terreno: la ganancia de cada uno va por separado, con sus años (artículo 200 del Reglamento).
+	LaterConstruction *SaveIndividualAnnualReturnParamsAssetSaleCalculationLaterConstruction `json:"later_construction,omitempty"`
+	// Construcciones, mejoras y ampliaciones; no el mantenimiento (artículo 121, fracción II).
+	Improvements []SaveIndividualAnnualReturnParamsAssetSaleCalculationImprovement `json:"improvements,omitempty"`
+	// Notario, impuestos, derechos, avalúo y comisiones de la compra (artículo 121, fracciones III y IV).
+	PurchaseExpenses *float64 `json:"purchase_expenses,omitempty"`
+	// Los mismos gastos, de la venta, que pagó quien vende.
+	SaleExpenses *float64 `json:"sale_expenses,omitempty"`
+	// Era su casa habitación y la venta es ante notario: exento hasta 700,000 UDIS (artículo 93, fracción XIX, inciso a). Necesita udi_value.
+	WasHome *bool `json:"was_home,omitempty"`
+	// Del precio, el porcentaje de la casa; el resto es un local o terreno de más de tres veces lo construido (artículo 154 del Reglamento). Por omisión 100.
+	HomePercent *float64 `json:"home_percent,omitempty"`
+	// Ya usó esa exención en los tres años anteriores a la venta: no se aplica otra vez.
+	ExemptionUsed *bool `json:"exemption_used,omitempty"`
+	// El valor de la UDI del día de la venta, que publica Banxico.
+	UdiValue *float64 `json:"udi_value,omitempty"`
+	// El INPC del mes de compra si fue antes de 2000, en la base actual del INEGI. Sin él, ese costo no se actualiza.
+	AcquisitionInpc *float64 `json:"acquisition_inpc,omitempty"`
+}
+
+// SaveIndividualAnnualReturnParamsAssetSaleCalculationImprovement: SaveIndividualAnnualReturnParamsAssetSaleCalculationImprovement.
+type SaveIndividualAnnualReturnParamsAssetSaleCalculationImprovement struct {
+	// Lo que costó.
+	Amount float64 `json:"amount"`
+	// El día en que se hizo.
+	Date string `json:"date"`
+}
+
+// SaveIndividualAnnualReturnParamsAssetSaleCalculationLaterConstruction: Si construyó después de comprar el terreno: la ganancia de cada uno va por separado, con sus años (artículo 200 del Reglamento).
+type SaveIndividualAnnualReturnParamsAssetSaleCalculationLaterConstruction struct {
+	// El día en que terminó la construcción.
+	BuiltOn string `json:"built_on"`
+	// Lo que costó construir, con comprobantes.
+	Cost float64 `json:"cost"`
+	// Del precio de venta, lo que es de la construcción.
+	SalePrice float64 `json:"sale_price"`
 }
 
 // SaveIndividualAnnualReturnParamsBusinessActivity: Actividad empresarial y profesional (capítulo II, sección I).
@@ -29861,7 +32335,7 @@ type SaveIndividualAnnualReturnParamsBusinessActivity struct {
 	Deductions *float64 `json:"deductions,omitempty"`
 	// PTU pagada en el año.
 	ProfitSharingPaid *float64 `json:"profit_sharing_paid,omitempty"`
-	// Pérdidas de ejercicios anteriores por amortizar.
+	// Pérdidas de ejercicios anteriores por amortizar en un solo monto, que se resta tal como está; con prior_losses_by_year no se usa.
 	PriorLosses *float64 `json:"prior_losses,omitempty"`
 	// Pagos provisionales hechos.
 	ProvisionalPayments *float64 `json:"provisional_payments,omitempty"`
@@ -29879,6 +32353,18 @@ type SaveIndividualAnnualReturnParamsBusinessActivity struct {
 	TransportUnreceiptedExpenses *float64 `json:"transport_unreceipted_expenses,omitempty"`
 	// Pagos provisionales efectuados a la tasa del 16% por la facilidad de autotransporte (RFA 2026 reglas 2.2, 3.3 y 4.2, fr. IV).
 	TransportProvisional16 *float64 `json:"transport_provisional_16,omitempty"`
+	// Las pérdidas de ejercicios anteriores, una por ejercicio (artículo 109, fracción I): se actualizan a junio del año, se aplica la más antigua primero y vencen a los diez ejercicios. Reemplazan prior_losses y la cifra de sus pagos provisionales.
+	PriorLossesByYear []SaveIndividualAnnualReturnParamsBusinessActivityPriorLossesByYearItem `json:"prior_losses_by_year,omitempty"`
+}
+
+// SaveIndividualAnnualReturnParamsBusinessActivityPriorLossesByYearItem: SaveIndividualAnnualReturnParamsBusinessActivityPriorLossesByYearItem.
+type SaveIndividualAnnualReturnParamsBusinessActivityPriorLossesByYearItem struct {
+	// El ejercicio en que ocurrió la pérdida.
+	Year int64 `json:"year"`
+	// Lo que queda por aplicar, actualizado hasta updated_to.
+	Amount float64 `json:"amount"`
+	// AAAA-MM de su última actualización: diciembre de su ejercicio si aún no se aplica nada, o junio del último ejercicio en que se aplicó.
+	UpdatedTo string `json:"updated_to"`
 }
 
 // SaveIndividualAnnualReturnParamsDividends: Dividendos (capítulo VIII).
@@ -30257,6 +32743,84 @@ type SaveResicoAnnualReturnParams struct {
 	DividendTaxCredit *float64 `json:"dividend_tax_credit,omitempty"`
 	// ISR acreditable pagado en el extranjero (artículo 5, acreditable vía artículo 212, fracción II). Se acredita hasta el ISR causado remanente sin generar saldo a favor.
 	ForeignTaxCredit *float64 `json:"foreign_tax_credit,omitempty"`
+	// Las pérdidas fiscales de ejercicios anteriores pendientes de aplicar (artículo 57), una por ejercicio: se actualizan a junio del año, se aplica primero la más antigua y se pierden a los diez años. Reemplaza las capturadas; si no lo manda, se quedan.
+	Losses []SaveResicoAnnualReturnParamsLoss `json:"losses,omitempty"`
+	// El inventario del régimen general que tenía pendiente de deducir al empezar el año (transitorio 2022, fracción V, y regla 3.13.35 de la RMF 2026). Si no lo manda, se queda el guardado.
+	PendingInventory *float64 `json:"pending_inventory,omitempty"`
+	// El costo de lo que vendió este año de ese inventario: se deduce hasta pending_inventory y lo demás pasa al año siguiente. Si no lo manda, se queda el guardado.
+	InventorySold *float64 `json:"inventory_sold,omitempty"`
+	// Los gastos no deducibles del año, que restan de la utilidad fiscal neta (artículo 77), sin la nómina exenta no deducible, que Fiscalisto ya suma. Si no lo manda, se queda el guardado.
+	NonDeductibleExpenses *float64 `json:"non_deductible_expenses,omitempty"`
+	// La CUFIN y la CUCA (artículos 77 y 78, vía artículo 213): saldos iniciales y movimientos del año. Sin este campo se quedan los guardados.
+	TaxAccounts *SaveResicoAnnualReturnParamsTaxAccounts `json:"tax_accounts,omitempty"`
+}
+
+// SaveResicoAnnualReturnParamsLoss: SaveResicoAnnualReturnParamsLoss.
+type SaveResicoAnnualReturnParamsLoss struct {
+	// El ejercicio en que nació.
+	Year int64 `json:"year"`
+	// Lo que queda por aplicar, actualizado hasta updated_to.
+	Amount float64 `json:"amount"`
+	// AAAA-MM de su última actualización: diciembre de su ejercicio si aún no se aplica nada.
+	UpdatedTo string `json:"updated_to"`
+}
+
+// SaveResicoAnnualReturnParamsTaxAccounts: La CUFIN y la CUCA (artículos 77 y 78, vía artículo 213): saldos iniciales y movimientos del año. Sin este campo se quedan los guardados.
+type SaveResicoAnnualReturnParamsTaxAccounts struct {
+	// Los saldos al cierre del año anterior; null si no se conocen. carry_forward los pone en el año siguiente.
+	Opening *SaveResicoAnnualReturnParamsTaxAccountsOpening `json:"opening,omitempty"`
+	// Los dividendos, aportaciones y reembolsos del año.
+	Movements []SaveResicoAnnualReturnParamsTaxAccountsMovement `json:"movements,omitempty"`
+	// El ISR del artículo 10 pendiente por acreditar (de los dos años anteriores, o de este año si proviene de un dividendo de diciembre pasado pagado en este ejercicio).
+	PendingDividendTax []SaveResicoAnnualReturnParamsTaxAccountsPendingDividendTaxItem `json:"pending_dividend_tax,omitempty"`
+}
+
+// SaveResicoAnnualReturnParamsTaxAccountsMovement: SaveResicoAnnualReturnParamsTaxAccountsMovement.
+type SaveResicoAnnualReturnParamsTaxAccountsMovement struct {
+	// El día en que se pagó o se recibió, en este año.
+	Date string `json:"date"`
+	// dividend_paid (dividendo pagado), dividend_received (de otra persona moral mexicana, suma a la CUFIN), capital_contribution (aportación, suma a la CUCA) o capital_reduction (reembolso o reducción de capital, artículo 78).
+	//
+	// Valores: dividend_paid, dividend_received, capital_contribution, capital_reduction.
+	Type string `json:"type"`
+	// Importe.
+	Amount float64 `json:"amount"`
+	// Un dividendo o reembolso: de qué CUFIN sale primero (por omisión cufin, la de 2014 en adelante). Un dividend_received: a cuál se suma (cufin_2013 si viene de utilidades de quien paga generadas hasta 2013, regla 3.23.6 de la RMF).
+	//
+	// Valores: cufin, cufin_2013.
+	Account *string `json:"account,omitempty"`
+	// true si se paga a una persona física o a un residente en el extranjero: se le retiene el 10% (artículo 140).
+	Individual *bool `json:"individual,omitempty"`
+	// capital_reduction: las acciones que se reembolsan.
+	Shares *float64 `json:"shares,omitempty"`
+	// capital_reduction: el total de acciones a esa fecha.
+	TotalShares *float64 `json:"total_shares,omitempty"`
+	// capital_reduction: el capital contable del estado de posición financiera aprobado, actualizado (artículo 78, fracción II).
+	Equity *float64 `json:"equity,omitempty"`
+	// Fecha en que efectivamente se pagó el ISR del artículo 10 (AAAA-MM-DD), si difiere de date (por ejemplo, dividendo de diciembre cuyo ISR se paga en enero del año siguiente). Por omisión se toma date.
+	TaxPaidOn *string `json:"tax_paid_on,omitempty"`
+}
+
+// SaveResicoAnnualReturnParamsTaxAccountsOpening: SaveResicoAnnualReturnParamsTaxAccountsOpening.
+type SaveResicoAnnualReturnParamsTaxAccountsOpening struct {
+	// La CUFIN de utilidades de 2014 en adelante al cierre del año anterior.
+	Cufin float64 `json:"cufin"`
+	// La CUFIN de utilidades hasta 2013 (transitorio 2014, fr. XXX): sus dividendos no pagan el 10% de las personas físicas.
+	Cufin2013 *float64 `json:"cufin_2013,omitempty"`
+	// La cuenta de capital de aportación (artículo 78).
+	Cuca float64 `json:"cuca"`
+	// AAAA-MM de la última actualización de la CUFIN, antes de este año.
+	CufinUpdatedTo string `json:"cufin_updated_to"`
+	// AAAA-MM de la última actualización de la CUCA, antes de este año.
+	CucaUpdatedTo string `json:"cuca_updated_to"`
+}
+
+// SaveResicoAnnualReturnParamsTaxAccountsPendingDividendTaxItem: SaveResicoAnnualReturnParamsTaxAccountsPendingDividendTaxItem.
+type SaveResicoAnnualReturnParamsTaxAccountsPendingDividendTaxItem struct {
+	// Año (Ejercicio).
+	Year int64 `json:"year"`
+	// Importe.
+	Amount float64 `json:"amount"`
 }
 
 // SaveSupplierProductParams: los campos de «Guardar un producto de un proveedor».
@@ -30525,6 +33089,8 @@ type SetClosedPeriodParams struct {
 	Issuer *string `json:"issuer,omitempty"`
 	// El último mes cerrado (AAAA-MM); los anteriores quedan cerrados también. null reabre todos.
 	ClosedThrough *string `json:"closed_through,omitempty"`
+	// Por qué se cierra si le faltan pasos a Cierre del mes; queda en la bitácora de la contabilidad. Sin él se cierra igual, y la bitácora dice que se cerró por la API sin motivo.
+	Reason *string `json:"reason,omitempty"`
 }
 
 // SetIncomeUpTo4mParams: los campos de «Contestar si los ingresos de un año pasaron de $4 millones».
@@ -31803,7 +34369,7 @@ type TaxDeadlinesDeadline struct {
 	Title string `json:"title"`
 	// Su fecha límite. Un pago que cae en viernes o día inhábil pasa al siguiente día hábil (CFF 12).
 	DueOn string `json:"due_on"`
-	// Con la prórroga por el sexto dígito del RFC, o null.
+	// Con la prórroga por el sexto dígito del RFC (en el Régimen de Incorporación Fiscal, el último día del mes siguiente al bimestre), o null.
 	DueExtendedOn *string `json:"due_extended_on,omitempty"`
 	// Días hábiles hasta due_on; negativo si venció.
 	BusinessDaysLeft int64 `json:"business_days_left"`
@@ -31871,22 +34437,52 @@ type TaxDetermination struct {
 	Date string `json:"date"`
 	// El IVA trasladado cobrado en el mes, según sus pólizas.
 	VatCollected float64 `json:"vat_collected"`
-	// El IVA acreditable pagado en el mes, según sus pólizas.
+	// El IVA acreditable pagado en el mes, según sus pólizas, más el que retuvo el mes anterior y ya enteró (LIVA art. 5 fr. IV) y sin la parte que no se acredita por sus ventas exentas (fr. V).
 	VatCreditable float64 `json:"vat_creditable"`
 	// El IVA que le retuvieron sus clientes en el mes.
 	VatWithheldByCustomers float64 `json:"vat_withheld_by_customers"`
-	// vat_collected − vat_creditable − vat_withheld_by_customers: positivo, IVA por pagar; negativo, IVA a favor.
+	// Solo con la opción del 7% de RESICO (desde 2027, Ley de Ingresos art. 25 fr. XVIII): el IVA que cobró de más sobre lo que paga, que se queda y no es ingreso para ISR. null sin la opción.
+	VatOptionDifference *float64 `json:"vat_option_difference,omitempty"`
+	// vat_collected − vat_creditable − vat_withheld_by_customers − vat_option_difference: positivo, IVA a cargo; negativo, IVA a favor. Por pagar queda vat − vat_balance_applied.
 	Vat float64 `json:"vat"`
+	// Cuánto del IVA a cargo pagan los saldos a favor de meses anteriores (artículo 6 de la Ley del IVA): lo que acreditó su declaración del mes si ya se leyó, o lo que calcula Impuestos. No cuenta un saldo pedido en devolución.
+	SuggestedVatBalance float64 `json:"suggested_vat_balance"`
+	// Lo que acreditó la póliza registrada de saldos a favor de meses anteriores, o null si no se ha registrado.
+	VatBalanceApplied *float64 `json:"vat_balance_applied,omitempty"`
 	// El IEPS trasladado cobrado en el mes, según sus pólizas (el de una factura PPD, con cada pago).
 	IEPSCollected float64 `json:"ieps_collected"`
 	// El IEPS acreditable pagado en el mes, según sus pólizas: el que le trasladaron sus proveedores, si lo acredita (artículo 4 de la Ley del IEPS).
 	IEPSCreditable float64 `json:"ieps_creditable"`
-	// ieps_collected − ieps_creditable: positivo, IEPS por pagar; negativo, IEPS a favor.
+	// ieps_collected − ieps_creditable, de todas las clases de bienes. Lo que debe o tiene a favor cada una está en ieps_by_class: lo de una no paga lo de otra.
 	IEPS float64 `json:"ieps"`
-	// El pago provisional de ISR que calcula Impuestos con su configuración, o null si no está configurado.
+	// El IEPS del mes de cada clase de bienes, que es un impuesto distinto con su propio saldo a favor (artículos 4 fracción IV y 5 de la Ley del IEPS). Vacío si el mes no tiene IEPS.
+	IEPSByClass []TaxDeterminationIEPSByClassItem `json:"ieps_by_class"`
+	// El pago provisional de ISR que calcula Impuestos con su configuración, o null si le falta un dato, como el coeficiente de utilidad de una persona moral (artículo 14 de la Ley del ISR). null no significa que sea cero.
 	SuggestedISR *float64 `json:"suggested_isr,omitempty"`
 	// La póliza de determinación (mje_…) si ya se registró, o null. Es una póliza a mano de tipo adjustment.
 	ManualEntry *string `json:"manual_entry,omitempty"`
+	// true si la póliza registrada ya no coincide con el IVA o el IEPS del mes, por ejemplo porque después llegó o se canceló una factura. Regístrela de nuevo.
+	Outdated bool `json:"outdated"`
+}
+
+// TaxDeterminationIEPSByClassItem: TaxDeterminationIEPSByClassItem.
+type TaxDeterminationIEPSByClassItem struct {
+	// La clase de bienes: alcoholic_beverages (bebidas alcohólicas), beer (cerveza), alcohol_and_molasses (alcohol y mieles incristalizables), tobacco (tabacos), motor_fuels (combustibles automotrices), energy_drinks (bebidas energetizantes), flavored_drinks (bebidas saborizadas), fossil_fuels (combustibles fósiles), pesticides (plaguicidas) o high_calorie_foods (alimentos de alta densidad calórica). null: sus facturas no dicen la clase, y el emisor tiene varias.
+	//
+	// Valores: alcoholic_beverages, beer, alcohol_and_molasses, tobacco, motor_fuels, energy_drinks, flavored_drinks, fossil_fuels, pesticides, high_calorie_foods.
+	Class *string `json:"class,omitempty"`
+	// El IEPS trasladado cobrado de la clase.
+	Collected float64 `json:"collected"`
+	// El IEPS acreditable pagado de la clase: solo se acredita contra el de la misma (artículo 4 fracción IV de la Ley del IEPS).
+	Creditable float64 `json:"creditable"`
+	// collected − creditable: positivo, a cargo; negativo, a favor. Por pagar queda ieps − balance_applied.
+	IEPS float64 `json:"ieps"`
+	// El IEPS a favor de la clase que tienen sus libros hasta el mes, sin contar la póliza de este.
+	Balance float64 `json:"balance"`
+	// Cuánto del IEPS a cargo paga ese saldo. 0 sin clase identificada: diga usted de cuál es.
+	SuggestedBalance float64 `json:"suggested_balance"`
+	// Lo que compensó la póliza registrada con IEPS a favor de meses anteriores, o null si no se ha registrado.
+	BalanceApplied *float64 `json:"balance_applied,omitempty"`
 }
 
 // TaxDiscrepancy: La discrepancia fiscal de una persona física en un año (art. 91 LISR): lo que gastó y recibió en sus cuentas contra lo que declaró.
@@ -32079,6 +34675,20 @@ type TestClockAdvanced struct {
 	QuotesExpired int64 `json:"quotes_expired"`
 	// Facturas globales de tickets timbradas en el camino.
 	GlobalInvoices int64 `json:"global_invoices"`
+	// Lo que tocaba timbrar y no se timbró, con su último error. Una factura global de un año que todavía no empieza en la hora real siempre sale aquí: el SAT no acepta ese año.
+	Failed []TestClockAdvancedFailedItem `json:"failed"`
+}
+
+// TestClockAdvancedFailedItem: TestClockAdvancedFailedItem.
+type TestClockAdvancedFailedItem struct {
+	// Tipo de comprobante (TipoDeComprobante): I ingreso, E egreso, P pago, T traslado, N nómina.
+	//
+	// Valores: recurring_invoice, global_invoice.
+	Type string `json:"type"`
+	// La factura recurrente (rin_…) o la factura global (glb_…), si llegó a existir.
+	ID *string `json:"id,omitempty"`
+	// Por qué no se timbró.
+	Error string `json:"error"`
 }
 
 // TestDataReset: Lo que se borró (y se creó) al reiniciar los datos de prueba.
@@ -32159,6 +34769,8 @@ type Ticket struct {
 	Invoice *StringOr[Invoice] `json:"invoice,omitempty"`
 	// La factura global (inv_…) en que entró, o null.
 	GlobalInvoice *StringOr[Invoice] `json:"global_invoice,omitempty"`
+	// true: su factura global se canceló y el ticket no entra solo en otra. Factúrelo a su cliente o genere la global de su periodo otra vez con POST /v1/global_invoices.
+	GlobalOnHold bool `json:"global_on_hold"`
 	// Lo que ya cubren las facturas de un ticket dividido en varias (la autofactura lo permite con `split_max`), con impuestos. 0 si no se ha dividido; un ticket `pending` con más de 0 tiene `total - invoiced_amount` por facturar con el mismo código, y un ticket `invoiced` dividido tiene `invoice` null.
 	InvoicedAmount float64 `json:"invoiced_amount"`
 	// A quién se facturó, o null.
@@ -33263,6 +35875,16 @@ type UpdateCrmOpportunityParamsNextTask struct {
 	DueTime *string `json:"due_time,omitempty"`
 }
 
+// UpdateCustomerAddendaParams: los campos de «Guardar la addenda de un cliente».
+type UpdateCustomerAddendaParams struct {
+	// Qué addenda pide (walmart, soriana, pemex…); null se la quita.
+	//
+	// Valores: walmart, soriana, liverpool, homedepot, chedraui, femsa, coppel, autozone, bimbo, mabe, pemex, cfe, generic.
+	Type *string `json:"type,omitempty"`
+	// Sus datos fijos, como el número de proveedor: los campos addenda.customer de esa addenda en POST /v1/invoices. Reemplazan a los que tenía.
+	Values map[string]string `json:"values,omitempty"`
+}
+
 // UpdateCustomerCollectionParams: los campos de «Pausar o quitar los recordatorios de un cliente».
 type UpdateCustomerCollectionParams struct {
 	// auto: la cobranza automática le recuerda lo que debe; off: nunca se le recuerda (como «No recordarle» en su ficha).
@@ -33325,7 +35947,7 @@ type UpdateCustomerParams struct {
 	Zip *string `json:"zip,omitempty"`
 	// Correo del cliente (varios separados por comas), a donde van sus facturas con send_email.
 	Email *string `json:"email,omitempty"`
-	// Uso del CFDI (UsoCFDI), clave de c_UsoCFDI. Por omisión G03, o S01 con régimen 616.
+	// Uso del CFDI (UsoCFDI), clave de c_UsoCFDI. Por omisión G03, o S01 si el régimen del cliente no lo admite, como 605 y 616.
 	Use *string `json:"use,omitempty"`
 	// Si es extranjero: su país de residencia (ResidenciaFiscal, c_Pais) y su número de registro tributario (NumRegIdTrib), con el RFC genérico XEXX010101000.
 	Foreign *UpdateCustomerParamsForeign `json:"foreign,omitempty"`
@@ -33339,6 +35961,8 @@ type UpdateCustomerParams struct {
 	IEPSTaxpayer *bool `json:"ieps_taxpayer,omitempty"`
 	// Sus días de crédito: sus facturas vencen estos días después de su fecha (due_date, cobranza); null: los de su grupo o los de la empresa.
 	CreditDays *int64 `json:"credit_days,omitempty"`
+	// Su límite de crédito, en pesos: la app avisa al pasarlo y el punto de venta no le fía más; POST /v1/invoices no lo revisa. null: sin límite.
+	CreditLimit *float64 `json:"credit_limit,omitempty"`
 	// Días que vale una cotización nueva para este cliente (valid_until); null: los de su grupo o los de la empresa (Ajustes › Horarios).
 	QuoteValidDays *int64 `json:"quote_valid_days,omitempty"`
 	// Sus condiciones de pago («Crédito a 30 días»): las facturas nuevas en la app empiezan con ellas; null: las de la empresa. POST /v1/invoices no las pone solas: mándelas en payment_terms.
@@ -33569,7 +36193,7 @@ type UpdateExpenseItemParams struct {
 	ForeignAmount *float64 `json:"foreign_amount,omitempty"`
 	// La moneda (USD, EUR…).
 	ForeignCurrency *string `json:"foreign_currency,omitempty"`
-	// En alimentos, cuántas personas comieron: el tope es por persona.
+	// En alimentos, cuántas personas comieron; en hospedaje, cuántas noches ampara, y en auto, cuántos días: el tope es por cada una.
 	People *int64 `json:"people,omitempty"`
 	// Cómo se pagó: tarjeta_empresa (no se le reembolsa), tarjeta_propia, efectivo, transferencia u otro.
 	//
@@ -33651,6 +36275,28 @@ type UpdateExpenseReportParams struct {
 	Metadata map[string]string `json:"metadata,omitempty"`
 }
 
+// UpdateForeignSupplierParams: los campos de «Cambiar un proveedor extranjero».
+type UpdateForeignSupplierParams struct {
+	// Su número de identificación fiscal en su país.
+	TaxNumber *string `json:"tax_number,omitempty"`
+	// Su nombre o razón social.
+	Name *string `json:"name,omitempty"`
+	// Su país de residencia fiscal, con la clave de tres letras de la DIOT (USA, IRL…); ZZZ para otro.
+	Country *string `json:"country,omitempty"`
+	// Su jurisdicción fiscal. Solo con country ZZZ, que la pide.
+	Jurisdiction *string `json:"jurisdiction,omitempty"`
+	// El tipo de operación de la DIOT: goods_sale (02, enajenación de bienes), professional_services (03, servicios profesionales) o import (07, importación de bienes o servicios).
+	//
+	// Valores: goods_sale, professional_services, import.
+	Operation *string `json:"operation,omitempty"`
+	// Su RFC en México, si está inscrito.
+	RFC *string `json:"rfc,omitempty"`
+	// true: plataforma de servicios digitales inscrita en el RFC, que cobra el IVA en su comprobante (artículo 18-D de la Ley del IVA); pide rfc. Las de la lista del SAT quedan en true por su RFC.
+	DigitalServices *bool `json:"digital_services,omitempty"`
+	// El número de cuenta de su catálogo en que se registran sus operaciones; null: Gastos sin categoría.
+	Account *string `json:"account,omitempty"`
+}
+
 // UpdateHiringSettingsParams: los campos de «Configurar la página de empleos».
 type UpdateHiringSettingsParams struct {
 	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
@@ -33687,6 +36333,62 @@ type UpdateImssMovementParams struct {
 	ExitReason *string `json:"exit_reason,omitempty"`
 	// Registro patronal ante el IMSS (11 caracteres). Si se omite, usa el asignado al empleado o el principal del emisor.
 	EmployerRegistration *string `json:"employer_registration,omitempty"`
+}
+
+// UpdateIncomeTaxSettingsParams: los campos de «Cambiar los ajustes del ISR de un ejercicio».
+type UpdateIncomeTaxSettingsParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// El régimen con que se calcula: corporation (persona moral, régimen general, artículo 14 de la Ley del ISR), business_activity (persona física con actividad empresarial o profesional, artículo 106), rental (arrendamiento, artículo 116), resico (RESICO persona física, artículo 113-E), resico_corporation (RESICO persona moral, artículo 211), primary_sector (persona moral del sector primario, artículo 74) o transport_coordinator (coordinado del autotransporte, artículo 72). Por omisión, el guardado o el de su constancia.
+	//
+	// Valores: corporation, business_activity, rental, resico, resico_corporation, primary_sector, transport_coordinator.
+	Regime *string `json:"regime,omitempty"`
+	// Persona moral: el coeficiente de utilidad del último ejercicio de 12 meses que lo tuvo (artículo 14), como 0.1254. En primary_sector, solo si optó por pagar con él todo el año.
+	ProfitCoefficient *float64 `json:"profit_coefficient,omitempty"`
+	// La PTU pagada en el año, en pesos.
+	ProfitSharingPaid *float64 `json:"profit_sharing_paid,omitempty"`
+	// Las pérdidas fiscales de años anteriores por amortizar.
+	TaxLosses *float64 `json:"tax_losses,omitempty"`
+	// true: persona moral en su primer ejercicio, sin pagos provisionales.
+	FirstYear *bool `json:"first_year,omitempty"`
+	// true: las prestaciones exentas no bajaron respecto del año anterior, y se deduce el 53% de ellas y no el 47% (artículo 28, fracción XXX).
+	PayrollExemptionsNotReduced *bool `json:"payroll_exemptions_not_reduced,omitempty"`
+	// El ISR provisional ya pagado, por mes: {"1": 1200, "2": 980}. Cada mes que mande reemplaza al guardado; los demás se quedan.
+	Payments map[string]any `json:"payments,omitempty"`
+	// Solo con regime rental.
+	Rental *UpdateIncomeTaxSettingsParamsRental `json:"rental,omitempty"`
+	// RESICO persona física: true si vive solo de actividades agrícolas, ganaderas, silvícolas o pesqueras (artículo 113-E).
+	AgriculturalOnly *bool `json:"agricultural_only,omitempty"`
+	// primary_sector: true si presentó el aviso para pagar ISR, IVA y retenciones por semestre (regla 1.3 de la Resolución de Facilidades Administrativas 2026).
+	SemiannualPayments *bool `json:"semiannual_payments,omitempty"`
+	// corporation o business_activity: true si dictamina sus estados financieros ese ejercicio (artículo 32-A del Código Fiscal).
+	AuditedStatements *bool `json:"audited_statements,omitempty"`
+	// corporation o business_activity inscrita en el estímulo de la región fronteriza: el porcentaje de sus ingresos que obtiene ahí, de 0 a 100.
+	BorderRegionPercent *float64 `json:"border_region_percent,omitempty"`
+	// corporation, desde 2027, si su última declaración anual tuvo ingresos de más de 50 millones de pesos: up_to_limit si sus deducciones autorizadas fueron hasta 96.67% de ellos, over_limit si fueron más.
+	//
+	// Valores: up_to_limit, over_limit.
+	DeductionsLimit *string `json:"deductions_limit,omitempty"`
+	// true: acredita el IEPS que le trasladan, así que no es gasto (artículo 28, fracción XV). Sin decirlo, se presume si cobró IEPS en el año.
+	IEPSCreditable *bool `json:"ieps_creditable,omitempty"`
+	// Lo mismo por clase de bien, por su inciso del artículo 2, fracción I de la Ley del IEPS (A, B, C, D, F, G, H, I, J) y beer la cerveza: manda sobre ieps_creditable en esa clase.
+	IEPSCreditableClasses map[string]any `json:"ieps_creditable_classes,omitempty"`
+	// La actividad en que usa su otra maquinaria y equipo, que da su tasa de depreciación (artículo 35, o 209 en RESICO de personas morales).
+	//
+	// Valores: electricity, metal, paper, manufacturing, chemicals, hydrocarbons, textiles, mining, air_transport, restaurants, construction, research, components, other.
+	MachineryActivity *string `json:"machinery_activity,omitempty"`
+}
+
+// UpdateIncomeTaxSettingsParamsRental: Solo con regime rental.
+type UpdateIncomeTaxSettingsParamsRental struct {
+	// flat_35 (la deducción opcional del 35%, artículo 115), actual (las deducciones comprobadas) o null si aún no la elige.
+	//
+	// Valores: flat_35, actual.
+	Deduction *string `json:"deduction,omitempty"`
+	// true: paga cada trimestre porque solo tiene ingresos por arrendamiento de hasta 10 UMA al mes (artículo 116).
+	Quarterly *bool `json:"quarterly,omitempty"`
+	// El impuesto predial pagado, por mes. Cada mes que mande reemplaza al guardado.
+	PropertyTax map[string]any `json:"property_tax,omitempty"`
 }
 
 // UpdateInventorySettingsParams: los campos de «Cambiar la configuración del inventario».
@@ -33741,6 +36443,8 @@ type UpdateInvoiceParams struct {
 	Customer StringOr[UpdateInvoiceParamsCustomer] `json:"customer,omitzero"`
 	// Conceptos (Conceptos), al menos uno.
 	Items []UpdateInvoiceParamsItem `json:"items,omitempty"`
+	// true: los conceptos con product y sin unit_price toman el precio del cliente (su lista de precios o la de su grupo, a esa cantidad) y su descuento, como en la app. Por omisión false: el precio del catálogo. No va en lotes ni en facturas recurrentes.
+	UsePriceList *bool `json:"use_price_list,omitempty"`
 	// I ingreso (por omisión; con global, factura global) o T traslado. Notas de crédito: POST /v1/credit_notes. Pagos: POST /v1/payments.
 	//
 	// Valores: I, T.
@@ -33781,7 +36485,7 @@ type UpdateInvoiceParams struct {
 	ComercioExterior *UpdateInvoiceParamsComercioExterior `json:"comercio_exterior,omitempty"`
 	// Factura global a público en general (InformacionGlobal): periodicidad, meses y año.
 	Global *UpdateInvoiceParamsGlobal `json:"global,omitempty"`
-	// Uso del CFDI (UsoCFDI), clave de c_UsoCFDI. Por omisión G03, o S01 con régimen 616.
+	// Uso del CFDI (UsoCFDI), clave de c_UsoCFDI. Por omisión G03, o S01 si el régimen del cliente no lo admite, como 605 y 616.
 	Use *string `json:"use,omitempty"`
 	// Forma de pago (FormaPago), clave de c_FormaPago: 01 efectivo, 03 transferencia, 04 tarjeta de crédito, 28 débito, 99 por definir… Obligatoria con PUE; con PPD es 99.
 	PaymentForm *string `json:"payment_form,omitempty"`
@@ -34743,6 +37447,8 @@ type UpdateInvoiceParamsItem struct {
 	Hydrocarbon *UpdateInvoiceParamsItemHydrocarbon `json:"hydrocarbon,omitempty"`
 	// Addenda del receptor (Walmart, Soriana…), con sus propios campos.
 	Addenda map[string]string `json:"addenda,omitempty"`
+	// unit_price y discount van con IVA incluido: el concepto suma exactamente cantidad × unit_price − discount, y Fiscalisto calcula el precio sin impuestos y el IVA que van en el CFDI. Con un product que lleva ISH, también lo incluye. No va en un concepto con IEPS.
+	PriceIncludesTax *bool `json:"price_includes_tax,omitempty"`
 }
 
 // UpdateInvoiceParamsItemHydrocarbon: Complemento de Hidrocarburos y Petrolíferos: obligatorio en cada concepto de diésel (15101505) o gasolina (15101514, 15101515) de una factura o nota de crédito, en litros (LTR).
@@ -35115,7 +37821,7 @@ type UpdateIssuerParamsEmployerRegistration struct {
 	Label *string `json:"label,omitempty"`
 	// Guía de 5 dígitos de su subdelegación del IMSS.
 	ImssGuide *string `json:"imss_guide,omitempty"`
-	// Prima de riesgo de trabajo de este registro (como fracción).
+	// Prima de riesgo de trabajo de este registro, como fracción: 0.5% es 0.005. De 0.005 a 0.15.
 	RiskPremium *float64 `json:"risk_premium,omitempty"`
 	// true si es el registro patronal principal del emisor.
 	IsDefault *bool `json:"is_default,omitempty"`
@@ -35445,6 +38151,58 @@ type UpdatePosKdsOrderParams struct {
 	ToggleItemIndex *int64 `json:"toggle_item_index,omitempty"`
 }
 
+// UpdatePosRegisterParams: los campos de «Configurar una caja».
+type UpdatePosRegisterParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+	// Su nombre, único por emisor.
+	Name *string `json:"name,omitempty"`
+	// El giro, con sus ajustes de partida al crearla: `retail` (por omisión), `restaurant`, `boutique`, `services` o `wholesale`.
+	//
+	// Valores: retail, restaurant, boutique, services, wholesale.
+	Preset *string `json:"preset,omitempty"`
+	// Su sucursal (brn_…). `null`: la Matriz.
+	Branch *string `json:"branch,omitempty"`
+	// El almacén (whs_…) del que sale lo que vende, o `null`.
+	Warehouse *string `json:"warehouse,omitempty"`
+	// El corte: `open` (muestra lo esperado), `blind_reveal` (ciego, se muestra al cerrar) o `blind_strict` (ciego: la diferencia solo la ve un supervisor).
+	//
+	// Valores: open, blind_reveal, blind_strict.
+	CloseMode *string `json:"close_mode,omitempty"`
+	// El NIP de cajero: `off`, `optional` o `required`. Con `required`, una llave solo cobra si su persona es cajera de esta caja.
+	//
+	// Valores: off, optional, required.
+	CashierPin *string `json:"cashier_pin,omitempty"`
+	// Las formas de pago que acepta: 01, 03, 04, 08, 28, `store_credit`, `credit` (fiado) y `online_qr`. Reemplazan a las que tenía.
+	PaymentMethods []string `json:"payment_methods,omitempty"`
+	// El fondo inicial que propone al abrir turno, en pesos.
+	DefaultOpeningCash *float64 `json:"default_opening_cash,omitempty"`
+	// La diferencia de corte, en pesos, que no se avisa.
+	VarianceTolerance *float64 `json:"variance_tolerance,omitempty"`
+	// El descuento máximo (%) que da un cajero sin un supervisor.
+	MaxCashierDiscountPct *float64 `json:"max_cashier_discount_pct,omitempty"`
+	// Si acepta propinas.
+	TipsEnabled *bool `json:"tips_enabled,omitempty"`
+	// Si una venta se puede pagar con varias formas.
+	SplitPaymentsEnabled *bool `json:"split_payments_enabled,omitempty"`
+	// Si vende conceptos libres, fuera del catálogo.
+	FreeItemsEnabled *bool `json:"free_items_enabled,omitempty"`
+	// Si permite descuentos por renglón.
+	LineDiscountsEnabled *bool `json:"line_discounts_enabled,omitempty"`
+	// Si permite un descuento a toda la venta.
+	GlobalDiscountsEnabled *bool `json:"global_discounts_enabled,omitempty"`
+	// Si vende fiado.
+	CreditSalesEnabled *bool `json:"credit_sales_enabled,omitempty"`
+	// Si hace apartados.
+	LayawaysEnabled *bool `json:"layaways_enabled,omitempty"`
+	// Si cobra sin internet y sincroniza después (y acepta `sold_at` en POST /v1/pos/sessions/{id}/sales).
+	OfflineEnabled *bool `json:"offline_enabled,omitempty"`
+	// Si manda comandas a la pantalla de cocina.
+	KdsEnabled *bool `json:"kds_enabled,omitempty"`
+	// `false` la desactiva: ya no se abre turno en ella.
+	Active *bool `json:"active,omitempty"`
+}
+
 // UpdatePrepaidExpenseParams: los campos de «Amortizar una factura pagada por anticipado».
 type UpdatePrepaidExpenseParams struct {
 	// El emisor (iss_…). Por omisión, su único emisor.
@@ -35757,6 +38515,8 @@ type UpdateQuoteParams struct {
 	Customer json.RawMessage `json:"customer,omitempty"`
 	// Los conceptos, como en POST /v1/invoices.
 	Items []UpdateQuoteParamsItem `json:"items,omitempty"`
+	// true: los conceptos con product y sin unit_price toman el precio del cliente (su lista de precios o la de su grupo, a esa cantidad) y su descuento, como en la app. Por omisión false: el precio del catálogo. No va en lotes ni en facturas recurrentes.
+	UsePriceList *bool `json:"use_price_list,omitempty"`
 	// Moneda, clave ISO 4217 de c_Moneda (MXN, USD, EUR…). Por omisión MXN.
 	Currency *string `json:"currency,omitempty"`
 	// Tipo de cambio a pesos (TipoCambio). Obligatorio si la moneda no es MXN; use el del DOF del día anterior.
@@ -35769,7 +38529,7 @@ type UpdateQuoteParams struct {
 	PaymentMethod *string `json:"payment_method,omitempty"`
 	// Con PUE: true si aún no le pagan («Por cobrar» en la app) aunque se pagará este mes.
 	PaidLater *bool `json:"paid_later,omitempty"`
-	// Uso del CFDI (UsoCFDI), clave de c_UsoCFDI. Por omisión G03, o S01 con régimen 616.
+	// Uso del CFDI (UsoCFDI), clave de c_UsoCFDI. Por omisión G03, o S01 si el régimen del cliente no lo admite, como 605 y 616.
 	Use *string `json:"use,omitempty"`
 	// Observaciones que aparecen en el PDF (no van en el XML).
 	Notes *string `json:"notes,omitempty"`
@@ -35777,6 +38537,8 @@ type UpdateQuoteParams struct {
 	ValidUntil *string `json:"valid_until,omitempty"`
 	// Condiciones: tiempo de entrega, anticipo, garantía…
 	Terms *string `json:"terms,omitempty"`
+	// La sucursal que vende (brn_…): su factura sale con su código postal y, si es de la frontera, con su IVA. null u omitido: la Matriz.
+	Branch *string `json:"branch,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
 	Metadata map[string]string `json:"metadata,omitempty"`
 }
@@ -35835,6 +38597,8 @@ type UpdateQuoteParamsItem struct {
 	Hydrocarbon *UpdateQuoteParamsItemHydrocarbon `json:"hydrocarbon,omitempty"`
 	// Addenda del receptor (Walmart, Soriana…), con sus propios campos.
 	Addenda map[string]string `json:"addenda,omitempty"`
+	// unit_price y discount van con IVA incluido: el concepto suma exactamente cantidad × unit_price − discount, y Fiscalisto calcula el precio sin impuestos y el IVA que van en el CFDI. Con un product que lleva ISH, también lo incluye. No va en un concepto con IEPS.
+	PriceIncludesTax *bool `json:"price_includes_tax,omitempty"`
 }
 
 // UpdateQuoteParamsItemHydrocarbon: Complemento de Hidrocarburos y Petrolíferos: obligatorio en cada concepto de diésel (15101505) o gasolina (15101514, 15101515) de una factura o nota de crédito, en litros (LTR).
@@ -35967,6 +38731,8 @@ type UpdateRecurringInvoiceParamsInvoice struct {
 	Customer StringOr[InvoiceCreateCustomer] `json:"customer,omitzero"`
 	// Conceptos (Conceptos), al menos uno.
 	Items []InvoiceCreateItem `json:"items"`
+	// true: los conceptos con product y sin unit_price toman el precio del cliente (su lista de precios o la de su grupo, a esa cantidad) y su descuento, como en la app. Por omisión false: el precio del catálogo. No va en lotes ni en facturas recurrentes.
+	UsePriceList *bool `json:"use_price_list,omitempty"`
 	// I ingreso (por omisión; con global, factura global) o T traslado. Notas de crédito: POST /v1/credit_notes. Pagos: POST /v1/payments.
 	//
 	// Valores: I, T.
@@ -36007,7 +38773,7 @@ type UpdateRecurringInvoiceParamsInvoice struct {
 	ComercioExterior *InvoiceCreateComercioExterior `json:"comercio_exterior,omitempty"`
 	// Factura global a público en general (InformacionGlobal): periodicidad, meses y año.
 	Global *InvoiceCreateGlobal `json:"global,omitempty"`
-	// Uso del CFDI (UsoCFDI), clave de c_UsoCFDI. Por omisión G03, o S01 con régimen 616.
+	// Uso del CFDI (UsoCFDI), clave de c_UsoCFDI. Por omisión G03, o S01 si el régimen del cliente no lo admite, como 605 y 616.
 	Use *string `json:"use,omitempty"`
 	// Forma de pago (FormaPago), clave de c_FormaPago: 01 efectivo, 03 transferencia, 04 tarjeta de crédito, 28 débito, 99 por definir… Obligatoria con PUE; con PPD es 99.
 	PaymentForm *string `json:"payment_form,omitempty"`
@@ -36251,7 +39017,7 @@ type UpdateReviewCycleParamsRules struct {
 	RaterWeights UpdateReviewCycleParamsRulesRaterWeights `json:"rater_weights"`
 	// Cuánto pesan los objetivos en el resultado, de 0 a 100; el resto son las competencias.
 	ObjectivesWeight float64 `json:"objectives_weight"`
-	// Compañeros o personas a su cargo con menos respuestas no cuentan, para que no se sepa quién contestó qué.
+	// De 2 a 20. Compañeros o personas a su cargo con menos respuestas no cuentan, para que no se sepa quién contestó qué.
 	AnonymousMin int64 `json:"anonymous_min"`
 	// Los cortes de desempeño de la matriz de 9 cuadros: debajo del primero es bajo, desde el segundo es alto.
 	BoxCuts []float64 `json:"box_cuts"`
@@ -36647,6 +39413,8 @@ type UpdateSalesOrderParams struct {
 	Items []UpdateSalesOrderParamsItem `json:"items,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
 	Metadata map[string]string `json:"metadata,omitempty"`
+	// true: los conceptos con product y sin unit_price toman el precio del cliente (su lista de precios o la de su grupo, a esa cantidad) y su descuento, como en la app. Por omisión false: el precio del catálogo. No va en lotes ni en facturas recurrentes.
+	UsePriceList *bool `json:"use_price_list,omitempty"`
 	// Moneda, clave ISO 4217 de c_Moneda (MXN, USD, EUR…). Por omisión MXN.
 	Currency *string `json:"currency,omitempty"`
 	// Tipo de cambio a pesos (TipoCambio). Obligatorio si la moneda no es MXN; use el del DOF del día anterior.
@@ -36659,7 +39427,7 @@ type UpdateSalesOrderParams struct {
 	PaymentMethod *string `json:"payment_method,omitempty"`
 	// Con PUE: true si aún no le pagan («Por cobrar» en la app) aunque se pagará este mes.
 	PaidLater *bool `json:"paid_later,omitempty"`
-	// Uso del CFDI (UsoCFDI), clave de c_UsoCFDI. Por omisión G03, o S01 con régimen 616.
+	// Uso del CFDI (UsoCFDI), clave de c_UsoCFDI. Por omisión G03, o S01 si el régimen del cliente no lo admite, como 605 y 616.
 	Use *string `json:"use,omitempty"`
 	// Observaciones que aparecen en el PDF (no van en el XML).
 	Notes *string `json:"notes,omitempty"`
@@ -36677,6 +39445,10 @@ type UpdateSalesOrderParams struct {
 	InvoicePolicy *string `json:"invoice_policy,omitempty"`
 	// Dónde se entrega.
 	ShipTo *string `json:"ship_to,omitempty"`
+	// La sucursal que vende (brn_…): sus facturas salen con su código postal y, si es de la frontera, con su IVA. null u omitido: la Matriz.
+	Branch *string `json:"branch,omitempty"`
+	// El almacén del que sale (whs_…): ahí se aparta lo pedido al confirmarlo. null u omitido: el de su sucursal.
+	Warehouse *string `json:"warehouse,omitempty"`
 	// Condiciones del pedido.
 	Terms *string `json:"terms,omitempty"`
 	// Nota interna (su cliente no la ve).
@@ -36763,6 +39535,8 @@ type UpdateSalesOrderParamsItem struct {
 	Hydrocarbon *UpdateSalesOrderParamsItemHydrocarbon `json:"hydrocarbon,omitempty"`
 	// Addenda del receptor (Walmart, Soriana…), con sus propios campos.
 	Addenda map[string]string `json:"addenda,omitempty"`
+	// unit_price y discount van con IVA incluido: el concepto suma exactamente cantidad × unit_price − discount, y Fiscalisto calcula el precio sin impuestos y el IVA que van en el CFDI. Con un product que lleva ISH, también lo incluye. No va en un concepto con IEPS.
+	PriceIncludesTax *bool `json:"price_includes_tax,omitempty"`
 }
 
 // UpdateSalesOrderParamsItemHydrocarbon: Complemento de Hidrocarburos y Petrolíferos: obligatorio en cada concepto de diésel (15101505) o gasolina (15101514, 15101515) de una factura o nota de crédito, en litros (LTR).
@@ -36847,6 +39621,10 @@ type UpdateSatInvoiceParams struct {
 	Tags []string `json:"tags,omitempty"`
 	// El número de cuenta de su catálogo en que se registra su ingreso o gasto («601-84-002»), en vez de la de su categoría; null la regresa a la de su categoría. Solo facturas y notas de crédito, en un mes que no está cerrado; no Caja ni Bancos.
 	Account *string `json:"account,omitempty"`
+	// Solo recibidas: su categoría de gasto, que da su cuenta contable. Queda como puesta por una persona: ni la IA ni la regla de su proveedor la cambian después.
+	//
+	// Valores: Renta y arrendamiento, Servicios profesionales, Nómina y personal, Transporte y fletes, Combustible, Viáticos y viajes, Alimentos y representación, Telecomunicaciones e internet, Energía y agua, Software y suscripciones, Equipo de cómputo, Papelería y oficina, Mantenimiento y reparaciones, Publicidad y marketing, Seguros y fianzas, Comisiones bancarias y financieras, Impuestos y derechos, Compras de mercancía e inventario, Materias primas y producción, Activo fijo y mobiliario, Vehículos, Capacitación, Donativos, Otros gastos.
+	Category *string `json:"category,omitempty"`
 }
 
 // UpdateSatReviewParams: los campos de «Actualizar una revisión del SAT».
@@ -37623,7 +40401,7 @@ type VacationRequest struct {
 	From string `json:"from"`
 	// El último día (AAAA-MM-DD).
 	To string `json:"to"`
-	// Los días que descuenta de sus vacaciones: los laborables entre las fechas (sin domingos ni días de descanso obligatorio), o los que se aprobaron.
+	// Los días que descuenta de sus vacaciones: los laborables entre las fechas (sin sus descansos en Asistencia, o los domingos si no tiene horario ahí, ni días de descanso obligatorio), o los que se aprobaron.
 	Days float64 `json:"days"`
 	// La nota del empleado.
 	Note *string `json:"note,omitempty"`

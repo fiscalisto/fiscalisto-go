@@ -639,6 +639,14 @@
 		"java": "payments.create",
 		"ruby": "payments.create"
 	},
+	"POST /v1/payments/preview": {
+		"python": "payments.preview",
+		"php": "payments->preview",
+		"dotnet": "Payments.PreviewAsync",
+		"go": "Payments.Preview",
+		"java": "payments.preview",
+		"ruby": "payments.preview"
+	},
 	"POST /v1/credit_notes": {
 		"python": "credit_notes.create",
 		"php": "creditNotes->create",
@@ -646,6 +654,22 @@
 		"go": "CreditNotes.Create",
 		"java": "creditNotes.create",
 		"ruby": "credit_notes.create"
+	},
+	"GET /v1/credit_notes/{id}/restock": {
+		"python": "credit_notes.get_restock",
+		"php": "creditNotes->getRestock",
+		"dotnet": "CreditNotes.GetRestockAsync",
+		"go": "CreditNotes.GetRestock",
+		"java": "creditNotes.getRestock",
+		"ruby": "credit_notes.get_restock"
+	},
+	"POST /v1/credit_notes/{id}/restock": {
+		"python": "credit_notes.restock",
+		"php": "creditNotes->restock",
+		"dotnet": "CreditNotes.RestockAsync",
+		"go": "CreditNotes.Restock",
+		"java": "creditNotes.restock",
+		"ruby": "credit_notes.restock"
 	},
 	"POST /v1/advances": {
 		"python": "advances.create",
@@ -774,6 +798,14 @@
 		"go": "Employees.List",
 		"java": "employees.list",
 		"ruby": "employees.list"
+	},
+	"POST /v1/employee_imports": {
+		"python": "employees.bulk_import",
+		"php": "employees->bulkImport",
+		"dotnet": "Employees.BulkImportAsync",
+		"go": "Employees.BulkImport",
+		"java": "employees.bulkImport",
+		"ruby": "employees.bulk_import"
 	},
 	"POST /v1/employee_raises": {
 		"python": "employees.give_raise",
@@ -918,6 +950,14 @@
 		"go": "PayrollReceipts.NetToGross",
 		"java": "payrollReceipts.netToGross",
 		"ruby": "payroll_receipts.net_to_gross"
+	},
+	"POST /v1/payroll/ptu_distribution": {
+		"python": "payroll_receipts.distribute_ptu",
+		"php": "payrollReceipts->distributePtu",
+		"dotnet": "PayrollReceipts.DistributePtuAsync",
+		"go": "PayrollReceipts.DistributePtu",
+		"java": "payrollReceipts.distributePtu",
+		"ruby": "payroll_receipts.distribute_ptu"
 	},
 	"POST /v1/payroll_receipts/preview": {
 		"python": "payroll_receipts.preview",
@@ -2799,6 +2839,22 @@
 		"java": "customers.delete",
 		"ruby": "customers.delete"
 	},
+	"GET /v1/customers/{id}/addenda": {
+		"python": "customers.get_addenda",
+		"php": "customers->getAddenda",
+		"dotnet": "Customers.GetAddendaAsync",
+		"go": "Customers.GetAddenda",
+		"java": "customers.getAddenda",
+		"ruby": "customers.get_addenda"
+	},
+	"POST /v1/customers/{id}/addenda": {
+		"python": "customers.update_addenda",
+		"php": "customers->updateAddenda",
+		"dotnet": "Customers.UpdateAddendaAsync",
+		"go": "Customers.UpdateAddenda",
+		"java": "customers.updateAddenda",
+		"ruby": "customers.update_addenda"
+	},
 	"POST /v1/customer_data_requests": {
 		"python": "customer_data_requests.create",
 		"php": "customerDataRequests->create",
@@ -2990,6 +3046,22 @@
 		"go": "MaterialityInvoices.List",
 		"java": "materialityInvoices.list",
 		"ruby": "materiality_invoices.list"
+	},
+	"POST /v1/materiality_evidence_requests": {
+		"python": "materiality_evidence_requests.create",
+		"php": "materialityEvidenceRequests->create",
+		"dotnet": "MaterialityEvidenceRequests.CreateAsync",
+		"go": "MaterialityEvidenceRequests.Create",
+		"java": "materialityEvidenceRequests.create",
+		"ruby": "materiality_evidence_requests.create"
+	},
+	"POST /v1/materiality_dossiers": {
+		"python": "materiality_dossiers.create",
+		"php": "materialityDossiers->create",
+		"dotnet": "MaterialityDossiers.CreateAsync",
+		"go": "MaterialityDossiers.Create",
+		"java": "materialityDossiers.create",
+		"ruby": "materiality_dossiers.create"
 	},
 	"POST /v1/sat_reviews": {
 		"python": "sat_reviews.create",
@@ -4199,6 +4271,22 @@
 		"java": "satInvoices.markUnpaid",
 		"ruby": "sat_invoices.mark_unpaid"
 	},
+	"POST /v1/sat_invoices/{id}/review_findings": {
+		"python": "sat_invoices.review_findings",
+		"php": "satInvoices->reviewFindings",
+		"dotnet": "SatInvoices.ReviewFindingsAsync",
+		"go": "SatInvoices.ReviewFindings",
+		"java": "satInvoices.reviewFindings",
+		"ruby": "sat_invoices.review_findings"
+	},
+	"POST /v1/sat_invoices/{id}/reopen_findings": {
+		"python": "sat_invoices.reopen_findings",
+		"php": "satInvoices->reopenFindings",
+		"dotnet": "SatInvoices.ReopenFindingsAsync",
+		"go": "SatInvoices.ReopenFindings",
+		"java": "satInvoices.reopenFindings",
+		"ruby": "sat_invoices.reopen_findings"
+	},
 	"GET /v1/sat_invoices/{id}/xml": {
 		"python": "sat_invoices.xml",
 		"php": "satInvoices->xml",
@@ -4246,6 +4334,14 @@
 		"go": "SatRetentions.PDF",
 		"java": "satRetentions.pdf",
 		"ruby": "sat_retentions.pdf"
+	},
+	"POST /v1/sat_invoices/{id}/cancel": {
+		"python": "sat_invoices.cancel",
+		"php": "satInvoices->cancel",
+		"dotnet": "SatInvoices.CancelAsync",
+		"go": "SatInvoices.Cancel",
+		"java": "satInvoices.cancel",
+		"ruby": "sat_invoices.cancel"
 	},
 	"POST /v1/sat_retentions/{id}/cancel": {
 		"python": "sat_retentions.cancel",
@@ -4719,6 +4815,30 @@
 		"java": "tickets.invoice",
 		"ruby": "tickets.invoice"
 	},
+	"POST /v1/global_invoices": {
+		"python": "global_invoices.create",
+		"php": "globalInvoices->create",
+		"dotnet": "GlobalInvoices.CreateAsync",
+		"go": "GlobalInvoices.Create",
+		"java": "globalInvoices.create",
+		"ruby": "global_invoices.create"
+	},
+	"GET /v1/global_invoices": {
+		"python": "global_invoices.list",
+		"php": "globalInvoices->list",
+		"dotnet": "GlobalInvoices.ListAsync",
+		"go": "GlobalInvoices.List",
+		"java": "globalInvoices.list",
+		"ruby": "global_invoices.list"
+	},
+	"POST /v1/global_invoices/{id}/retry": {
+		"python": "global_invoices.retry",
+		"php": "globalInvoices->retry",
+		"dotnet": "GlobalInvoices.RetryAsync",
+		"go": "GlobalInvoices.Retry",
+		"java": "globalInvoices.retry",
+		"ruby": "global_invoices.retry"
+	},
 	"GET /v1/issuers/{id}/self_invoicing": {
 		"python": "issuers.get_self_invoicing",
 		"php": "issuers->getSelfInvoicing",
@@ -4742,6 +4862,22 @@
 		"go": "Pos.ListRegisters",
 		"java": "pos.listRegisters",
 		"ruby": "pos.list_registers"
+	},
+	"POST /v1/pos/registers": {
+		"python": "pos.create_register",
+		"php": "pos->createRegister",
+		"dotnet": "Pos.CreateRegisterAsync",
+		"go": "Pos.CreateRegister",
+		"java": "pos.createRegister",
+		"ruby": "pos.create_register"
+	},
+	"POST /v1/pos/registers/{id}": {
+		"python": "pos.update_register",
+		"php": "pos->updateRegister",
+		"dotnet": "Pos.UpdateRegisterAsync",
+		"go": "Pos.UpdateRegister",
+		"java": "pos.updateRegister",
+		"ruby": "pos.update_register"
 	},
 	"GET /v1/pos/sessions": {
 		"python": "pos.list_sessions",
@@ -5030,6 +5166,86 @@
 		"go": "Accounting.CreateAccount",
 		"java": "accounting.createAccount",
 		"ruby": "accounting.create_account"
+	},
+	"POST /v1/accounting/account_imports": {
+		"python": "accounting.import_accounts",
+		"php": "accounting->importAccounts",
+		"dotnet": "Accounting.ImportAccountsAsync",
+		"go": "Accounting.ImportAccounts",
+		"java": "accounting.importAccounts",
+		"ruby": "accounting.import_accounts"
+	},
+	"GET /v1/accounting/income_tax_settings/{year}": {
+		"python": "income_tax_settings.get",
+		"php": "incomeTaxSettings->get",
+		"dotnet": "IncomeTaxSettings.GetAsync",
+		"go": "IncomeTaxSettings.Get",
+		"java": "incomeTaxSettings.get",
+		"ruby": "income_tax_settings.get"
+	},
+	"POST /v1/accounting/income_tax_settings/{year}": {
+		"python": "income_tax_settings.update",
+		"php": "incomeTaxSettings->update",
+		"dotnet": "IncomeTaxSettings.UpdateAsync",
+		"go": "IncomeTaxSettings.Update",
+		"java": "incomeTaxSettings.update",
+		"ruby": "income_tax_settings.update"
+	},
+	"GET /v1/accounting/foreign_suppliers": {
+		"python": "foreign_suppliers.list",
+		"php": "foreignSuppliers->list",
+		"dotnet": "ForeignSuppliers.ListAsync",
+		"go": "ForeignSuppliers.List",
+		"java": "foreignSuppliers.list",
+		"ruby": "foreign_suppliers.list"
+	},
+	"POST /v1/accounting/foreign_suppliers": {
+		"python": "foreign_suppliers.create",
+		"php": "foreignSuppliers->create",
+		"dotnet": "ForeignSuppliers.CreateAsync",
+		"go": "ForeignSuppliers.Create",
+		"java": "foreignSuppliers.create",
+		"ruby": "foreign_suppliers.create"
+	},
+	"POST /v1/accounting/foreign_suppliers/{id}": {
+		"python": "foreign_suppliers.update",
+		"php": "foreignSuppliers->update",
+		"dotnet": "ForeignSuppliers.UpdateAsync",
+		"go": "ForeignSuppliers.Update",
+		"java": "foreignSuppliers.update",
+		"ruby": "foreign_suppliers.update"
+	},
+	"DELETE /v1/accounting/foreign_suppliers/{id}": {
+		"python": "foreign_suppliers.delete",
+		"php": "foreignSuppliers->delete",
+		"dotnet": "ForeignSuppliers.DeleteAsync",
+		"go": "ForeignSuppliers.Delete",
+		"java": "foreignSuppliers.delete",
+		"ruby": "foreign_suppliers.delete"
+	},
+	"GET /v1/accounting/foreign_operations": {
+		"python": "foreign_operations.list",
+		"php": "foreignOperations->list",
+		"dotnet": "ForeignOperations.ListAsync",
+		"go": "ForeignOperations.List",
+		"java": "foreignOperations.list",
+		"ruby": "foreign_operations.list"
+	},
+	"POST /v1/accounting/foreign_operations": {
+		"python": "foreign_operations.save",
+		"php": "foreignOperations->save",
+		"dotnet": "ForeignOperations.SaveAsync",
+		"go": "ForeignOperations.Save",
+		"java": "foreignOperations.save",
+		"ruby": "foreign_operations.save"
+	},
+	"DELETE /v1/accounting/foreign_operations/{id}": {
+		"python": "foreign_operations.delete",
+		"php": "foreignOperations->delete",
+		"dotnet": "ForeignOperations.DeleteAsync",
+		"go": "ForeignOperations.Delete",
+		"java": "foreignOperations.delete",
+		"ruby": "foreign_operations.delete"
 	},
 	"POST /v1/accounting/accounts/{number}": {
 		"python": "accounting.update_account",
@@ -5407,6 +5623,22 @@
 		"java": "resicoAnnualReturns.save",
 		"ruby": "resico_annual_returns.save"
 	},
+	"GET /v1/accounting/cash_flow_annual_returns/{year}": {
+		"python": "cash_flow_annual_returns.get",
+		"php": "cashFlowAnnualReturns->get",
+		"dotnet": "CashFlowAnnualReturns.GetAsync",
+		"go": "CashFlowAnnualReturns.Get",
+		"java": "cashFlowAnnualReturns.get",
+		"ruby": "cash_flow_annual_returns.get"
+	},
+	"POST /v1/accounting/cash_flow_annual_returns/{year}": {
+		"python": "cash_flow_annual_returns.save",
+		"php": "cashFlowAnnualReturns->save",
+		"dotnet": "CashFlowAnnualReturns.SaveAsync",
+		"go": "CashFlowAnnualReturns.Save",
+		"java": "cashFlowAnnualReturns.save",
+		"ruby": "cash_flow_annual_returns.save"
+	},
 	"GET /v1/accounting/nonprofit_annual_returns/{year}": {
 		"python": "nonprofit_annual_returns.get",
 		"php": "nonprofitAnnualReturns->get",
@@ -5438,6 +5670,14 @@
 		"go": "IndividualAnnualReturns.Save",
 		"java": "individualAnnualReturns.save",
 		"ruby": "individual_annual_returns.save"
+	},
+	"POST /v1/accounting/individual_annual_returns/{year}/carry_forward": {
+		"python": "individual_annual_returns.carry_forward",
+		"php": "individualAnnualReturns->carryForward",
+		"dotnet": "IndividualAnnualReturns.CarryForwardAsync",
+		"go": "IndividualAnnualReturns.CarryForward",
+		"java": "individualAnnualReturns.carryForward",
+		"ruby": "individual_annual_returns.carry_forward"
 	},
 	"GET /v1/accounting/depreciation_reconciliations/{year}": {
 		"python": "depreciation_reconciliations.get",

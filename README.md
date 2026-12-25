@@ -33,7 +33,7 @@ func main() {
 	}
 	invoice, err := client.Invoices.Create(context.Background(), &fiscalisto.InvoiceCreate{
 		Customer: fiscalisto.ObjectOf(fiscalisto.InvoiceCreateCustomer{
-			TaxID: "ICV060329BY0", LegalName: "INMOBILIARIA CVA", TaxSystem: "601", Zip: "33826",
+			TaxID: "ICV060329BY0", LegalName: "INMOBILIARIA CVA", TaxSystem: fiscalisto.String("601"), Zip: fiscalisto.String("33826"),
 		}),
 		PaymentForm: fiscalisto.String("03"),
 		Items: []fiscalisto.InvoiceCreateItem{{
