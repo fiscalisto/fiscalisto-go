@@ -109,6 +109,16 @@ type services struct {
 	// Nómina.
 	RepseReturns *RepseReturnsService
 	// Nómina.
+	RiskCases *RiskCasesService
+	// Nómina.
+	RiskPremiums *RiskPremiumsService
+	// Nómina.
+	StandingJobs *StandingJobsService
+	// Nómina.
+	EmployeeDocuments *EmployeeDocumentsService
+	// Nómina.
+	EmployeeDocumentTemplates *EmployeeDocumentTemplatesService
+	// Nómina.
 	PayrollOrgChart *PayrollOrgChartService
 	// Nómina.
 	Hiring *HiringService
@@ -437,6 +447,11 @@ func (s *services) init(c *Client) {
 	s.RepseContracts = &RepseContractsService{c}
 	s.RepseProfile = &RepseProfileService{c}
 	s.RepseReturns = &RepseReturnsService{c}
+	s.RiskCases = &RiskCasesService{c}
+	s.RiskPremiums = &RiskPremiumsService{c}
+	s.StandingJobs = &StandingJobsService{c}
+	s.EmployeeDocuments = &EmployeeDocumentsService{c}
+	s.EmployeeDocumentTemplates = &EmployeeDocumentTemplatesService{c}
 	s.PayrollOrgChart = &PayrollOrgChartService{c}
 	s.Hiring = &HiringService{c}
 	s.Candidates = &CandidatesService{c}
@@ -2212,6 +2227,66 @@ func (s *SettlementsService) Unpost(ctx context.Context, id string, opts ...Requ
 	return out, nil
 }
 
+// Connections: Listar las conexiones automáticas de liquidaciones
+//
+// Las cuentas de Stripe y Mercado Pago que el emisor ya conectó en Cobros en línea, y si sus depósitos llegan solos. Con skipped_deposits, los que no se pudieron traer y por qué.
+//
+// GET /v1/settlement_connections
+//
+// https://fiscalisto.com/docs/api/referencia/conciliacion-bancaria/list-settlement-connections
+func (s *SettlementsService) Connections(ctx context.Context, params *ListSettlementConnectionsParams, opts ...RequestOption) (*SettlementConnectionList, error) {
+	out := new(SettlementConnectionList)
+	if err := s.c.do(ctx, "GET", "/v1/settlement_connections", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// EnableConnection: Encender una conexión automática
+//
+// Desde since, cada depósito de la cuenta llega como liquidación con sus ventas, comisiones e impuestos. Fiscalisto solo lee: no confirma depósitos ni registra pólizas. Sin una cuenta conectada contesta settlement_invalid. Repetirla con otro since vuelve a leer desde ese día sin duplicar.
+//
+// POST /v1/settlement_connections/{origin}
+//
+// https://fiscalisto.com/docs/api/referencia/conciliacion-bancaria/enable-settlement-connection
+func (s *SettlementsService) EnableConnection(ctx context.Context, origin string, params *EnableSettlementConnectionParams, opts ...RequestOption) (*SettlementConnection, error) {
+	out := new(SettlementConnection)
+	if err := s.c.do(ctx, "POST", "/v1/settlement_connections/"+url.PathEscape(origin), params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// DisableConnection: Apagar una conexión automática
+//
+// Las liquidaciones que ya trajo se quedan.
+//
+// DELETE /v1/settlement_connections/{origin}
+//
+// https://fiscalisto.com/docs/api/referencia/conciliacion-bancaria/disable-settlement-connection
+func (s *SettlementsService) DisableConnection(ctx context.Context, origin string, params *DisableSettlementConnectionParams, opts ...RequestOption) (*SettlementConnection, error) {
+	out := new(SettlementConnection)
+	if err := s.c.do(ctx, "DELETE", "/v1/settlement_connections/"+url.PathEscape(origin), nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// RunConnection: Traer los depósitos ahora
+//
+// Lee la cuenta en ese momento, hasta 20 segundos; lo que falte sigue solo. Mercado Pago tarda unos minutos en preparar su reporte: mientras, preparing es true. Si ya se está leyendo contesta settlement_invalid.
+//
+// POST /v1/settlement_connections/{origin}/run
+//
+// https://fiscalisto.com/docs/api/referencia/conciliacion-bancaria/run-settlement-connection
+func (s *SettlementsService) RunConnection(ctx context.Context, origin string, params *RunSettlementConnectionParams, opts ...RequestOption) (*SettlementConnection, error) {
+	out := new(SettlementConnection)
+	if err := s.c.do(ctx, "POST", "/v1/settlement_connections/"+url.PathEscape(origin)+"/run", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // Withholdings: Ver los impuestos retenidos por plataformas
 //
 // Mes por mes, el ISR y el IVA que dicen las liquidaciones contra las constancias de retenciones que recibió (clave 26). En la declaración se acredita lo que dice la constancia.
@@ -2862,6 +2937,51 @@ func (s *EmployeesService) Portal(ctx context.Context, id string, opts ...Reques
 func (s *EmployeesService) UpdatePortal(ctx context.Context, id string, params *UpdateEmployeePortalParams, opts ...RequestOption) (*EmployeePortal, error) {
 	out := new(EmployeePortal)
 	if err := s.c.do(ctx, "POST", "/v1/employees/"+url.PathEscape(id)+"/portal", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// GetContractData: Ver los datos del contrato de un empleado
+//
+// Lo que el artículo 25 de la Ley Federal del Trabajo pide en el contrato y la nómina no guarda: domicilio, servicios, lugar, horario, pago y beneficiarios.
+//
+// GET /v1/employees/{id}/contract_data
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/get-employee-contract-data
+func (s *EmployeesService) GetContractData(ctx context.Context, id string, opts ...RequestOption) (*EmployeeContractData, error) {
+	out := new(EmployeeContractData)
+	if err := s.c.do(ctx, "GET", "/v1/employees/"+url.PathEscape(id)+"/contract_data", nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// UpdateContractData: Guardar los datos del contrato de un empleado
+//
+// Cambia lo que mande; null borra el dato. Los borradores toman el dato nuevo; lo ya enviado no cambia.
+//
+// POST /v1/employees/{id}/contract_data
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/update-employee-contract-data
+func (s *EmployeesService) UpdateContractData(ctx context.Context, id string, params *UpdateEmployeeContractDataParams, opts ...RequestOption) (*EmployeeContractData, error) {
+	out := new(EmployeeContractData)
+	if err := s.c.do(ctx, "POST", "/v1/employees/"+url.PathEscape(id)+"/contract_data", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// GetExitSteps: Ver qué falta de la salida de un empleado
+//
+// Con end_date en el pasado o de hoy: la constancia de servicios, el aviso de rescisión, el aviso de la pensión alimenticia, la baja al IMSS, el finiquito, la renuncia y el convenio, según su caso, con su fundamento y su último día. Cada paso queda hecho cuando existe su prueba: el documento firmado, el archivo guardado, el recibo timbrado o el movimiento presentado. steps viene vacío mientras el empleado sigue activo.
+//
+// GET /v1/employees/{id}/exit_steps
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/get-employee-exit-steps
+func (s *EmployeesService) GetExitSteps(ctx context.Context, id string, opts ...RequestOption) (*EmployeeExitSteps, error) {
+	out := new(EmployeeExitSteps)
+	if err := s.c.do(ctx, "GET", "/v1/employees/"+url.PathEscape(id)+"/exit_steps", nil, nil, false, out, opts); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -4006,6 +4126,533 @@ type RepseReturnsService struct{ c *Client }
 func (s *RepseReturnsService) Get(ctx context.Context, period string, params *GetRepseReturnParams, opts ...RequestOption) (*RepseReturn, error) {
 	out := new(RepseReturn)
 	if err := s.c.do(ctx, "GET", "/v1/repse_returns/"+url.PathEscape(period), nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// RiskCasesService: Nómina (client.RiskCases).
+type RiskCasesService struct{ c *Client }
+
+// Create: Registrar un riesgo de trabajo
+//
+// Un accidente o una enfermedad de trabajo, su recaída o su revisión, para el registro que el patrón lleva (RACERF art. 34), como «Nómina › Prima de riesgo › Nuevo caso» en la app. Un caso abierto va sin ended_on: complételo con POST /v1/risk_cases/{id} cuando termine. Cuenta para la prima del año en que termina, menos los de trayecto (LSS art. 72). Es de un empleado (employee) o de alguien que no está en Nómina (worker_name).
+//
+// POST /v1/risk_cases
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/create-risk-case
+func (s *RiskCasesService) Create(ctx context.Context, params *CreateRiskCaseParams, opts ...RequestOption) (*RiskCase, error) {
+	out := new(RiskCase)
+	if err := s.c.do(ctx, "POST", "/v1/risk_cases", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// List: Listar riesgos de trabajo
+//
+// Los casos del emisor, el más reciente primero por la fecha en que ocurrió. Con year, solo los que tocan ese año: ocurrieron a más tardar en él y siguen abiertos o terminaron en él o después.
+//
+// GET /v1/risk_cases
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/list-risk-cases
+func (s *RiskCasesService) List(ctx context.Context, params *ListRiskCasesParams, opts ...RequestOption) (*Page[RiskCase], error) {
+	return list[RiskCase](ctx, s.c, "/v1/risk_cases", params, "", opts)
+}
+
+// ListAutoPaging: Listar riesgos de trabajo, todos, página por página: for x, err := range …
+func (s *RiskCasesService) ListAutoPaging(ctx context.Context, params *ListRiskCasesParams, opts ...RequestOption) iter.Seq2[RiskCase, error] {
+	return listAll[RiskCase](ctx, s.c, "/v1/risk_cases", params, opts)
+}
+
+// Get: Ver un riesgo de trabajo
+//
+// Un caso con sus fechas, días subsidiados e incapacidad permanente.
+//
+// GET /v1/risk_cases/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/get-risk-case
+func (s *RiskCasesService) Get(ctx context.Context, id string, opts ...RequestOption) (*RiskCase, error) {
+	out := new(RiskCase)
+	if err := s.c.do(ctx, "GET", "/v1/risk_cases/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Update: Cambiar un riesgo de trabajo
+//
+// Cambia lo que mande; lo demás queda. Al terminar el caso, mande ended_on con sus subsidized_days y, si lo hubo, permanent_disability_percent. Con otro employee, el nombre, el NSS y la CURP que no mande pasan a ser los suyos. No cambia una prima ya guardada: guárdela otra vez con POST /v1/risk_premiums.
+//
+// POST /v1/risk_cases/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/update-risk-case
+func (s *RiskCasesService) Update(ctx context.Context, id string, params *UpdateRiskCaseParams, opts ...RequestOption) (*RiskCase, error) {
+	out := new(RiskCase)
+	if err := s.c.do(ctx, "POST", "/v1/risk_cases/"+url.PathEscape(id), params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Delete: Borrar un riesgo de trabajo
+//
+// Lo borra del registro. No cambia una prima ya guardada.
+//
+// DELETE /v1/risk_cases/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/delete-risk-case
+func (s *RiskCasesService) Delete(ctx context.Context, id string, opts ...RequestOption) (*Deleted, error) {
+	out := new(Deleted)
+	if err := s.c.do(ctx, "DELETE", "/v1/risk_cases/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// RiskPremiumsService: Nómina (client.RiskPremiums).
+type RiskPremiumsService struct{ c *Client }
+
+// Figures: Cifras del año para la prima de riesgo
+//
+// Por registro patronal, lo que pide la fórmula: casos, días subsidiados, incapacidades permanentes y defunciones de los riesgos que terminaron en el año, los días cotizados de los recibos timbrados y la prima que paga hoy. También dice en qué meses faltan recibos y qué incapacidades por riesgo de trabajo de Asistencia no tienen su caso.
+//
+// GET /v1/risk_premiums/figures
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/get-risk-premium-figures
+func (s *RiskPremiumsService) Figures(ctx context.Context, params *GetRiskPremiumFiguresParams, opts ...RequestOption) (*RiskPremiumFigures, error) {
+	out := new(RiskPremiumFigures)
+	if err := s.c.do(ctx, "GET", "/v1/risk_premiums/figures", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Preview: Calcular la prima de riesgo sin guardarla
+//
+// Prima = [(S ÷ 365) + 28 × (I + D)] × (F ÷ N) + 0.005 (LSS art. 72): S son los días subsidiados, I la suma de incapacidades permanentes entre 100, D las defunciones, F el factor 2.3 (2.2 con el sistema de seguridad acreditado) y N los días cotizados entre 365. Luego aplica los límites del art. 74. Lo que no mande sale de los casos, de los recibos timbrados y de la prima registrada. No guarda nada, y también sirve antes de que termine el año.
+//
+// POST /v1/risk_premiums/preview
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/preview-risk-premium
+func (s *RiskPremiumsService) Preview(ctx context.Context, params *PreviewRiskPremiumParams, opts ...RequestOption) (*RiskPremiumPreview, error) {
+	out := new(RiskPremiumPreview)
+	if err := s.c.do(ctx, "POST", "/v1/risk_premiums/preview", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Create: Guardar la prima de riesgo del año
+//
+// Calcula como POST /v1/risk_premiums/preview y la guarda desde el 1 de enero del año siguiente. Queda como la prima de sus registros patronales: las cuotas de marzo en adelante se calculan con ella, y las de enero y febrero, con la anterior. Guardar otra vez el mismo año la reemplaza completa: mande también lo que ya había escrito, como insured_days o filed_on. Si ya hay una de un año posterior, contesta parameter_invalid en year. Fiscalisto no la presenta al IMSS: preséntela en IDSE o SUA en febrero y anote filed_on y folio.
+//
+// POST /v1/risk_premiums
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/create-risk-premium
+func (s *RiskPremiumsService) Create(ctx context.Context, params *CreateRiskPremiumParams, opts ...RequestOption) (*RiskPremium, error) {
+	out := new(RiskPremium)
+	if err := s.c.do(ctx, "POST", "/v1/risk_premiums", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// List: Listar primas de riesgo
+//
+// Las determinaciones guardadas del emisor, la del año más reciente primero.
+//
+// GET /v1/risk_premiums
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/list-risk-premiums
+func (s *RiskPremiumsService) List(ctx context.Context, params *ListRiskPremiumsParams, opts ...RequestOption) (*Page[RiskPremium], error) {
+	return list[RiskPremium](ctx, s.c, "/v1/risk_premiums", params, "", opts)
+}
+
+// ListAutoPaging: Listar primas de riesgo, todos, página por página: for x, err := range …
+func (s *RiskPremiumsService) ListAutoPaging(ctx context.Context, params *ListRiskPremiumsParams, opts ...RequestOption) iter.Seq2[RiskPremium, error] {
+	return listAll[RiskPremium](ctx, s.c, "/v1/risk_premiums", params, opts)
+}
+
+// Get: Ver una prima de riesgo
+//
+// Una determinación con las cifras con que se calculó.
+//
+// GET /v1/risk_premiums/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/get-risk-premium
+func (s *RiskPremiumsService) Get(ctx context.Context, id string, opts ...RequestOption) (*RiskPremium, error) {
+	out := new(RiskPremium)
+	if err := s.c.do(ctx, "GET", "/v1/risk_premiums/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Delete: Quitar una prima de riesgo
+//
+// Solo la más reciente de sus registros. Regresan a previous_premium, salvo que después les haya registrado otra. Las cuotas que ya registró no cambian.
+//
+// DELETE /v1/risk_premiums/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/delete-risk-premium
+func (s *RiskPremiumsService) Delete(ctx context.Context, id string, opts ...RequestOption) (*Deleted, error) {
+	out := new(Deleted)
+	if err := s.c.do(ctx, "DELETE", "/v1/risk_premiums/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// StandingJobsService: Nómina (client.StandingJobs).
+type StandingJobsService struct{ c *Client }
+
+// Create: Revisar un puesto (Ley Silla)
+//
+// Guarda la revisión de un puesto con las disposiciones de la STPS sobre el trabajo de pie (DOF 3 de diciembre de 2026), como «Nómina › Ley Silla › Revisar puesto» en la app: las respuestas del anexo único, dónde está el asiento, la jornada con sus descansos y lo que ya hizo. Cada puesto se revisa una vez para todas las sucursales, y aparte en la sucursal que lo necesite. Los descansos se guardan como los mande; pruébelos antes con POST /v1/standing_jobs/preview.
+//
+// POST /v1/standing_jobs
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/create-standing-job
+func (s *StandingJobsService) Create(ctx context.Context, params *CreateStandingJobParams, opts ...RequestOption) (*StandingJob, error) {
+	out := new(StandingJob)
+	if err := s.c.do(ctx, "POST", "/v1/standing_jobs", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// List: Listar puestos revisados (Ley Silla)
+//
+// Los puestos revisados del emisor, por nombre, con su resultado, sus descansos, cuántos empleados activos los tienen y qué falta en missing.
+//
+// GET /v1/standing_jobs
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/list-standing-jobs
+func (s *StandingJobsService) List(ctx context.Context, params *ListStandingJobsParams, opts ...RequestOption) (*Page[StandingJob], error) {
+	return list[StandingJob](ctx, s.c, "/v1/standing_jobs", params, "", opts)
+}
+
+// ListAutoPaging: Listar puestos revisados (Ley Silla), todos, página por página: for x, err := range …
+func (s *StandingJobsService) ListAutoPaging(ctx context.Context, params *ListStandingJobsParams, opts ...RequestOption) iter.Seq2[StandingJob, error] {
+	return listAll[StandingJob](ctx, s.c, "/v1/standing_jobs", params, opts)
+}
+
+// Positions: Ver los puestos sin revisar (Ley Silla)
+//
+// Los puestos de los empleados activos del emisor que ninguna revisión cubre, con cuántas personas los tienen, y cuántos empleados no tienen puesto en su expediente.
+//
+// GET /v1/standing_jobs/positions
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/list-standing-job-positions
+func (s *StandingJobsService) Positions(ctx context.Context, params *ListStandingJobPositionsParams, opts ...RequestOption) (*StandingJobPositions, error) {
+	out := new(StandingJobPositions)
+	if err := s.c.do(ctx, "GET", "/v1/standing_jobs/positions", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Preview: Probar las respuestas y los descansos sin guardar (Ley Silla)
+//
+// Con las respuestas dice el resultado del anexo único, o en next_question la pregunta que sigue, y las obligaciones con su fundamento. Si el puesto necesita descansos y manda workday, los propone: los menos posibles para que nadie pase más de interval_minutes de pie. Si manda breaks, los revisa: break_problems dice qué tramo pasa de 150 minutos o qué descanso dura menos de 10 (quinta, fr. III).
+//
+// POST /v1/standing_jobs/preview
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/preview-standing-job
+func (s *StandingJobsService) Preview(ctx context.Context, params *PreviewStandingJobParams, opts ...RequestOption) (*StandingJobPreview, error) {
+	out := new(StandingJobPreview)
+	if err := s.c.do(ctx, "POST", "/v1/standing_jobs/preview", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Get: Ver un puesto revisado (Ley Silla)
+//
+// Un puesto con sus respuestas, su resultado, sus descansos y lo que falta.
+//
+// GET /v1/standing_jobs/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/get-standing-job
+func (s *StandingJobsService) Get(ctx context.Context, id string, opts ...RequestOption) (*StandingJob, error) {
+	out := new(StandingJob)
+	if err := s.c.do(ctx, "GET", "/v1/standing_jobs/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Update: Cambiar un puesto revisado (Ley Silla)
+//
+// Cambia lo que mande; lo demás queda. workday y breaks se reemplazan completos. Si cambia una respuesta, se quitan las que ya no siguen en el diagrama del anexo único.
+//
+// POST /v1/standing_jobs/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/update-standing-job
+func (s *StandingJobsService) Update(ctx context.Context, id string, params *UpdateStandingJobParams, opts ...RequestOption) (*StandingJob, error) {
+	out := new(StandingJob)
+	if err := s.c.do(ctx, "POST", "/v1/standing_jobs/"+url.PathEscape(id), params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Delete: Borrar la revisión de un puesto (Ley Silla)
+//
+// Borra la revisión. Los empleados y su puesto no cambian.
+//
+// DELETE /v1/standing_jobs/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/delete-standing-job
+func (s *StandingJobsService) Delete(ctx context.Context, id string, opts ...RequestOption) (*Deleted, error) {
+	out := new(Deleted)
+	if err := s.c.do(ctx, "DELETE", "/v1/standing_jobs/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// EmployeeDocumentsService: Nómina (client.EmployeeDocuments).
+type EmployeeDocumentsService struct{ c *Client }
+
+// Create: Preparar un documento de un empleado
+//
+// Hace un borrador, como «Nómina › Documentos › Nuevo documento» en la app: un contrato, un anexo, un aviso, un convenio. Parte de text o de un texto guardado en template, y sus campos toman los datos de la nómina. missing_fields dice los que faltan. El empleado no lo ve hasta que lo envíe. Por la API nadie firma: cada parte lo hace en su propia sesión.
+//
+// POST /v1/employee_documents
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/create-employee-document
+func (s *EmployeeDocumentsService) Create(ctx context.Context, params *CreateEmployeeDocumentParams, opts ...RequestOption) (*EmployeeDocument, error) {
+	out := new(EmployeeDocument)
+	if err := s.c.do(ctx, "POST", "/v1/employee_documents", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// List: Listar documentos de los empleados
+//
+// Los documentos y archivos del expediente, los más recientes primero y sin su texto: para leerlo, pida cada uno.
+//
+// GET /v1/employee_documents
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/list-employee-documents
+func (s *EmployeeDocumentsService) List(ctx context.Context, params *ListEmployeeDocumentsParams, opts ...RequestOption) (*Page[EmployeeDocument], error) {
+	return list[EmployeeDocument](ctx, s.c, "/v1/employee_documents", params, "", opts)
+}
+
+// ListAutoPaging: Listar documentos de los empleados, todos, página por página: for x, err := range …
+func (s *EmployeeDocumentsService) ListAutoPaging(ctx context.Context, params *ListEmployeeDocumentsParams, opts ...RequestOption) iter.Seq2[EmployeeDocument, error] {
+	return listAll[EmployeeDocument](ctx, s.c, "/v1/employee_documents", params, opts)
+}
+
+// Upload: Subir un archivo al expediente
+//
+// Guarda un archivo del empleado, como su identificación, o un documento que ya se firmó en papel. Uno en papel queda con el estado paper, nunca como firmado en Fiscalisto.
+//
+// POST /v1/employee_documents/upload
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/upload-employee-document
+func (s *EmployeeDocumentsService) Upload(ctx context.Context, params *UploadEmployeeDocumentParams, opts ...RequestOption) (*EmployeeDocument, error) {
+	out := new(EmployeeDocument)
+	if err := s.c.do(ctx, "POST", "/v1/employee_documents/upload", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// GetRequiredFiles: Ver qué archivos faltan de cada empleado
+//
+// Los archivos que pide a todos y, por empleado, cuáles faltan, el estado de su contrato y cuántos documentos esperan una firma.
+//
+// GET /v1/employee_documents/required_files
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/get-employee-required-files
+func (s *EmployeeDocumentsService) GetRequiredFiles(ctx context.Context, params *GetEmployeeRequiredFilesParams, opts ...RequestOption) (*EmployeeRequiredFiles, error) {
+	out := new(EmployeeRequiredFiles)
+	if err := s.c.do(ctx, "GET", "/v1/employee_documents/required_files", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// UpdateRequiredFiles: Elegir qué archivos pide a los empleados
+//
+// Reemplaza la lista de archivos que pide a todos los empleados del emisor. Los que ya tiene no se borran.
+//
+// POST /v1/employee_documents/required_files
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/update-employee-required-files
+func (s *EmployeeDocumentsService) UpdateRequiredFiles(ctx context.Context, params *UpdateEmployeeRequiredFilesParams, opts ...RequestOption) (*EmployeeRequiredFiles, error) {
+	out := new(EmployeeRequiredFiles)
+	if err := s.c.do(ctx, "POST", "/v1/employee_documents/required_files", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Get: Ver un documento de un empleado
+//
+// El documento con su texto, quién lo firmó y cuándo. Mientras es borrador, el texto lleva los datos de hoy.
+//
+// GET /v1/employee_documents/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/get-employee-document
+func (s *EmployeeDocumentsService) Get(ctx context.Context, id string, opts ...RequestOption) (*EmployeeDocument, error) {
+	out := new(EmployeeDocument)
+	if err := s.c.do(ctx, "GET", "/v1/employee_documents/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Update: Cambiar un borrador
+//
+// Cambia lo que mande; lo demás queda. Solo mientras es borrador: lo enviado no cambia. Para corregirlo, retírelo y haga otro con replaces.
+//
+// POST /v1/employee_documents/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/update-employee-document
+func (s *EmployeeDocumentsService) Update(ctx context.Context, id string, params *UpdateEmployeeDocumentParams, opts ...RequestOption) (*EmployeeDocument, error) {
+	out := new(EmployeeDocument)
+	if err := s.c.do(ctx, "POST", "/v1/employee_documents/"+url.PathEscape(id), params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Delete: Borrar un borrador o un archivo
+//
+// Borra un borrador o un archivo del expediente. Lo que se envió, o se firmó en papel, se retira en lugar de borrarse.
+//
+// DELETE /v1/employee_documents/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/delete-employee-document
+func (s *EmployeeDocumentsService) Delete(ctx context.Context, id string, opts ...RequestOption) (*Deleted, error) {
+	out := new(Deleted)
+	if err := s.c.do(ctx, "DELETE", "/v1/employee_documents/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Send: Enviar un documento a firmar
+//
+// Fija el texto y lo manda a «Mi nómina», donde el empleado lo lee y lo firma. Mande el content_hash del borrador que revisó: si cambió, no se envía. No se envía con datos por llenar ni sin el nombre de quien firma por la empresa.
+//
+// POST /v1/employee_documents/{id}/send
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/send-employee-document
+func (s *EmployeeDocumentsService) Send(ctx context.Context, id string, params *SendEmployeeDocumentParams, opts ...RequestOption) (*EmployeeDocument, error) {
+	out := new(EmployeeDocument)
+	if err := s.c.do(ctx, "POST", "/v1/employee_documents/"+url.PathEscape(id)+"/send", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Withdraw: Retirar un documento
+//
+// Retira un documento al que le falta una firma, o uno en papel, con su motivo. Ya no se puede firmar y queda en la historia. Uno firmado por todos no se retira: haga otro que lo reemplace.
+//
+// POST /v1/employee_documents/{id}/withdraw
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/withdraw-employee-document
+func (s *EmployeeDocumentsService) Withdraw(ctx context.Context, id string, params *WithdrawEmployeeDocumentParams, opts ...RequestOption) (*EmployeeDocument, error) {
+	out := new(EmployeeDocument)
+	if err := s.c.do(ctx, "POST", "/v1/employee_documents/"+url.PathEscape(id)+"/withdraw", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Download: Descargar un documento
+//
+// El PDF con las firmas y la huella del texto, el mismo que descarga el empleado. De un archivo subido, ese archivo.
+//
+// GET /v1/employee_documents/{id}/file
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/download-employee-document
+func (s *EmployeeDocumentsService) Download(ctx context.Context, id string, opts ...RequestOption) (string, error) {
+	b, err := s.c.raw(ctx, "GET", "/v1/employee_documents/"+url.PathEscape(id)+"/file", nil, nil, false, opts)
+	return string(b), err
+}
+
+// EmployeeDocumentTemplatesService: Nómina (client.EmployeeDocumentTemplates).
+type EmployeeDocumentTemplatesService struct{ c *Client }
+
+// Create: Guardar un texto para documentos
+//
+// Guarda un texto de su empresa para hacer documentos con él. Sus campos, como {{empleado}}, se llenan con los datos de cada empleado.
+//
+// POST /v1/employee_document_templates
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/create-employee-document-template
+func (s *EmployeeDocumentTemplatesService) Create(ctx context.Context, params *CreateEmployeeDocumentTemplateParams, opts ...RequestOption) (*EmployeeDocumentTemplate, error) {
+	out := new(EmployeeDocumentTemplate)
+	if err := s.c.do(ctx, "POST", "/v1/employee_document_templates", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// List: Listar los textos para documentos
+//
+// Los textos que guardó para hacer documentos, por nombre.
+//
+// GET /v1/employee_document_templates
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/list-employee-document-templates
+func (s *EmployeeDocumentTemplatesService) List(ctx context.Context, params *ListEmployeeDocumentTemplatesParams, opts ...RequestOption) (*Page[EmployeeDocumentTemplate], error) {
+	return list[EmployeeDocumentTemplate](ctx, s.c, "/v1/employee_document_templates", params, "", opts)
+}
+
+// ListAutoPaging: Listar los textos para documentos, todos, página por página: for x, err := range …
+func (s *EmployeeDocumentTemplatesService) ListAutoPaging(ctx context.Context, params *ListEmployeeDocumentTemplatesParams, opts ...RequestOption) iter.Seq2[EmployeeDocumentTemplate, error] {
+	return listAll[EmployeeDocumentTemplate](ctx, s.c, "/v1/employee_document_templates", params, opts)
+}
+
+// Get: Ver un texto para documentos
+//
+// Un texto con sus campos entre llaves.
+//
+// GET /v1/employee_document_templates/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/get-employee-document-template
+func (s *EmployeeDocumentTemplatesService) Get(ctx context.Context, id string, opts ...RequestOption) (*EmployeeDocumentTemplate, error) {
+	out := new(EmployeeDocumentTemplate)
+	if err := s.c.do(ctx, "GET", "/v1/employee_document_templates/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Update: Cambiar un texto para documentos
+//
+// Cambia lo que mande. Los documentos ya hechos con él quedan como están.
+//
+// POST /v1/employee_document_templates/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/update-employee-document-template
+func (s *EmployeeDocumentTemplatesService) Update(ctx context.Context, id string, params *UpdateEmployeeDocumentTemplateParams, opts ...RequestOption) (*EmployeeDocumentTemplate, error) {
+	out := new(EmployeeDocumentTemplate)
+	if err := s.c.do(ctx, "POST", "/v1/employee_document_templates/"+url.PathEscape(id), params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Delete: Borrar un texto para documentos
+//
+// Lo quita de la lista. Los documentos hechos con él quedan como están.
+//
+// DELETE /v1/employee_document_templates/{id}
+//
+// https://fiscalisto.com/docs/api/referencia/nomina/delete-employee-document-template
+func (s *EmployeeDocumentTemplatesService) Delete(ctx context.Context, id string, opts ...RequestOption) (*Deleted, error) {
+	out := new(Deleted)
+	if err := s.c.do(ctx, "DELETE", "/v1/employee_document_templates/"+url.PathEscape(id), nil, nil, false, out, opts); err != nil {
 		return nil, err
 	}
 	return out, nil

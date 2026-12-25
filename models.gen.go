@@ -7091,6 +7091,48 @@ type CreateEmployeeDeductionParams struct {
 	Extraordinary *bool `json:"extraordinary,omitempty"`
 }
 
+// CreateEmployeeDocumentParams: los campos de «Preparar un documento de un empleado».
+type CreateEmployeeDocumentParams struct {
+	// El empleado (emp_…).
+	Employee string `json:"employee"`
+	// Qué documento es. La renuncia no está: la escribe el trabajador en «Mi nómina».
+	//
+	// Valores: contrato, anexo, teletrabajo, aviso, convenio, rescision, constancia, otro.
+	Kind string `json:"kind"`
+	// El título del documento. null u omitido: el nombre de su tipo.
+	Title *string `json:"title,omitempty"`
+	// El texto, en Markdown sencillo: títulos con «## », listas con «- » o «1. » y **negritas**. Los campos entre llaves, como {{empleado}}, {{puesto}} o {{salario_diario}}, toman el dato de la nómina.
+	Text *string `json:"text,omitempty"`
+	// El nombre completo de quien firma por la empresa. Hace falta para enviarlo.
+	Representative *string `json:"representative,omitempty"`
+	// Quién firma, solo en aviso y otro: employee, employer o los dos (por omisión). Los demás tipos ya lo tienen definido.
+	Signers []string `json:"signers,omitempty"`
+	// Cuándo se firma o se expide (AAAA-MM-DD). Por omisión, hoy.
+	DatedOn *string `json:"dated_on,omitempty"`
+	// Hasta cuándo vale (AAAA-MM-DD), o null.
+	ExpiresOn *string `json:"expires_on,omitempty"`
+	// Una nota para su equipo. El empleado no la ve.
+	Note *string `json:"note,omitempty"`
+	// Un texto guardado (edt_…) para empezar, en lugar de text. Debe ser del mismo tipo.
+	Template *string `json:"template,omitempty"`
+	// El documento (edo_…) del mismo empleado que este reemplaza.
+	Replaces *string `json:"replaces,omitempty"`
+}
+
+// CreateEmployeeDocumentTemplateParams: los campos de «Guardar un texto para documentos».
+type CreateEmployeeDocumentTemplateParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Para qué documento es.
+	//
+	// Valores: contrato, anexo, teletrabajo, aviso, convenio, rescision, constancia, otro.
+	Kind string `json:"kind"`
+	// Cómo se llama en su lista de textos.
+	Name string `json:"name"`
+	// El texto, en Markdown sencillo: títulos con «## », listas con «- » o «1. » y **negritas**. Los campos entre llaves, como {{empleado}}, {{puesto}} o {{salario_diario}}, toman el dato de la nómina.
+	Text string `json:"text"`
+}
+
 // CreateEmployeeImportParams: los campos de «Importar empleados».
 type CreateEmployeeImportParams struct {
 	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
@@ -7501,12 +7543,24 @@ type CreateExtraordinaryPayrollReceiptParams struct {
 	VacationDaysOwed *float64 `json:"vacation_days_owed,omitempty"`
 	// aguinaldo y finiquito: lo que el empleado gana en comisiones por día, en promedio del último año (LFT art. 289); se suma a su salario diario en todo el cálculo. Por omisión, el promedio de las comisiones (028) de sus recibos timbrados; 0 las deja fuera.
 	DailyCommissions *float64 `json:"daily_commissions,omitempty"`
+	// finiquito: lo que se descuenta de los préstamos y anticipos que debe. Sin loans no se descuenta nada. Entre todos, hasta un mes de salario (LFT art. 110 fr. I) y sin pasar del neto; no se permite a quien gana el salario mínimo (art. 97) ni con exit_reason death.
+	Loans []CreateExtraordinaryPayrollReceiptParamsLoan `json:"loans,omitempty"`
+	// finiquito con loans: true si el empleado está de acuerdo con el descuento (LFT art. 110 fr. I). Obligatorio para timbrar, no para calcular.
+	LoansAgreed *bool `json:"loans_agreed,omitempty"`
 	// true para mandar el PDF y el XML por correo al timbrar, con el diseño de Fiscalisto. Por omisión no se envía. A un cliente con «Enviar al timbrar: Nunca» no se le envía aunque sea true: warnings lo dice y POST /v1/invoices/{id}/send sí se la manda.
 	SendEmail *bool `json:"send_email,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
 	Metadata map[string]string `json:"metadata,omitempty"`
 	// El confirmation_token de POST /v1/payroll_receipts/extraordinary/preview: timbra solo si el recibo calculado ahora es el que revisó (si no, 409 payroll_calculation_changed).
 	ConfirmationToken *string `json:"confirmation_token,omitempty"`
+}
+
+// CreateExtraordinaryPayrollReceiptParamsLoan: CreateExtraordinaryPayrollReceiptParamsLoan.
+type CreateExtraordinaryPayrollReceiptParamsLoan struct {
+	// El préstamo o anticipo (edd_…, kind prestamo o anticipo en GET /v1/employee_deductions).
+	Deduction string `json:"deduction"`
+	// Lo que se le descuenta en este finiquito, en pesos.
+	Amount float64 `json:"amount"`
 }
 
 // CreateFixedAssetParams: los campos de «Agregar un activo fijo sin factura».
@@ -10537,6 +10591,76 @@ type CreateReviewObjectiveParams struct {
 	Note *string `json:"note,omitempty"`
 }
 
+// CreateRiskCaseParams: los campos de «Registrar un riesgo de trabajo».
+type CreateRiskCaseParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+	// El empleado que lo tuvo (emp_…). De él salen el nombre, el NSS, la CURP y el registro patronal que no mande. Sin él, mande worker_name.
+	Employee *string `json:"employee,omitempty"`
+	// El nombre de quien lo tuvo, si no es un empleado de Nómina.
+	WorkerName *string `json:"worker_name,omitempty"`
+	// Su NSS. Por omisión, el del empleado.
+	SocialSecurityNumber *string `json:"social_security_number,omitempty"`
+	// Su CURP. Por omisión, la del empleado.
+	CURP *string `json:"curp,omitempty"`
+	// El registro patronal donde ocurrió, de los del emisor. Por omisión, el del empleado o el principal.
+	EmployerRegistration *string `json:"employer_registration,omitempty"`
+	// accidente (accidente de trabajo), enfermedad (enfermedad de trabajo) o trayecto (accidente entre su casa y el trabajo, que no cuenta para la prima: LSS art. 72).
+	//
+	// Valores: accidente, enfermedad, trayecto.
+	Kind string `json:"kind"`
+	// caso (uno nuevo, por omisión), recaida (solo sus días subsidiados) o revision (solo lo que aumentó el porcentaje de incapacidad permanente). RACERF art. 37.
+	//
+	// Valores: caso, recaida, revision.
+	Stage *string `json:"stage,omitempty"`
+	// Cuándo ocurrió (AAAA-MM-DD).
+	OccurredOn string `json:"occurred_on"`
+	// Cuándo terminó: el alta, el dictamen de incapacidad permanente o la defunción. null mientras siga abierto. El caso cuenta en el año en que termina.
+	EndedOn *string `json:"ended_on,omitempty"`
+	// Días subsidiados por incapacidad temporal, de sus certificados. Por omisión 0.
+	SubsidizedDays *int64 `json:"subsidized_days,omitempty"`
+	// Incapacidad permanente del dictamen del IMSS, en por ciento, de 0 a 100: 15 es 15%. Por omisión 0.
+	PermanentDisabilityPercent *float64 `json:"permanent_disability_percent,omitempty"`
+	// true si la persona falleció por este riesgo.
+	Death *bool `json:"death,omitempty"`
+	// El folio del IMSS.
+	Folio *string `json:"folio,omitempty"`
+	// Una nota.
+	Note *string `json:"note,omitempty"`
+}
+
+// CreateRiskPremiumParams: los campos de «Guardar la prima de riesgo del año».
+type CreateRiskPremiumParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+	// El año que se revisa, de enero a diciembre. Su prima rige desde el 1 de marzo del siguiente.
+	Year int64 `json:"year"`
+	// El registro patronal. Los que tiene en un mismo municipio, o en la Ciudad de México, van juntos; los de otro municipio, aparte (RACERF art. 32 fr. VIII).
+	EmployerRegistrations []string `json:"employer_registrations"`
+	// siniestralidad (por omisión: la fórmula del art. 72 de la LSS) o media (la prima media de su clase, solo con menos de 10 trabajadores).
+	//
+	// Valores: siniestralidad, media.
+	Method *string `json:"method,omitempty"`
+	// Con media: la clase de riesgo de su actividad, de 1 (clase I) a 5 (clase V).
+	RiskClass *int64 `json:"risk_class,omitempty"`
+	// true si la STPS acreditó su sistema de administración y seguridad en el trabajo: el factor de prima es 2.2 en vez de 2.3 (RACERF art. 39).
+	AccreditedSafetySystem *bool `json:"accredited_safety_system,omitempty"`
+	// Días subsidiados del año. Por omisión, los de los casos que terminaron en él.
+	SubsidizedDays *int64 `json:"subsidized_days,omitempty"`
+	// Suma de las incapacidades permanentes del año, en por ciento: 15 es 15%, y dos de 60% suman 120. Por omisión, la de los casos.
+	PermanentDisabilityPercent *float64 `json:"permanent_disability_percent,omitempty"`
+	// Defunciones del año por riesgos de trabajo. Por omisión, las de los casos.
+	Deaths *int64 `json:"deaths,omitempty"`
+	// Días cotizados en el año por todos los trabajadores, como los da el SUA. Por omisión, los de los recibos de nómina timbrados.
+	InsuredDays *float64 `json:"insured_days,omitempty"`
+	// La prima que paga hasta febrero, como fracción: 0.0054355 es 0.54355%. Por omisión, la registrada. La nueva no puede subir ni bajar más de 0.01, un punto (LSS art. 74).
+	PreviousPremium *float64 `json:"previous_premium,omitempty"`
+	// El día en que presentó la determinación al IMSS, en IDSE o SUA. null u omitido si falta presentarla.
+	FiledOn *string `json:"filed_on,omitempty"`
+	// El folio del acuse del IMSS.
+	Folio *string `json:"folio,omitempty"`
+}
+
 // CreateRoleParams: los campos de «Crear un rol».
 type CreateRoleParams struct {
 	// El emisor (iss_…) de la empresa. Por omisión, su único emisor.
@@ -11281,6 +11405,64 @@ type CreateShareMovementParams struct {
 	Meeting *string `json:"meeting,omitempty"`
 	// Una nota suya.
 	Note *string `json:"note,omitempty"`
+}
+
+// CreateStandingJobParams: los campos de «Revisar un puesto (Ley Silla)».
+type CreateStandingJobParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+	// El puesto, como en los empleados. Mayúsculas y acentos no distinguen un puesto de otro.
+	Position string `json:"position"`
+	// La sucursal (brn_…), si ahí el puesto se revisa aparte. null u omitido: todas.
+	Branch *string `json:"branch,omitempty"`
+	// Primera pregunta del anexo único: si quienes tienen el puesto trabajan de pie. Con false, las disposiciones no aplican al puesto. null mientras no se conteste.
+	WorksStanding *bool `json:"works_standing,omitempty"`
+	// Segunda pregunta: si pueden hacer sus actividades sentados.
+	CanSit *bool `json:"can_sit,omitempty"`
+	// Con can_sit true: si hay espacio en su puesto de trabajo para un asiento o silla con respaldo.
+	SeatAtPost *bool `json:"seat_at_post,omitempty"`
+	// Si no pueden sentarse o no hay espacio en el puesto: si lo hay cerca. Con false se determina un lugar alejado, dentro de las mismas instalaciones.
+	SeatNearby *bool `json:"seat_nearby,omitempty"`
+	// true si es un grupo que trabaja de pie permanentemente en un área común: descansa por turnos (quinta, fr. II b)).
+	Group *bool `json:"group,omitempty"`
+	// Dónde está el asiento o silla con respaldo, en sus palabras.
+	SeatPlace *string `json:"seat_place,omitempty"`
+	// La jornada. La comida cuenta como descanso y al terminar el tiempo empieza de nuevo (quinta, fr. V).
+	Workday *CreateStandingJobParamsWorkday `json:"workday,omitempty"`
+	// Los descansos de la jornada, hasta 24. Se guardan como los mande: si no cumplen, break_problems dice por qué.
+	Breaks []CreateStandingJobParamsBreak `json:"breaks,omitempty"`
+	// El día en que acordó con las personas trabajadoras el lugar y los descansos (anexo único), o null.
+	AgreedOn *string `json:"agreed_on,omitempty"`
+	// El día en que les informó los riesgos y las medidas de prevención (quinta, fr. IX), o null.
+	InformedOn *string `json:"informed_on,omitempty"`
+	// true si el área de los asientos está señalizada (quinta, fr. X).
+	Signaled *bool `json:"signaled,omitempty"`
+	// true si las medidas ya están en el Reglamento Interior de Trabajo (quinta, fr. IV).
+	InWorkRules *bool `json:"in_work_rules,omitempty"`
+	// true si ya están en el diagnóstico de la NOM-030-STPS-2009 (quinta, fr. IV).
+	InSafetyDiagnosis *bool `json:"in_safety_diagnosis,omitempty"`
+	// Las características del puesto: espacio, tipo de piso, tiempo de pie, calzado (quinta, fr. VI).
+	Note *string `json:"note,omitempty"`
+}
+
+// CreateStandingJobParamsBreak: CreateStandingJobParamsBreak.
+type CreateStandingJobParamsBreak struct {
+	// La hora en que se sientan (HH:MM).
+	Start string `json:"start"`
+	// Cuántos minutos, sin el traslado. La norma pide 10 o más (quinta, fr. III y VIII).
+	Minutes int64 `json:"minutes"`
+}
+
+// CreateStandingJobParamsWorkday: CreateStandingJobParamsWorkday.
+type CreateStandingJobParamsWorkday struct {
+	// La entrada (HH:MM).
+	Start string `json:"start"`
+	// La salida (HH:MM), con las horas extra. Si es a la misma hora de la entrada o antes, es del día siguiente.
+	End string `json:"end"`
+	// Cuándo empieza la comida (HH:MM). Va con meal_end.
+	MealStart *string `json:"meal_start,omitempty"`
+	// Cuándo termina la comida (HH:MM).
+	MealEnd *string `json:"meal_end,omitempty"`
 }
 
 // CreateStockAdjustmentParams: los campos de «Ajustar existencias».
@@ -12969,6 +13151,12 @@ type DiotLineReturns struct {
 	Vat float64 `json:"vat"`
 }
 
+// DisableSettlementConnectionParams: los campos de «Apagar una conexión automática».
+type DisableSettlementConnectionParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+}
+
 // DismissPendingItemParams: los campos de «Esconder un pendiente».
 type DismissPendingItemParams struct {
 	// El emisor (iss_…). Por omisión, su único emisor.
@@ -13171,6 +13359,56 @@ type Employee struct {
 	CreatedAt string `json:"created_at"`
 }
 
+// EmployeeContractData: Lo que el contrato debe decir (LFT art. 25) y la nómina no guarda, de un empleado.
+type EmployeeContractData struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El empleado (emp_…).
+	Employee StringOr[Employee] `json:"employee"`
+	// Su nacionalidad.
+	Nationality *string `json:"nationality,omitempty"`
+	// Su estado civil.
+	MaritalStatus *string `json:"marital_status,omitempty"`
+	// Su domicilio.
+	Address *string `json:"address,omitempty"`
+	// Su número de teléfono.
+	Phone *string `json:"phone,omitempty"`
+	// Los servicios que presta.
+	Duties *string `json:"duties,omitempty"`
+	// Dónde trabaja.
+	WorkPlace *string `json:"work_place,omitempty"`
+	// Su horario, en palabras.
+	Schedule *string `json:"schedule,omitempty"`
+	// Sus horas a la semana.
+	WeeklyHours *float64 `json:"weekly_hours,omitempty"`
+	// Sus días de descanso.
+	RestDays *string `json:"rest_days,omitempty"`
+	// Dónde se le paga.
+	PayPlace *string `json:"pay_place,omitempty"`
+	// Qué día se le paga.
+	PayDay *string `json:"pay_day,omitempty"`
+	// Sus beneficiarios (arts. 25, fr. X, y 501).
+	Beneficiaries []EmployeeContractDataBeneficiary `json:"beneficiaries"`
+	// A quién llamar en una emergencia, o null.
+	EmergencyName *string `json:"emergency_name,omitempty"`
+	// El teléfono de esa persona, o null.
+	EmergencyPhone *string `json:"emergency_phone,omitempty"`
+	// Un aviso si los porcentajes de los beneficiarios no suman 100, o null. Se guardan como los mande.
+	Warning *string `json:"warning,omitempty"`
+}
+
+// EmployeeContractDataBeneficiary: EmployeeContractDataBeneficiary.
+type EmployeeContractDataBeneficiary struct {
+	// El nombre del beneficiario.
+	Name string `json:"name"`
+	// El parentesco, o null.
+	Relation *string `json:"relation,omitempty"`
+	// Su porcentaje, de 0 a 100.
+	SharePercent float64 `json:"share_percent"`
+}
+
 // EmployeeDeduction: Un descuento que se repite en cada recibo ordinario de un empleado: Infonavit, Fonacot, pensión alimenticia, préstamo, caja de ahorro o cuota sindical. Cada recibo lo toma con los límites de la Ley Federal del Trabajo.
 type EmployeeDeduction struct {
 	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
@@ -13223,6 +13461,162 @@ type EmployeeDeductionList struct {
 	HasMore bool `json:"has_more"`
 	// La ruta de esta lista.
 	URL string `json:"url"`
+}
+
+// EmployeeDocument: Un documento o archivo del expediente de un empleado. Como Nómina › Documentos en la app.
+type EmployeeDocument struct {
+	// El documento (edo_…).
+	ID string `json:"id"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// El empleado (emp_…).
+	Employee StringOr[Employee] `json:"employee"`
+	// El nombre del empleado.
+	EmployeeName string `json:"employee_name"`
+	// Qué es: un documento que se firma (contrato, anexo, teletrabajo, aviso, convenio, rescision, constancia, otro, renuncia) o un archivo del expediente (identificacion, curp, domicilio…).
+	//
+	// Valores: contrato, anexo, teletrabajo, aviso, convenio, rescision, constancia, otro, renuncia, identificacion, curp, constancia_fiscal, nss, domicilio, acta, cuenta, infonavit, estudios, licencia, medico, alta_imss, acuse_rescision, convenio_ratificado, aviso_pension, otro_archivo.
+	Kind string `json:"kind"`
+	// El título.
+	Title string `json:"title"`
+	// draft: borrador. sent: enviado, falta una firma. signed: firmado por todos. paper: firmado en papel. file: archivo del expediente. void: retirado.
+	//
+	// Valores: draft, sent, signed, paper, file, void.
+	Status string `json:"status"`
+	// Lo que dice, con los datos ya puestos. null en las listas y en los archivos subidos.
+	Text *string `json:"text,omitempty"`
+	// En un borrador, el texto con sus campos entre llaves; si no, null.
+	TemplateText *string `json:"template_text,omitempty"`
+	// Los campos del borrador que no tienen dato. Con alguno no se envía.
+	MissingFields []string `json:"missing_fields"`
+	// La huella SHA-256 de lo que dice. La que se manda para enviarlo, y la que lleva cada firma y el PDF.
+	ContentHash *string `json:"content_hash,omitempty"`
+	// Quién lo firma. Vacío en los archivos.
+	Signers []EmployeeDocumentSigner `json:"signers"`
+	// true si es un archivo subido.
+	HasFile bool `json:"has_file"`
+	// Su fecha (AAAA-MM-DD). En una renuncia, el último día de trabajo.
+	DatedOn *string `json:"dated_on,omitempty"`
+	// Hasta cuándo vale, o null.
+	ExpiresOn *string `json:"expires_on,omitempty"`
+	// La nota para su equipo.
+	Note *string `json:"note,omitempty"`
+	// El documento (edo_…) que reemplaza, o null.
+	Replaces *string `json:"replaces,omitempty"`
+	// Cuándo se envió, o null.
+	SentAt *string `json:"sent_at,omitempty"`
+	// Cuándo quedó firmado por todos o se subió el de papel, o null.
+	CompletedAt *string `json:"completed_at,omitempty"`
+	// Cuándo se retiró, o null.
+	WithdrawnAt *string `json:"withdrawn_at,omitempty"`
+	// Por qué se retiró, o null.
+	WithdrawnReason *string `json:"withdrawn_reason,omitempty"`
+	// Cuándo se creó, ISO 8601 con la hora de la Ciudad de México (-06:00).
+	CreatedAt *string `json:"created_at,omitempty"`
+	// Cuándo cambió por última vez, ISO 8601 (-06:00).
+	UpdatedAt *string `json:"updated_at,omitempty"`
+}
+
+// EmployeeDocumentList: Una página de la lista.
+type EmployeeDocumentList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []EmployeeDocument `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// EmployeeDocumentSigner: EmployeeDocumentSigner.
+type EmployeeDocumentSigner struct {
+	// employee: el empleado. employer: la empresa.
+	//
+	// Valores: employee, employer.
+	Party string `json:"party"`
+	// El nombre impreso bajo su línea, o null si falta.
+	Name *string `json:"name,omitempty"`
+	// El nombre que escribió al firmar, o null si no ha firmado.
+	SignedName *string `json:"signed_name,omitempty"`
+	// Cuándo firmó, o null si no ha firmado.
+	SignedAt *string `json:"signed_at,omitempty"`
+}
+
+// EmployeeDocumentTemplate: Un texto de la empresa para hacer documentos de sus empleados.
+type EmployeeDocumentTemplate struct {
+	// El texto (edt_…).
+	ID string `json:"id"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// Para qué documento es.
+	//
+	// Valores: contrato, anexo, teletrabajo, aviso, convenio, rescision, constancia, otro.
+	Kind string `json:"kind"`
+	// Cómo se llama.
+	Name string `json:"name"`
+	// El texto con sus campos entre llaves.
+	Text string `json:"text"`
+	// Cuándo cambió por última vez, ISO 8601 (-06:00).
+	UpdatedAt *string `json:"updated_at,omitempty"`
+}
+
+// EmployeeDocumentTemplateList: Una página de la lista.
+type EmployeeDocumentTemplateList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []EmployeeDocumentTemplate `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// EmployeeExitSteps: Lo que falta de la salida de un empleado, con el plazo de cada paso.
+type EmployeeExitSteps struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El empleado (emp_…).
+	Employee StringOr[Employee] `json:"employee"`
+	// Su último día trabajado, o null si sigue activo.
+	EndDate *string `json:"end_date,omitempty"`
+	// El plazo más próximo de lo que falta (AAAA-MM-DD), o null.
+	NextDueDate *string `json:"next_due_date,omitempty"`
+	// Los pasos de su salida, primero los que tienen plazo.
+	Steps []EmployeeExitStepsStep `json:"steps"`
+}
+
+// EmployeeExitStepsStep: EmployeeExitStepsStep.
+type EmployeeExitStepsStep struct {
+	// rescision: entregar el aviso (LFT art. 47). constancia: darle su constancia de servicios (art. 132, fr. VIII). pension: avisar al juzgado de la pensión alimenticia (art. 110, fr. V). baja_imss: presentar la baja (LSS art. 15, fr. I). finiquito: timbrarlo. renuncia: guardarla. convenio: ratificarlo (LFT art. 33).
+	//
+	// Valores: rescision, constancia, pension, baja_imss, finiquito, renuncia, convenio.
+	Type string `json:"type"`
+	// done: existe su prueba. pending: falta. late: falta y pasó su último día.
+	//
+	// Valores: done, pending, late.
+	Status string `json:"status"`
+	// Qué hay que hacer.
+	Title string `json:"title"`
+	// Cómo se cumple, en una explicación.
+	Detail string `json:"detail"`
+	// El artículo que lo pide, o null si ninguno lo pide.
+	Law *string `json:"law,omitempty"`
+	// Su último día (AAAA-MM-DD), o null si la ley no pone plazo.
+	DueDate *string `json:"due_date,omitempty"`
+	// El documento (edo_…) que lo prueba o el que falta terminar.
+	Document *string `json:"document,omitempty"`
 }
 
 // EmployeeImport: Una importación de empleados: qué pasó con cada uno.
@@ -13293,6 +13687,8 @@ type EmployeeNoticeSettings struct {
 	Survey bool `json:"survey"`
 	// Avisar cuando se abre un ciclo de Desempeño con evaluaciones que le toca hacer.
 	Review bool `json:"review"`
+	// Avisar cuando se le envía un documento para firmar.
+	Document bool `json:"document"`
 	// Los días después de timbrarse en que se le recuerda, una vez, firmar un recibo sin firmar; 0: nunca.
 	SignReminderDays int64 `json:"sign_reminder_days"`
 	// A quien no activó los avisos en su celular le llega el mismo aviso a su correo.
@@ -13329,9 +13725,9 @@ type EmployeePortal struct {
 
 // EmployeePortalNotice: EmployeePortalNotice.
 type EmployeePortalNotice struct {
-	// receipt: recibo nuevo; receipt_canceled: se canceló uno; vacation_approved / vacation_rejected: la respuesta a sus vacaciones; sign_reminder: tiene un recibo por firmar; survey: tiene una encuesta de clima laboral por contestar; review: tiene evaluaciones de desempeño por hacer.
+	// receipt: recibo nuevo; receipt_canceled: se canceló uno; vacation_approved / vacation_rejected: la respuesta a sus vacaciones; sign_reminder: tiene un recibo por firmar; survey: tiene una encuesta de clima laboral por contestar; review: tiene evaluaciones de desempeño por hacer; document: tiene un documento por firmar.
 	//
-	// Valores: receipt, receipt_canceled, vacation_approved, vacation_rejected, sign_reminder, survey, review.
+	// Valores: receipt, receipt_canceled, vacation_approved, vacation_rejected, sign_reminder, survey, review, document.
 	Kind string `json:"kind"`
 	// Cómo le llegó: push (a su celular), email (a su correo), off (usted o el empleado apagó ese aviso), none (no tiene avisos ni correo), skipped (ya no aplicaba: lo firmó, se canceló o se lo mandamos con el recibo), stale (no salió en 7 días); null mientras está por salir (por ejemplo, de noche).
 	//
@@ -13387,6 +13783,36 @@ type EmployeeRaiseEmployee struct {
 	IntegratedDailySalary float64 `json:"integrated_daily_salary"`
 	// Por qué no puede recibir el aumento, o null.
 	Error *string `json:"error,omitempty"`
+}
+
+// EmployeeRequiredFiles: Los archivos que la empresa pide y lo que falta de cada empleado.
+type EmployeeRequiredFiles struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// Los archivos que se piden a cada empleado.
+	Kinds []string `json:"kinds"`
+	// Los empleados del emisor, también los que ya salieron.
+	Employees []EmployeeRequiredFilesEmployee `json:"employees"`
+}
+
+// EmployeeRequiredFilesEmployee: EmployeeRequiredFilesEmployee.
+type EmployeeRequiredFilesEmployee struct {
+	// El empleado (emp_…).
+	Employee StringOr[Employee] `json:"employee"`
+	// Su nombre.
+	Name string `json:"name"`
+	// El estado de su contrato, o null si no tiene ninguno en Fiscalisto.
+	//
+	// Valores: draft, sent, signed, paper.
+	Contract *string `json:"contract,omitempty"`
+	// Cuántos documentos suyos esperan una firma.
+	WaitingSignature int64 `json:"waiting_signature"`
+	// Los archivos que faltan de los que se piden.
+	Missing []string `json:"missing"`
 }
 
 // EmployeeTraining: La capacitación de un empleado.
@@ -13511,6 +13937,14 @@ type EmployeeVacationsYear struct {
 	//
 	// Valores: taken, pending, late, prescribed.
 	Status string `json:"status"`
+}
+
+// EnableSettlementConnectionParams: los campos de «Encender una conexión automática».
+type EnableSettlementConnectionParams struct {
+	// Emisor (iss_…). Si la llave tiene un solo emisor o la cuenta tiene uno solo, puede omitirse.
+	Issuer *string `json:"issuer,omitempty"`
+	// Desde qué día traer los depósitos (AAAA-MM-DD), hasta 5 años atrás. Los que ya estaban no se repiten.
+	Since string `json:"since"`
 }
 
 // EntryTemplate: Una póliza modelo: las cuentas de una póliza que se captura seguido (una compra, una renta) con el porcentaje del total o el importe fijo de cada renglón, para hacerla otra vez con otro total.
@@ -14441,6 +14875,8 @@ type ExtraordinaryPayrollReceiptPreview struct {
 	OtherPayments []ExtraordinaryPayrollReceiptPreviewOtherPayment `json:"other_payments"`
 	// SeparacionIndemnizacion: solo en una liquidación (indemnización y prima de antigüedad).
 	Separation *ExtraordinaryPayrollReceiptPreviewSeparation `json:"separation,omitempty"`
+	// finiquito: los préstamos y anticipos que debe el empleado; null si no debe ninguno.
+	Loans *ExtraordinaryPayrollReceiptPreviewLoans `json:"loans,omitempty"`
 	// El cálculo del ISR del periodo: base, tarifa, subsidio y resultado.
 	ISR ExtraordinaryPayrollReceiptPreviewISR `json:"isr"`
 	// Totales: percepciones, deducciones, otros pagos y el neto a pagar.
@@ -14483,6 +14919,38 @@ type ExtraordinaryPayrollReceiptPreviewLine struct {
 	Gross float64 `json:"gross"`
 	// De él, la parte exenta del ISR.
 	Exempt float64 `json:"exempt"`
+}
+
+// ExtraordinaryPayrollReceiptPreviewLoans: ExtraordinaryPayrollReceiptPreviewLoans.
+type ExtraordinaryPayrollReceiptPreviewLoans struct {
+	// Un mes de su salario: lo más que se le puede descontar entre todos (LFT art. 110 fr. I).
+	MonthOfSalary float64 `json:"month_of_salary"`
+	// Lo más que este finiquito puede descontar: lo que debe, el mes de salario o el neto después de ISR y pensión alimenticia, lo que sea menor.
+	Available float64 `json:"available"`
+	// Por qué no se le puede descontar nada (salario mínimo o fallecimiento).
+	RefusedReason *string `json:"refused_reason,omitempty"`
+	// Aviso si el descuento pasa del 30% de lo que un mes de su salario excede del mínimo; no impide timbrar.
+	Notice *string `json:"notice,omitempty"`
+	// Los objetos de esta página.
+	Data []ExtraordinaryPayrollReceiptPreviewLoansDataItem `json:"data"`
+}
+
+// ExtraordinaryPayrollReceiptPreviewLoansDataItem: ExtraordinaryPayrollReceiptPreviewLoansDataItem.
+type ExtraordinaryPayrollReceiptPreviewLoansDataItem struct {
+	// El préstamo o anticipo (edd_…).
+	Deduction StringOr[EmployeeDeduction] `json:"deduction"`
+	// prestamo (deducción 004) o anticipo (012).
+	//
+	// Valores: prestamo, anticipo.
+	Kind string `json:"kind"`
+	// Su identificador de esta factura (su número de pedido), hasta 100 caracteres.
+	Reference *string `json:"reference,omitempty"`
+	// Lo que debe antes de este finiquito; null si el préstamo no tiene total.
+	Balance *float64 `json:"balance,omitempty"`
+	// Lo que este finiquito le descuenta (de loans).
+	Taken float64 `json:"taken"`
+	// Lo que queda debiendo: sigue como saldo del descuento; no se perdona ni se cobra.
+	Remaining *float64 `json:"remaining,omitempty"`
 }
 
 // ExtraordinaryPayrollReceiptPreviewOtherPayment: ExtraordinaryPayrollReceiptPreviewOtherPayment.
@@ -15643,6 +16111,12 @@ type GetEmployeePayStatementParams struct {
 	Year string `json:"year"`
 }
 
+// GetEmployeeRequiredFilesParams: los campos de «Ver qué archivos faltan de cada empleado».
+type GetEmployeeRequiredFilesParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+}
+
 // GetEmployeeVacationCertificateParams: los campos de «Constancia de vacaciones».
 type GetEmployeeVacationCertificateParams struct {
 	// El día en que empezará a disfrutarlas (AAAA-MM-DD), con enjoy_to.
@@ -15977,6 +16451,16 @@ type GetRetentionPdfParams struct {
 type GetRetentionXmlParams struct {
 	// Con un UUID en vez del id, el emisor (iss_…) si la cuenta tiene varios.
 	Issuer *string `json:"issuer,omitempty"`
+}
+
+// GetRiskPremiumFiguresParams: los campos de «Cifras del año para la prima de riesgo».
+type GetRiskPremiumFiguresParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+	// El año que se revisa, desde 2020. Por omisión, en enero y febrero el que terminó; después, el actual.
+	Year *int64 `json:"year,omitempty"`
+	// Solo las de este registro patronal.
+	EmployerRegistration *string `json:"employer_registration,omitempty"`
 }
 
 // GetSatAnnualPreloadParams: los campos de «Ver la precarga de la anual de una persona física».
@@ -21821,6 +22305,40 @@ type ListEmployeeDeductionsParams struct {
 	Employee *string `json:"employee,omitempty"`
 }
 
+// ListEmployeeDocumentTemplatesParams: los campos de «Listar los textos para documentos».
+type ListEmployeeDocumentTemplatesParams struct {
+	// Cuántos por página, de 1 a 100. Por omisión 10.
+	Limit *int64 `json:"limit,omitempty"`
+	// El id del último de la página anterior, para la siguiente.
+	StartingAfter *string `json:"starting_after,omitempty"`
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+}
+
+// ListEmployeeDocumentsParams: los campos de «Listar documentos de los empleados».
+type ListEmployeeDocumentsParams struct {
+	// Cuántos por página, de 1 a 100. Por omisión 10.
+	Limit *int64 `json:"limit,omitempty"`
+	// El id del último de la página anterior, para la siguiente.
+	StartingAfter *string `json:"starting_after,omitempty"`
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Solo los de este empleado (emp_…).
+	Employee *string `json:"employee,omitempty"`
+	// draft (borrador), sent (falta una firma), signed (firmado por todos), paper (firmado en papel), file (archivo del expediente) o void (retirado).
+	//
+	// Valores: draft, sent, signed, paper, file, void.
+	Status *string `json:"status,omitempty"`
+	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGte *string `json:"created[gte],omitempty"`
+	// Creados después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGt *string `json:"created[gt],omitempty"`
+	// Creados hasta, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLte *string `json:"created[lte],omitempty"`
+	// Creados antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLt *string `json:"created[lt],omitempty"`
+}
+
 // ListEmployeesParams: los campos de «Listar empleados».
 type ListEmployeesParams struct {
 	// Cuántos por página, de 1 a 100. Por omisión 10.
@@ -22957,6 +23475,50 @@ type ListReviewCyclesParams struct {
 	CreatedLt *string `json:"created[lt],omitempty"`
 }
 
+// ListRiskCasesParams: los campos de «Listar riesgos de trabajo».
+type ListRiskCasesParams struct {
+	// Cuántos por página, de 1 a 100. Por omisión 10.
+	Limit *int64 `json:"limit,omitempty"`
+	// El id del último de la página anterior, para la siguiente.
+	StartingAfter *string `json:"starting_after,omitempty"`
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Solo los que tocan este año.
+	Year *int64 `json:"year,omitempty"`
+	// Solo los de este registro patronal.
+	EmployerRegistration *string `json:"employer_registration,omitempty"`
+	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGte *string `json:"created[gte],omitempty"`
+	// Creados después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGt *string `json:"created[gt],omitempty"`
+	// Creados hasta, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLte *string `json:"created[lte],omitempty"`
+	// Creados antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLt *string `json:"created[lt],omitempty"`
+}
+
+// ListRiskPremiumsParams: los campos de «Listar primas de riesgo».
+type ListRiskPremiumsParams struct {
+	// Cuántos por página, de 1 a 100. Por omisión 10.
+	Limit *int64 `json:"limit,omitempty"`
+	// El id del último de la página anterior, para la siguiente.
+	StartingAfter *string `json:"starting_after,omitempty"`
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Solo las de este año.
+	Year *int64 `json:"year,omitempty"`
+	// Solo las de este registro patronal.
+	EmployerRegistration *string `json:"employer_registration,omitempty"`
+	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGte *string `json:"created[gte],omitempty"`
+	// Creados después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGt *string `json:"created[gt],omitempty"`
+	// Creados hasta, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLte *string `json:"created[lte],omitempty"`
+	// Creados antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLt *string `json:"created[lt],omitempty"`
+}
+
 // ListRolesParams: los campos de «Listar roles».
 type ListRolesParams struct {
 	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
@@ -23323,6 +23885,12 @@ type ListSettingChangesParams struct {
 	Setting *string `json:"setting,omitempty"`
 }
 
+// ListSettlementConnectionsParams: los campos de «Listar las conexiones automáticas de liquidaciones».
+type ListSettlementConnectionsParams struct {
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+}
+
 // ListSettlementOperationsParams: los campos de «Listar las operaciones de una liquidación».
 type ListSettlementOperationsParams struct {
 	// Cuántos por página, de 1 a 100. Por omisión 10.
@@ -23389,6 +23957,30 @@ type ListShareMovementsParams struct {
 type ListStampQueueParams struct {
 	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
 	Issuer *string `json:"issuer,omitempty"`
+}
+
+// ListStandingJobPositionsParams: los campos de «Ver los puestos sin revisar (Ley Silla)».
+type ListStandingJobPositionsParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+}
+
+// ListStandingJobsParams: los campos de «Listar puestos revisados (Ley Silla)».
+type ListStandingJobsParams struct {
+	// Cuántos por página, de 1 a 100. Por omisión 10.
+	Limit *int64 `json:"limit,omitempty"`
+	// El id del último de la página anterior, para la siguiente.
+	StartingAfter *string `json:"starting_after,omitempty"`
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGte *string `json:"created[gte],omitempty"`
+	// Creados después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGt *string `json:"created[gt],omitempty"`
+	// Creados hasta, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLte *string `json:"created[lte],omitempty"`
+	// Creados antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLt *string `json:"created[lt],omitempty"`
 }
 
 // ListStockAdjustmentsParams: los campos de «Listar ajustes».
@@ -27935,12 +28527,24 @@ type PreviewExtraordinaryPayrollReceiptParams struct {
 	VacationDaysOwed *float64 `json:"vacation_days_owed,omitempty"`
 	// aguinaldo y finiquito: lo que el empleado gana en comisiones por día, en promedio del último año (LFT art. 289); se suma a su salario diario en todo el cálculo. Por omisión, el promedio de las comisiones (028) de sus recibos timbrados; 0 las deja fuera.
 	DailyCommissions *float64 `json:"daily_commissions,omitempty"`
+	// finiquito: lo que se descuenta de los préstamos y anticipos que debe. Sin loans no se descuenta nada. Entre todos, hasta un mes de salario (LFT art. 110 fr. I) y sin pasar del neto; no se permite a quien gana el salario mínimo (art. 97) ni con exit_reason death.
+	Loans []PreviewExtraordinaryPayrollReceiptParamsLoan `json:"loans,omitempty"`
+	// finiquito con loans: true si el empleado está de acuerdo con el descuento (LFT art. 110 fr. I). Obligatorio para timbrar, no para calcular.
+	LoansAgreed *bool `json:"loans_agreed,omitempty"`
 	// true para mandar el PDF y el XML por correo al timbrar, con el diseño de Fiscalisto. Por omisión no se envía. A un cliente con «Enviar al timbrar: Nunca» no se le envía aunque sea true: warnings lo dice y POST /v1/invoices/{id}/send sí se la manda.
 	SendEmail *bool `json:"send_email,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
 	Metadata map[string]string `json:"metadata,omitempty"`
 	// finiquito: un último día trabajado supuesto, para simular el finiquito o la liquidación sin dar de baja al empleado: no cambia su end_date, no deja movimiento de baja en el IMSS ni timbra (simulation: true). Con exit_reason compare renuncia y despido. payment_date puede ser ese mismo día; el confirmation_token de una simulación no sirve para timbrar: registre la baja (POST /v1/employees/{id} con end_date y exit_reason) y calcúlelo de nuevo. Solo días del año cuyas tablas ya se cargaron.
 	EndDate *string `json:"end_date,omitempty"`
+}
+
+// PreviewExtraordinaryPayrollReceiptParamsLoan: PreviewExtraordinaryPayrollReceiptParamsLoan.
+type PreviewExtraordinaryPayrollReceiptParamsLoan struct {
+	// El préstamo o anticipo (edd_…, kind prestamo o anticipo en GET /v1/employee_deductions).
+	Deduction string `json:"deduction"`
+	// Lo que se le descuenta en este finiquito, en pesos.
+	Amount float64 `json:"amount"`
 }
 
 // PreviewPaymentParams: los campos de «Revisar un complemento de pago sin timbrar».
@@ -28075,6 +28679,78 @@ type PreviewPayrollReceiptParamsPeriod struct {
 	End string `json:"end"`
 	// Fecha de pago (FechaPago), AAAA-MM-DD. Por omisión el último día del periodo.
 	PaymentDate *string `json:"payment_date,omitempty"`
+}
+
+// PreviewRiskPremiumParams: los campos de «Calcular la prima de riesgo sin guardarla».
+type PreviewRiskPremiumParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+	// El año que se revisa, de enero a diciembre. Su prima rige desde el 1 de marzo del siguiente.
+	Year int64 `json:"year"`
+	// El registro patronal. Los que tiene en un mismo municipio, o en la Ciudad de México, van juntos; los de otro municipio, aparte (RACERF art. 32 fr. VIII).
+	EmployerRegistrations []string `json:"employer_registrations"`
+	// siniestralidad (por omisión: la fórmula del art. 72 de la LSS) o media (la prima media de su clase, solo con menos de 10 trabajadores).
+	//
+	// Valores: siniestralidad, media.
+	Method *string `json:"method,omitempty"`
+	// Con media: la clase de riesgo de su actividad, de 1 (clase I) a 5 (clase V).
+	RiskClass *int64 `json:"risk_class,omitempty"`
+	// true si la STPS acreditó su sistema de administración y seguridad en el trabajo: el factor de prima es 2.2 en vez de 2.3 (RACERF art. 39).
+	AccreditedSafetySystem *bool `json:"accredited_safety_system,omitempty"`
+	// Días subsidiados del año. Por omisión, los de los casos que terminaron en él.
+	SubsidizedDays *int64 `json:"subsidized_days,omitempty"`
+	// Suma de las incapacidades permanentes del año, en por ciento: 15 es 15%, y dos de 60% suman 120. Por omisión, la de los casos.
+	PermanentDisabilityPercent *float64 `json:"permanent_disability_percent,omitempty"`
+	// Defunciones del año por riesgos de trabajo. Por omisión, las de los casos.
+	Deaths *int64 `json:"deaths,omitempty"`
+	// Días cotizados en el año por todos los trabajadores, como los da el SUA. Por omisión, los de los recibos de nómina timbrados.
+	InsuredDays *float64 `json:"insured_days,omitempty"`
+	// La prima que paga hasta febrero, como fracción: 0.0054355 es 0.54355%. Por omisión, la registrada. La nueva no puede subir ni bajar más de 0.01, un punto (LSS art. 74).
+	PreviousPremium *float64 `json:"previous_premium,omitempty"`
+}
+
+// PreviewStandingJobParams: los campos de «Probar las respuestas y los descansos sin guardar (Ley Silla)».
+type PreviewStandingJobParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Primera pregunta del anexo único: si quienes tienen el puesto trabajan de pie. Con false, las disposiciones no aplican al puesto. null mientras no se conteste.
+	WorksStanding *bool `json:"works_standing,omitempty"`
+	// Segunda pregunta: si pueden hacer sus actividades sentados.
+	CanSit *bool `json:"can_sit,omitempty"`
+	// Con can_sit true: si hay espacio en su puesto de trabajo para un asiento o silla con respaldo.
+	SeatAtPost *bool `json:"seat_at_post,omitempty"`
+	// Si no pueden sentarse o no hay espacio en el puesto: si lo hay cerca. Con false se determina un lugar alejado, dentro de las mismas instalaciones.
+	SeatNearby *bool `json:"seat_nearby,omitempty"`
+	// true si es un grupo que trabaja de pie permanentemente en un área común: descansa por turnos (quinta, fr. II b)).
+	Group *bool `json:"group,omitempty"`
+	// La jornada. La comida cuenta como descanso y al terminar el tiempo empieza de nuevo (quinta, fr. V).
+	Workday *PreviewStandingJobParamsWorkday `json:"workday,omitempty"`
+	// Los descansos que quiere revisar. Sin ellos, los propone.
+	Breaks []PreviewStandingJobParamsBreak `json:"breaks,omitempty"`
+	// Para proponerlos: cuántos minutos de pie a lo más, de 15 a 150 (el máximo de la quinta, fr. III). Por omisión, 120.
+	IntervalMinutes *int64 `json:"interval_minutes,omitempty"`
+	// Para proponerlos: cuánto dura cada uno, de 10 (el mínimo de la quinta, fr. III) a 120 minutos. Por omisión, 10.
+	BreakMinutes *int64 `json:"break_minutes,omitempty"`
+}
+
+// PreviewStandingJobParamsBreak: PreviewStandingJobParamsBreak.
+type PreviewStandingJobParamsBreak struct {
+	// La hora en que se sientan (HH:MM).
+	Start string `json:"start"`
+	// Cuántos minutos, sin el traslado. La norma pide 10 o más (quinta, fr. III y VIII).
+	Minutes int64 `json:"minutes"`
+}
+
+// PreviewStandingJobParamsWorkday: PreviewStandingJobParamsWorkday.
+type PreviewStandingJobParamsWorkday struct {
+	// La entrada (HH:MM).
+	Start string `json:"start"`
+	// La salida (HH:MM), con las horas extra. Si es a la misma hora de la entrada o antes, es del día siguiente.
+	End string `json:"end"`
+	// Cuándo empieza la comida (HH:MM). Va con meal_end.
+	MealStart *string `json:"meal_start,omitempty"`
+	// Cuándo termina la comida (HH:MM).
+	MealEnd *string `json:"meal_end,omitempty"`
 }
 
 // PriceList: Una lista de precios: parte del precio del catálogo (o de otra lista), lo mueve un porcentaje y lo redondea, con precios propios por producto, presentación y desde cierta cantidad (escalones de mayoreo). items solo viene al ver una lista.
@@ -31229,6 +31905,240 @@ type ReviewSatInvoiceFindingsParams struct {
 	Codes []string `json:"codes,omitempty"`
 }
 
+// RiskCase: Un riesgo de trabajo del registro que lleva el patrón (RACERF art. 34): un accidente o una enfermedad de trabajo, su recaída o su revisión. Como Nómina › Prima de riesgo › Casos en la app.
+type RiskCase struct {
+	// El riesgo de trabajo (rsk_…).
+	ID string `json:"id"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// El registro patronal donde ocurrió.
+	EmployerRegistration string `json:"employer_registration"`
+	// El empleado (emp_…), o null si no es uno de Nómina.
+	Employee *StringOr[Employee] `json:"employee,omitempty"`
+	// El nombre de quien lo tuvo.
+	WorkerName string `json:"worker_name"`
+	// Su NSS.
+	SocialSecurityNumber *string `json:"social_security_number,omitempty"`
+	// Su CURP.
+	CURP *string `json:"curp,omitempty"`
+	// accidente (de trabajo), enfermedad (de trabajo) o trayecto, que no cuenta para la prima (LSS art. 72).
+	//
+	// Valores: accidente, enfermedad, trayecto.
+	Kind string `json:"kind"`
+	// caso (uno nuevo), recaida o revision de la incapacidad permanente; las dos últimas suman sus días o su aumento, pero no son otro caso (RACERF art. 37).
+	//
+	// Valores: caso, recaida, revision.
+	Stage string `json:"stage"`
+	// Cuándo ocurrió (AAAA-MM-DD).
+	OccurredOn string `json:"occurred_on"`
+	// Cuándo terminó, o null mientras siga abierto. Cuenta en el año en que termina.
+	EndedOn *string `json:"ended_on,omitempty"`
+	// Días subsidiados por incapacidad temporal.
+	SubsidizedDays int64 `json:"subsidized_days"`
+	// Incapacidad permanente en por ciento, de 0 a 100: 15 es 15%.
+	PermanentDisabilityPercent float64 `json:"permanent_disability_percent"`
+	// true si la persona falleció por este riesgo.
+	Death bool `json:"death"`
+	// El folio del IMSS.
+	Folio *string `json:"folio,omitempty"`
+	// Una nota.
+	Note *string `json:"note,omitempty"`
+	// Cuándo se creó, ISO 8601 con la hora de la Ciudad de México (-06:00).
+	CreatedAt *string `json:"created_at,omitempty"`
+	// Cuándo cambió por última vez, ISO 8601 (-06:00).
+	UpdatedAt *string `json:"updated_at,omitempty"`
+}
+
+// RiskCaseList: Una página de la lista.
+type RiskCaseList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []RiskCase `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// RiskPremium: La determinación anual de la prima de riesgo de trabajo de uno o varios registros patronales (LSS arts. 72 a 74). Fiscalisto da las cifras; usted la presenta en IDSE o SUA.
+type RiskPremium struct {
+	// La determinación (rpm_…).
+	ID string `json:"id"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// El año que se revisa.
+	Year int64 `json:"year"`
+	// Los registros patronales que se determinan juntos.
+	EmployerRegistrations []string `json:"employer_registrations"`
+	// siniestralidad (la fórmula del art. 72 de la LSS) o media (la prima media de su clase).
+	//
+	// Valores: siniestralidad, media.
+	Method string `json:"method"`
+	// Con media, la clase de riesgo, de 1 a 5; si no, null.
+	RiskClass *int64 `json:"risk_class,omitempty"`
+	// true si se calculó con el factor 2.2, por tener acreditado su sistema de seguridad en el trabajo.
+	AccreditedSafetySystem bool `json:"accredited_safety_system"`
+	// Cuántos casos nuevos del registro terminaron en el año, sin los de trayecto.
+	Cases int64 `json:"cases"`
+	// Los días subsidiados con que se calcula.
+	SubsidizedDays int64 `json:"subsidized_days"`
+	// La suma de las incapacidades permanentes con que se calcula, en por ciento: 15 es 15%.
+	PermanentDisabilityPercent float64 `json:"permanent_disability_percent"`
+	// Las defunciones con que se calcula.
+	Deaths int64 `json:"deaths"`
+	// Los días cotizados en el año por todos los trabajadores; null con la prima media.
+	InsuredDays *float64 `json:"insured_days,omitempty"`
+	// La prima que paga hasta febrero, como fracción: 0.0054355 es 0.54355%.
+	PreviousPremium float64 `json:"previous_premium"`
+	// La que da la fórmula antes de los límites del art. 74 de la LSS, como fracción.
+	CalculatedPremium float64 `json:"calculated_premium"`
+	// La prima nueva, como fracción: 0.0092009 es 0.92009%. Va de 0.005 a 0.15 y cambia a lo más 0.01 por año (LSS art. 74); la prima media no lleva ese límite.
+	Premium float64 `json:"premium"`
+	// Desde cuándo rige: el 1 de marzo del año siguiente (RACERF art. 32 fr. III).
+	EffectiveFrom string `json:"effective_from"`
+	// true si hay que presentarla al IMSS en febrero. No se presenta si quedó igual o eligió la prima media (RACERF art. 32 fr. V y LSS art. 72).
+	FilingRequired bool `json:"filing_required"`
+	// El día en que se presentó al IMSS (AAAA-MM-DD), o null.
+	FiledOn *string `json:"filed_on,omitempty"`
+	// El folio del acuse del IMSS.
+	Folio *string `json:"folio,omitempty"`
+	// Cuándo se creó, ISO 8601 con la hora de la Ciudad de México (-06:00).
+	CreatedAt *string `json:"created_at,omitempty"`
+	// Cuándo cambió por última vez, ISO 8601 (-06:00).
+	UpdatedAt *string `json:"updated_at,omitempty"`
+}
+
+// RiskPremiumFigures: Lo que hace falta para determinar la prima de riesgo de un año: los casos que terminaron en él y los días cotizados, por registro patronal.
+type RiskPremiumFigures struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// El año que se revisa.
+	Year int64 `json:"year"`
+	// Desde cuándo rige la prima de ese año: el 1 de marzo del siguiente.
+	EffectiveFrom string `json:"effective_from"`
+	// Las cifras del año de cada registro patronal del emisor.
+	EmployerRegistrations []RiskPremiumFiguresEmployerRegistration `json:"employer_registrations"`
+	// Incapacidades por riesgo de trabajo de Asistencia que ningún caso cubre: probablemente falta registrarlo.
+	LeaveWithoutCase []RiskPremiumFiguresLeaveWithoutCaseItem `json:"leave_without_case"`
+}
+
+// RiskPremiumFiguresEmployerRegistration: RiskPremiumFiguresEmployerRegistration.
+type RiskPremiumFiguresEmployerRegistration struct {
+	// El registro patronal.
+	EmployerRegistration string `json:"employer_registration"`
+	// Su etiqueta.
+	Label *string `json:"label,omitempty"`
+	// Casos nuevos que terminaron en el año, sin los de trayecto.
+	Cases int64 `json:"cases"`
+	// Días subsidiados de los casos que terminaron en el año.
+	SubsidizedDays int64 `json:"subsidized_days"`
+	// Suma de sus incapacidades permanentes, en por ciento: 15 es 15%.
+	PermanentDisabilityPercent float64 `json:"permanent_disability_percent"`
+	// Defunciones.
+	Deaths int64 `json:"deaths"`
+	// Días cotizados que suman los recibos de nómina timbrados del año (RACERF art. 36). Si el SUA da otra cifra, use la del SUA.
+	InsuredDays float64 `json:"insured_days"`
+	// Meses (AAAA-MM) en que alguien trabajó y no hay recibos timbrados: sus días faltan en insured_days.
+	MonthsWithoutReceipts []string `json:"months_without_receipts"`
+	// La prima que paga hasta febrero, como fracción (0.0054355 es 0.54355%), o null si no la ha registrado.
+	PreviousPremium *float64 `json:"previous_premium,omitempty"`
+	// true si todos sus empleados entraron ese año: la primera revisión pide un año completo, de enero a diciembre (RACERF art. 32 fr. IV).
+	StartedInYear bool `json:"started_in_year"`
+	// La determinación ya guardada de ese año (rpm_…), o null.
+	RiskPremium *string `json:"risk_premium,omitempty"`
+}
+
+// RiskPremiumFiguresLeaveWithoutCaseItem: RiskPremiumFiguresLeaveWithoutCaseItem.
+type RiskPremiumFiguresLeaveWithoutCaseItem struct {
+	// El empleado (emp_…).
+	Employee StringOr[Employee] `json:"employee"`
+	// Su nombre.
+	Name string `json:"name"`
+	// Su registro patronal.
+	EmployerRegistration *string `json:"employer_registration,omitempty"`
+	// Primer día.
+	StartDate string `json:"start_date"`
+	// Último día.
+	EndDate string `json:"end_date"`
+	// Cuántos días seguidos.
+	Days int64 `json:"days"`
+	// El folio del certificado de incapacidad.
+	Folio *string `json:"folio,omitempty"`
+}
+
+// RiskPremiumList: Una página de la lista.
+type RiskPremiumList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []RiskPremium `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// RiskPremiumPreview: La prima de riesgo de trabajo calculada, sin guardarla.
+type RiskPremiumPreview struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// El año que se revisa.
+	Year int64 `json:"year"`
+	// Los registros patronales que se determinan juntos.
+	EmployerRegistrations []string `json:"employer_registrations"`
+	// siniestralidad (la fórmula del art. 72 de la LSS) o media (la prima media de su clase).
+	//
+	// Valores: siniestralidad, media.
+	Method string `json:"method"`
+	// Con media, la clase de riesgo, de 1 a 5; si no, null.
+	RiskClass *int64 `json:"risk_class,omitempty"`
+	// true si se calculó con el factor 2.2, por tener acreditado su sistema de seguridad en el trabajo.
+	AccreditedSafetySystem bool `json:"accredited_safety_system"`
+	// Cuántos casos nuevos del registro terminaron en el año, sin los de trayecto.
+	Cases int64 `json:"cases"`
+	// Los días subsidiados con que se calcula.
+	SubsidizedDays int64 `json:"subsidized_days"`
+	// La suma de las incapacidades permanentes con que se calcula, en por ciento: 15 es 15%.
+	PermanentDisabilityPercent float64 `json:"permanent_disability_percent"`
+	// Las defunciones con que se calcula.
+	Deaths int64 `json:"deaths"`
+	// Los días cotizados en el año por todos los trabajadores; null con la prima media.
+	InsuredDays *float64 `json:"insured_days,omitempty"`
+	// La prima que paga hasta febrero, como fracción: 0.0054355 es 0.54355%.
+	PreviousPremium float64 `json:"previous_premium"`
+	// La que da la fórmula antes de los límites del art. 74 de la LSS, como fracción.
+	CalculatedPremium float64 `json:"calculated_premium"`
+	// La prima nueva, como fracción: 0.0092009 es 0.92009%. Va de 0.005 a 0.15 y cambia a lo más 0.01 por año (LSS art. 74); la prima media no lleva ese límite.
+	Premium float64 `json:"premium"`
+	// Desde cuándo rige: el 1 de marzo del año siguiente (RACERF art. 32 fr. III).
+	EffectiveFrom string `json:"effective_from"`
+	// true si hay que presentarla al IMSS en febrero. No se presenta si quedó igual o eligió la prima media (RACERF art. 32 fr. V y LSS art. 72).
+	FilingRequired bool `json:"filing_required"`
+	// Promedio de trabajadores expuestos, insured_days entre 365 a un decimal (CLEM-22). Con la prima media es null.
+	AverageWorkers *float64 `json:"average_workers,omitempty"`
+	// Qué límite del art. 74 de la LSS fijó la prima: sube o baja (un punto, lo más por año), minima (0.5%) o maxima (15%). null si es la de la fórmula.
+	//
+	// Valores: sube, baja, minima, maxima.
+	Limit *string `json:"limit,omitempty"`
+}
+
 // Role: Un rol de la empresa: un nombre y sus permisos.
 type Role struct {
 	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
@@ -31811,6 +32721,12 @@ type RuleVersionList struct {
 	HasMore bool `json:"has_more"`
 	// La ruta de esta lista.
 	URL string `json:"url"`
+}
+
+// RunSettlementConnectionParams: los campos de «Traer los depósitos ahora».
+type RunSettlementConnectionParams struct {
+	// Emisor (iss_…). Si la llave tiene un solo emisor o la cuenta tiene uno solo, puede omitirse.
+	Issuer *string `json:"issuer,omitempty"`
 }
 
 // SATAnnualPreload: Lo que el SAT precargará en la declaración anual de una persona física: sus sueldos y retenciones, y sus deducciones personales.
@@ -34429,6 +35345,12 @@ type SelfInvoicing struct {
 	GlobalConcepts string `json:"global_concepts"`
 }
 
+// SendEmployeeDocumentParams: los campos de «Enviar un documento a firmar».
+type SendEmployeeDocumentParams struct {
+	// El content_hash del borrador que revisó. Si el texto o sus datos cambiaron desde entonces, no se envía.
+	ContentHash string `json:"content_hash"`
+}
+
 // SendInvoiceParams: los campos de «Enviar por correo».
 type SendInvoiceParams struct {
 	// A quién (correos separados por comas).
@@ -34861,9 +35783,9 @@ type Settlement struct {
 	Totals SettlementTotals `json:"totals"`
 	// opening_balance más totals, menos payout y closing_balance. Debe ser 0: si no, falta explicar algo.
 	Difference float64 `json:"difference"`
-	// unbalanced (no cuadra), awaiting_deposit (falta su depósito), ready_to_post (lista para registrar), outdated (su póliza ya no coincide), posted (registrada) o reconciled (con su depósito y sin nada que registrar).
+	// unbalanced (no cuadra), awaiting_deposit (falta su depósito), returned (el banco devolvió el depósito al origen: no hay nada que ligar), ready_to_post (lista para registrar), outdated (su póliza ya no coincide), posted (registrada) o reconciled (con su depósito y sin nada que registrar).
 	//
-	// Valores: unbalanced, awaiting_deposit, ready_to_post, outdated, posted, reconciled.
+	// Valores: unbalanced, awaiting_deposit, returned, ready_to_post, outdated, posted, reconciled.
 	Status string `json:"status"`
 	// El depósito del banco que explica, o null.
 	Deposit *SettlementDeposit `json:"deposit,omitempty"`
@@ -34887,6 +35809,74 @@ type Settlement struct {
 	Notices []string `json:"notices"`
 	// Cuándo se creó, ISO 8601 con la hora de la Ciudad de México (-06:00).
 	CreatedAt *string `json:"created_at,omitempty"`
+}
+
+// SettlementConnection: Una cuenta de Stripe o Mercado Pago cuyos depósitos pueden llegar solos como liquidaciones.
+type SettlementConnection struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor.
+	Issuer string `json:"issuer"`
+	// De quién es la cuenta.
+	//
+	// Valores: stripe, mercado_pago.
+	Origin string `json:"origin"`
+	// Si el emisor tiene conectada una cuenta (se conecta en la app, en Cobros en línea).
+	Connected bool `json:"connected"`
+	// El nombre de la cuenta, si el origen lo da.
+	Account *string `json:"account,omitempty"`
+	// Si sus depósitos llegan solos.
+	Enabled bool `json:"enabled"`
+	// Desde qué día se traen (AAAA-MM-DD).
+	Since *string `json:"since,omitempty"`
+	// Cuándo se leyó completa por última vez.
+	LastReadAt *string `json:"last_read_at,omitempty"`
+	// Mercado Pago está preparando el reporte.
+	Preparing bool `json:"preparing"`
+	// Por qué no se está leyendo, o null.
+	Problem *SettlementConnectionProblem `json:"problem,omitempty"`
+	// Los depósitos que no se trajeron, y por qué.
+	SkippedDeposits []SettlementConnectionSkippedDeposit `json:"skipped_deposits"`
+}
+
+// SettlementConnectionList: Una página de la lista.
+type SettlementConnectionList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []SettlementConnection `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// SettlementConnectionProblem: SettlementConnectionProblem.
+type SettlementConnectionProblem struct {
+	// reconnect (hay que conectar la cuenta de nuevo), account_changed (el RFC conectó otra cuenta: enciéndala otra vez), report_columns (a su reporte de Mercado Pago le faltan columnas) u origin_unavailable (el origen no respondió; se reintenta solo).
+	//
+	// Valores: reconnect, account_changed, report_columns, origin_unavailable.
+	Code string `json:"code"`
+	// Qué pasó y cómo resolverlo.
+	Message string `json:"message"`
+}
+
+// SettlementConnectionSkippedDeposit: SettlementConnectionSkippedDeposit.
+type SettlementConnectionSkippedDeposit struct {
+	// El identificador del depósito en el origen.
+	Reference string `json:"reference"`
+	// El día del depósito (AAAA-MM-DD).
+	Date string `json:"date"`
+	// Lo depositado.
+	Amount float64 `json:"amount"`
+	// La moneda.
+	Currency string `json:"currency"`
+	// manual_payout (un retiro a mano no dice qué ventas trae), unbalanced (sus operaciones no suman lo depositado), currency (una moneda que no se lee) o too_large (demasiadas operaciones: mándelas con POST /v1/settlements).
+	//
+	// Valores: manual_payout, unbalanced, currency, too_large.
+	Reason string `json:"reason"`
 }
 
 // SettlementDeposit: SettlementDeposit.
@@ -35207,6 +36197,226 @@ type SignEfirmaParams struct {
 	Password string `json:"password"`
 	// true para guardarla (cifrada) y poder pedir al SAT las facturas del emisor con POST /v1/sat_downloads. Sin esto solo firma el contrato con el PAC y no se guarda.
 	KeepForDownloads *bool `json:"keep_for_downloads,omitempty"`
+}
+
+// StandingJob: Un puesto revisado con las disposiciones de la STPS sobre el trabajo de pie, la Ley Silla (DOF 3 de diciembre de 2026). Como Nómina › Ley Silla en la app.
+type StandingJob struct {
+	// El puesto revisado (stj_…).
+	ID string `json:"id"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// El puesto.
+	Position string `json:"position"`
+	// La sucursal (brn_…) donde se revisa aparte, o null si es para todas.
+	Branch *string `json:"branch,omitempty"`
+	// Cuántos empleados activos lo tienen. En la revisión de todas las sucursales, sin los de una con su propia revisión.
+	Employees int64 `json:"employees"`
+	// Si quienes tienen el puesto trabajan de pie; null si falta contestar.
+	WorksStanding *bool `json:"works_standing,omitempty"`
+	// Si pueden hacer sus actividades sentados; null si falta contestar o no se pregunta.
+	CanSit *bool `json:"can_sit,omitempty"`
+	// Si hay espacio en su puesto para un asiento con respaldo; null si falta contestar o no se pregunta.
+	SeatAtPost *bool `json:"seat_at_post,omitempty"`
+	// Si hay espacio cerca del puesto; null si falta contestar o no se pregunta.
+	SeatNearby *bool `json:"seat_nearby,omitempty"`
+	// true si es un grupo que trabaja de pie permanentemente en un área común y descansa por turnos (quinta, fr. II b)).
+	Group bool `json:"group"`
+	// El resultado del anexo único: no_aplica (no trabajan de pie), asiento_en_puesto (sin descansos periódicos: quinta, fr. VII b)), asiento_cerca o asiento_alejado (con descansos periódicos). null si faltan respuestas.
+	//
+	// Valores: no_aplica, asiento_en_puesto, asiento_cerca, asiento_alejado.
+	Outcome *string `json:"outcome,omitempty"`
+	// La jornada con que se revisan los descansos, o null.
+	Workday *StandingJobWorkday `json:"workday,omitempty"`
+	// Los descansos, en el orden de la jornada.
+	Breaks []StandingJobBreak `json:"breaks"`
+	// Lo más que pasan de pie sin un descanso, en minutos. El máximo es 150 (quinta, fr. III). null si no lleva descansos o falta la jornada.
+	LongestStandingMinutes *int64 `json:"longest_standing_minutes,omitempty"`
+	// Lo que no cumple de los descansos; vacío si cumplen.
+	BreakProblems []StandingJobBreakProblem `json:"break_problems"`
+	// Dónde está el asiento.
+	SeatPlace *string `json:"seat_place,omitempty"`
+	// Cuándo se acordó con las personas trabajadoras (AAAA-MM-DD), o null.
+	AgreedOn *string `json:"agreed_on,omitempty"`
+	// Cuándo se les informaron los riesgos (AAAA-MM-DD), o null.
+	InformedOn *string `json:"informed_on,omitempty"`
+	// true si el área de los asientos está señalizada (quinta, fr. X).
+	Signaled bool `json:"signaled"`
+	// true si ya está en el Reglamento Interior de Trabajo (quinta, fr. IV).
+	InWorkRules bool `json:"in_work_rules"`
+	// true si ya está en el diagnóstico de la NOM-030-STPS-2009 (quinta, fr. IV).
+	InSafetyDiagnosis bool `json:"in_safety_diagnosis"`
+	// Lo que falta para cumplir, por el campo donde se anota; answers son las preguntas del anexo único. Vacío si no falta nada.
+	Missing []string `json:"missing"`
+	// Las características del puesto.
+	Note *string `json:"note,omitempty"`
+	// Cuándo se creó, ISO 8601 con la hora de la Ciudad de México (-06:00).
+	CreatedAt *string `json:"created_at,omitempty"`
+	// Cuándo cambió por última vez, ISO 8601 (-06:00).
+	UpdatedAt *string `json:"updated_at,omitempty"`
+}
+
+// StandingJobBreak: StandingJobBreak.
+type StandingJobBreak struct {
+	// La hora en que se sientan (HH:MM).
+	Start string `json:"start"`
+	// Cuántos minutos, sin el traslado.
+	Minutes int64 `json:"minutes"`
+}
+
+// StandingJobBreakProblem: StandingJobBreakProblem.
+type StandingJobBreakProblem struct {
+	// tramo_largo (más de 150 minutos de pie), descanso_corto (menos de 10 minutos: no cuenta), fuera_de_jornada, comida_corta (menos de media hora) o sin_comida (LFT art. 63).
+	//
+	// Valores: tramo_largo, descanso_corto, fuera_de_jornada, comida_corta, sin_comida.
+	Kind string `json:"kind"`
+	// Dónde empieza (HH:MM).
+	From string `json:"from"`
+	// Dónde termina (HH:MM).
+	To string `json:"to"`
+	// Cuántos minutos dura.
+	Minutes int64 `json:"minutes"`
+	// El aviso en palabras, con su numeral.
+	Message string `json:"message"`
+}
+
+// StandingJobList: Una página de la lista.
+type StandingJobList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []StandingJob `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// StandingJobPositions: Los puestos de los empleados que faltan de revisar con la Ley Silla.
+type StandingJobPositions struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// Desde cuándo rigen las disposiciones: 90 días después de su publicación en el DOF.
+	InForceFrom string `json:"in_force_from"`
+	// Cuántas revisiones hay.
+	Reviewed int64 `json:"reviewed"`
+	// Los puestos que faltan de revisar, el de más personas primero.
+	Unreviewed []StandingJobPositionsUnreviewedItem `json:"unreviewed"`
+	// Empleados activos sin puesto en su expediente.
+	EmployeesWithoutPosition int64 `json:"employees_without_position"`
+}
+
+// StandingJobPositionsUnreviewedItem: StandingJobPositionsUnreviewedItem.
+type StandingJobPositionsUnreviewedItem struct {
+	// El puesto.
+	Position string `json:"position"`
+	// Cuántos empleados activos lo tienen sin revisión.
+	Employees int64 `json:"employees"`
+}
+
+// StandingJobPreview: El resultado del anexo único de la Ley Silla y los descansos de una jornada, sin guardarlos.
+type StandingJobPreview struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// Si quienes tienen el puesto trabajan de pie; null si falta contestar.
+	WorksStanding *bool `json:"works_standing,omitempty"`
+	// Si pueden hacer sus actividades sentados; null si falta contestar o no se pregunta.
+	CanSit *bool `json:"can_sit,omitempty"`
+	// Si hay espacio en su puesto para un asiento con respaldo; null si falta contestar o no se pregunta.
+	SeatAtPost *bool `json:"seat_at_post,omitempty"`
+	// Si hay espacio cerca del puesto; null si falta contestar o no se pregunta.
+	SeatNearby *bool `json:"seat_nearby,omitempty"`
+	// true si es un grupo que trabaja de pie permanentemente en un área común y descansa por turnos (quinta, fr. II b)).
+	Group bool `json:"group"`
+	// El resultado del anexo único: no_aplica (no trabajan de pie), asiento_en_puesto (sin descansos periódicos: quinta, fr. VII b)), asiento_cerca o asiento_alejado (con descansos periódicos). null si faltan respuestas.
+	//
+	// Valores: no_aplica, asiento_en_puesto, asiento_cerca, asiento_alejado.
+	Outcome *string `json:"outcome,omitempty"`
+	// La jornada con que se revisan los descansos, o null.
+	Workday *StandingJobPreviewWorkday `json:"workday,omitempty"`
+	// Los descansos, en el orden de la jornada.
+	Breaks []StandingJobPreviewBreak `json:"breaks"`
+	// Lo más que pasan de pie sin un descanso, en minutos. El máximo es 150 (quinta, fr. III). null si no lleva descansos o falta la jornada.
+	LongestStandingMinutes *int64 `json:"longest_standing_minutes,omitempty"`
+	// Lo que no cumple de los descansos; vacío si cumplen.
+	BreakProblems []StandingJobPreviewBreakProblem `json:"break_problems"`
+	// El campo de la pregunta que sigue, o null si ya hay resultado.
+	//
+	// Valores: works_standing, can_sit, seat_at_post, seat_nearby.
+	NextQuestion *string `json:"next_question,omitempty"`
+	// Lo que toca hacer con ese resultado.
+	Obligations []StandingJobPreviewObligation `json:"obligations"`
+}
+
+// StandingJobPreviewBreak: StandingJobPreviewBreak.
+type StandingJobPreviewBreak struct {
+	// La hora en que se sientan (HH:MM).
+	Start string `json:"start"`
+	// Cuántos minutos, sin el traslado.
+	Minutes int64 `json:"minutes"`
+}
+
+// StandingJobPreviewBreakProblem: StandingJobPreviewBreakProblem.
+type StandingJobPreviewBreakProblem struct {
+	// tramo_largo (más de 150 minutos de pie), descanso_corto (menos de 10 minutos: no cuenta), fuera_de_jornada, comida_corta (menos de media hora) o sin_comida (LFT art. 63).
+	//
+	// Valores: tramo_largo, descanso_corto, fuera_de_jornada, comida_corta, sin_comida.
+	Kind string `json:"kind"`
+	// Dónde empieza (HH:MM).
+	From string `json:"from"`
+	// Dónde termina (HH:MM).
+	To string `json:"to"`
+	// Cuántos minutos dura.
+	Minutes int64 `json:"minutes"`
+	// El aviso en palabras, con su numeral.
+	Message string `json:"message"`
+}
+
+// StandingJobPreviewObligation: StandingJobPreviewObligation.
+type StandingJobPreviewObligation struct {
+	// Cuál es.
+	//
+	// Valores: asiento, sin_descansos, descansos, rotacion, acordar, reglamento, diagnostico, senalizar, riesgos, informar, atencion_medica.
+	Kind string `json:"kind"`
+	// Qué hay que hacer.
+	Text string `json:"text"`
+	// Su fundamento: el numeral de las disposiciones o de la LFT.
+	Basis string `json:"basis"`
+}
+
+// StandingJobPreviewWorkday: StandingJobPreviewWorkday.
+type StandingJobPreviewWorkday struct {
+	// La entrada (HH:MM).
+	Start string `json:"start"`
+	// La salida (HH:MM).
+	End string `json:"end"`
+	// Cuándo empieza la comida (HH:MM), o null.
+	MealStart *string `json:"meal_start,omitempty"`
+	// Cuándo termina la comida (HH:MM), o null.
+	MealEnd *string `json:"meal_end,omitempty"`
+}
+
+// StandingJobWorkday: StandingJobWorkday.
+type StandingJobWorkday struct {
+	// La entrada (HH:MM).
+	Start string `json:"start"`
+	// La salida (HH:MM).
+	End string `json:"end"`
+	// Cuándo empieza la comida (HH:MM), o null.
+	MealStart *string `json:"meal_start,omitempty"`
+	// Cuándo termina la comida (HH:MM), o null.
+	MealEnd *string `json:"meal_end,omitempty"`
 }
 
 // StartCompanyFileParams: los campos de «Iniciar el expediente».
@@ -37975,6 +39185,48 @@ type UpdateCustomerParamsForeign struct {
 	TaxID string `json:"tax_id"`
 }
 
+// UpdateEmployeeContractDataParams: los campos de «Guardar los datos del contrato de un empleado».
+type UpdateEmployeeContractDataParams struct {
+	// La nacionalidad (art. 25, fr. I).
+	Nationality *string `json:"nationality,omitempty"`
+	// El estado civil (art. 25, fr. I).
+	MaritalStatus *string `json:"marital_status,omitempty"`
+	// El domicilio del trabajador (art. 25, fr. I).
+	Address *string `json:"address,omitempty"`
+	// Su teléfono.
+	Phone *string `json:"phone,omitempty"`
+	// Los servicios que presta, con la mayor precisión posible (art. 25, fr. III).
+	Duties *string `json:"duties,omitempty"`
+	// El lugar o los lugares de trabajo (art. 25, fr. IV).
+	WorkPlace *string `json:"work_place,omitempty"`
+	// El horario, en palabras (art. 25, fr. V).
+	Schedule *string `json:"schedule,omitempty"`
+	// Las horas a la semana (art. 25, fr. V).
+	WeeklyHours *float64 `json:"weekly_hours,omitempty"`
+	// Los días de descanso (art. 25, fr. IX).
+	RestDays *string `json:"rest_days,omitempty"`
+	// El lugar de pago (art. 25, fr. VII).
+	PayPlace *string `json:"pay_place,omitempty"`
+	// El día de pago (art. 25, fr. VII).
+	PayDay *string `json:"pay_day,omitempty"`
+	// A quién se pagan salarios y prestaciones si el trabajador muere o desaparece (arts. 25, fr. X, y 501). Reemplaza la lista.
+	Beneficiaries []UpdateEmployeeContractDataParamsBeneficiary `json:"beneficiaries,omitempty"`
+	// A quién llamar en una emergencia.
+	EmergencyName *string `json:"emergency_name,omitempty"`
+	// El teléfono de esa persona.
+	EmergencyPhone *string `json:"emergency_phone,omitempty"`
+}
+
+// UpdateEmployeeContractDataParamsBeneficiary: UpdateEmployeeContractDataParamsBeneficiary.
+type UpdateEmployeeContractDataParamsBeneficiary struct {
+	// El nombre del beneficiario.
+	Name string `json:"name"`
+	// El parentesco o la relación.
+	Relation *string `json:"relation,omitempty"`
+	// Su porcentaje, de 0 a 100.
+	SharePercent float64 `json:"share_percent"`
+}
+
 // UpdateEmployeeDeductionParams: los campos de «Cambiar un descuento».
 type UpdateEmployeeDeductionParams struct {
 	// infonavit (deducción 010), fonacot (011), pension (pensión alimenticia, 007), prestamo (préstamo del patrón, 004), anticipo (anticipo de salarios, 012), caja (caja de ahorro, 018) o sindical (cuota sindical, 019).
@@ -38001,6 +39253,40 @@ type UpdateEmployeeDeductionParams struct {
 	Extraordinary *bool `json:"extraordinary,omitempty"`
 }
 
+// UpdateEmployeeDocumentParams: los campos de «Cambiar un borrador».
+type UpdateEmployeeDocumentParams struct {
+	// Qué documento es. La renuncia no está: la escribe el trabajador en «Mi nómina».
+	//
+	// Valores: contrato, anexo, teletrabajo, aviso, convenio, rescision, constancia, otro.
+	Kind *string `json:"kind,omitempty"`
+	// El título del documento. null u omitido: el nombre de su tipo.
+	Title *string `json:"title,omitempty"`
+	// El texto, en Markdown sencillo: títulos con «## », listas con «- » o «1. » y **negritas**. Los campos entre llaves, como {{empleado}}, {{puesto}} o {{salario_diario}}, toman el dato de la nómina.
+	Text *string `json:"text,omitempty"`
+	// El nombre completo de quien firma por la empresa. Hace falta para enviarlo.
+	Representative *string `json:"representative,omitempty"`
+	// Quién firma, solo en aviso y otro: employee, employer o los dos (por omisión). Los demás tipos ya lo tienen definido.
+	Signers []string `json:"signers,omitempty"`
+	// Cuándo se firma o se expide (AAAA-MM-DD). Por omisión, hoy.
+	DatedOn *string `json:"dated_on,omitempty"`
+	// Hasta cuándo vale (AAAA-MM-DD), o null.
+	ExpiresOn *string `json:"expires_on,omitempty"`
+	// Una nota para su equipo. El empleado no la ve.
+	Note *string `json:"note,omitempty"`
+}
+
+// UpdateEmployeeDocumentTemplateParams: los campos de «Cambiar un texto para documentos».
+type UpdateEmployeeDocumentTemplateParams struct {
+	// Para qué documento es.
+	//
+	// Valores: contrato, anexo, teletrabajo, aviso, convenio, rescision, constancia, otro.
+	Kind *string `json:"kind,omitempty"`
+	// Cómo se llama en su lista de textos.
+	Name *string `json:"name,omitempty"`
+	// El texto, en Markdown sencillo: títulos con «## », listas con «- » o «1. » y **negritas**. Los campos entre llaves, como {{empleado}}, {{puesto}} o {{salario_diario}}, toman el dato de la nómina.
+	Text *string `json:"text,omitempty"`
+}
+
 // UpdateEmployeeNoticeSettingsParams: los campos de «Cambiar los avisos a empleados».
 type UpdateEmployeeNoticeSettingsParams struct {
 	// El emisor (iss_…); por omisión, el único de la cuenta.
@@ -38015,6 +39301,8 @@ type UpdateEmployeeNoticeSettingsParams struct {
 	Survey *bool `json:"survey,omitempty"`
 	// Cuando se abre un ciclo de Desempeño con evaluaciones que le toca hacer (POST /v1/review_cycles/{id}/open).
 	Review *bool `json:"review,omitempty"`
+	// Cuando se le envía un documento para firmar (POST /v1/employee_documents/{id}/send).
+	Document *bool `json:"document,omitempty"`
 	// Si un recibo sigue sin firmar de recibido estos días después de timbrarse, se le recuerda una vez. 0: nunca.
 	SignReminderDays *int64 `json:"sign_reminder_days,omitempty"`
 	// A quien no activó los avisos en su celular le llega el mismo aviso a su correo.
@@ -38123,6 +39411,14 @@ type UpdateEmployeePortalParams struct {
 	Action string `json:"action"`
 	// Con enable o renew, le manda el enlace al correo del empleado. Falla si el empleado no tiene correo.
 	SendEmail *bool `json:"send_email,omitempty"`
+}
+
+// UpdateEmployeeRequiredFilesParams: los campos de «Elegir qué archivos pide a los empleados».
+type UpdateEmployeeRequiredFilesParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+	// Los archivos que pide a cada empleado. Reemplaza la lista; [] no pide nada.
+	Kinds []string `json:"kinds"`
 }
 
 // UpdateEmployeeTrainingParams: los campos de «Ocupación y estudios de un empleado».
@@ -41191,6 +42487,42 @@ type UpdateReviewObjectiveParams struct {
 	Note *string `json:"note,omitempty"`
 }
 
+// UpdateRiskCaseParams: los campos de «Cambiar un riesgo de trabajo».
+type UpdateRiskCaseParams struct {
+	// El empleado que lo tuvo (emp_…). De él salen el nombre, el NSS, la CURP y el registro patronal que no mande. Sin él, mande worker_name.
+	Employee *string `json:"employee,omitempty"`
+	// El nombre de quien lo tuvo, si no es un empleado de Nómina.
+	WorkerName *string `json:"worker_name,omitempty"`
+	// Su NSS. Por omisión, el del empleado.
+	SocialSecurityNumber *string `json:"social_security_number,omitempty"`
+	// Su CURP. Por omisión, la del empleado.
+	CURP *string `json:"curp,omitempty"`
+	// El registro patronal donde ocurrió, de los del emisor. Por omisión, el del empleado o el principal.
+	EmployerRegistration *string `json:"employer_registration,omitempty"`
+	// accidente (accidente de trabajo), enfermedad (enfermedad de trabajo) o trayecto (accidente entre su casa y el trabajo, que no cuenta para la prima: LSS art. 72).
+	//
+	// Valores: accidente, enfermedad, trayecto.
+	Kind *string `json:"kind,omitempty"`
+	// caso (uno nuevo, por omisión), recaida (solo sus días subsidiados) o revision (solo lo que aumentó el porcentaje de incapacidad permanente). RACERF art. 37.
+	//
+	// Valores: caso, recaida, revision.
+	Stage *string `json:"stage,omitempty"`
+	// Cuándo ocurrió (AAAA-MM-DD).
+	OccurredOn *string `json:"occurred_on,omitempty"`
+	// Cuándo terminó: el alta, el dictamen de incapacidad permanente o la defunción. null mientras siga abierto. El caso cuenta en el año en que termina.
+	EndedOn *string `json:"ended_on,omitempty"`
+	// Días subsidiados por incapacidad temporal, de sus certificados. Por omisión 0.
+	SubsidizedDays *int64 `json:"subsidized_days,omitempty"`
+	// Incapacidad permanente del dictamen del IMSS, en por ciento, de 0 a 100: 15 es 15%. Por omisión 0.
+	PermanentDisabilityPercent *float64 `json:"permanent_disability_percent,omitempty"`
+	// true si la persona falleció por este riesgo.
+	Death *bool `json:"death,omitempty"`
+	// El folio del IMSS.
+	Folio *string `json:"folio,omitempty"`
+	// Una nota.
+	Note *string `json:"note,omitempty"`
+}
+
 // UpdateRoleParams: los campos de «Cambiar un rol».
 type UpdateRoleParams struct {
 	// El emisor (iss_…) de la empresa. Por omisión, su único emisor.
@@ -42213,6 +43545,62 @@ type UpdateShareMovementParams struct {
 	Note *string `json:"note,omitempty"`
 }
 
+// UpdateStandingJobParams: los campos de «Cambiar un puesto revisado (Ley Silla)».
+type UpdateStandingJobParams struct {
+	// El puesto, como en los empleados. Mayúsculas y acentos no distinguen un puesto de otro.
+	Position *string `json:"position,omitempty"`
+	// La sucursal (brn_…), si ahí el puesto se revisa aparte. null u omitido: todas.
+	Branch *string `json:"branch,omitempty"`
+	// Primera pregunta del anexo único: si quienes tienen el puesto trabajan de pie. Con false, las disposiciones no aplican al puesto. null mientras no se conteste.
+	WorksStanding *bool `json:"works_standing,omitempty"`
+	// Segunda pregunta: si pueden hacer sus actividades sentados.
+	CanSit *bool `json:"can_sit,omitempty"`
+	// Con can_sit true: si hay espacio en su puesto de trabajo para un asiento o silla con respaldo.
+	SeatAtPost *bool `json:"seat_at_post,omitempty"`
+	// Si no pueden sentarse o no hay espacio en el puesto: si lo hay cerca. Con false se determina un lugar alejado, dentro de las mismas instalaciones.
+	SeatNearby *bool `json:"seat_nearby,omitempty"`
+	// true si es un grupo que trabaja de pie permanentemente en un área común: descansa por turnos (quinta, fr. II b)).
+	Group *bool `json:"group,omitempty"`
+	// Dónde está el asiento o silla con respaldo, en sus palabras.
+	SeatPlace *string `json:"seat_place,omitempty"`
+	// La jornada. La comida cuenta como descanso y al terminar el tiempo empieza de nuevo (quinta, fr. V).
+	Workday *UpdateStandingJobParamsWorkday `json:"workday,omitempty"`
+	// Los descansos de la jornada, hasta 24. Se guardan como los mande: si no cumplen, break_problems dice por qué.
+	Breaks []UpdateStandingJobParamsBreak `json:"breaks,omitempty"`
+	// El día en que acordó con las personas trabajadoras el lugar y los descansos (anexo único), o null.
+	AgreedOn *string `json:"agreed_on,omitempty"`
+	// El día en que les informó los riesgos y las medidas de prevención (quinta, fr. IX), o null.
+	InformedOn *string `json:"informed_on,omitempty"`
+	// true si el área de los asientos está señalizada (quinta, fr. X).
+	Signaled *bool `json:"signaled,omitempty"`
+	// true si las medidas ya están en el Reglamento Interior de Trabajo (quinta, fr. IV).
+	InWorkRules *bool `json:"in_work_rules,omitempty"`
+	// true si ya están en el diagnóstico de la NOM-030-STPS-2009 (quinta, fr. IV).
+	InSafetyDiagnosis *bool `json:"in_safety_diagnosis,omitempty"`
+	// Las características del puesto: espacio, tipo de piso, tiempo de pie, calzado (quinta, fr. VI).
+	Note *string `json:"note,omitempty"`
+}
+
+// UpdateStandingJobParamsBreak: UpdateStandingJobParamsBreak.
+type UpdateStandingJobParamsBreak struct {
+	// La hora en que se sientan (HH:MM).
+	Start string `json:"start"`
+	// Cuántos minutos, sin el traslado. La norma pide 10 o más (quinta, fr. III y VIII).
+	Minutes int64 `json:"minutes"`
+}
+
+// UpdateStandingJobParamsWorkday: UpdateStandingJobParamsWorkday.
+type UpdateStandingJobParamsWorkday struct {
+	// La entrada (HH:MM).
+	Start string `json:"start"`
+	// La salida (HH:MM), con las horas extra. Si es a la misma hora de la entrada o antes, es del día siguiente.
+	End string `json:"end"`
+	// Cuándo empieza la comida (HH:MM). Va con meal_end.
+	MealStart *string `json:"meal_start,omitempty"`
+	// Cuándo termina la comida (HH:MM).
+	MealEnd *string `json:"meal_end,omitempty"`
+}
+
 // UpdateStoreConnectionParams: los campos de «Cambiar cómo se vuelven tickets sus pedidos».
 type UpdateStoreConnectionParams struct {
 	// Lo que cambia; lo demás queda.
@@ -42593,6 +43981,28 @@ type UploadCertificateParams struct {
 	Key string `json:"key"`
 	// La contraseña de la llave privada (.key). Se usa para abrirla y no se guarda en texto.
 	Password string `json:"password"`
+}
+
+// UploadEmployeeDocumentParams: los campos de «Subir un archivo al expediente».
+type UploadEmployeeDocumentParams struct {
+	// El empleado (emp_…).
+	Employee string `json:"employee"`
+	// Qué es. Un archivo del expediente (identificacion, curp, domicilio…) queda como file; un documento firmado en papel (contrato, convenio, renuncia…), como paper.
+	//
+	// Valores: identificacion, curp, constancia_fiscal, nss, domicilio, acta, cuenta, infonavit, estudios, licencia, medico, alta_imss, acuse_rescision, convenio_ratificado, aviso_pension, otro_archivo, contrato, anexo, teletrabajo, aviso, convenio, rescision, constancia, otro, renuncia.
+	Kind string `json:"kind"`
+	// El archivo en base64: PDF, imagen, Word o Excel.
+	File string `json:"file"`
+	// El nombre del archivo con su extensión, por ejemplo contrato.pdf.
+	FileName string `json:"file_name"`
+	// El título del documento. null u omitido: el nombre de su tipo.
+	Title *string `json:"title,omitempty"`
+	// Cuándo se firma o se expide (AAAA-MM-DD), o null.
+	DatedOn *string `json:"dated_on,omitempty"`
+	// Hasta cuándo vale (AAAA-MM-DD), o null.
+	ExpiresOn *string `json:"expires_on,omitempty"`
+	// Una nota para su equipo. El empleado no la ve.
+	Note *string `json:"note,omitempty"`
 }
 
 // UploadIssuerLogoParams: los campos de «Subir el logo».
@@ -43153,6 +44563,12 @@ type WhatsappCollectionReminderParams struct {
 	Customer string `json:"customer"`
 	// El día del recordatorio, de hoy a 14 días (uno que se movió al lunes, por ejemplo). Por omisión, hoy.
 	Date *string `json:"date,omitempty"`
+}
+
+// WithdrawEmployeeDocumentParams: los campos de «Retirar un documento».
+type WithdrawEmployeeDocumentParams struct {
+	// Por qué se retira. Queda en la historia del documento.
+	Reason string `json:"reason"`
 }
 
 // WithdrawQuoteParams: los campos de «Retirar una cotización».

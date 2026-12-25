@@ -655,6 +655,38 @@
 		"java": "settlements.unpost",
 		"ruby": "settlements.unpost"
 	},
+	"GET /v1/settlement_connections": {
+		"python": "settlements.connections",
+		"php": "settlements->connections",
+		"dotnet": "Settlements.ConnectionsAsync",
+		"go": "Settlements.Connections",
+		"java": "settlements.connections",
+		"ruby": "settlements.connections"
+	},
+	"POST /v1/settlement_connections/{origin}": {
+		"python": "settlements.enable_connection",
+		"php": "settlements->enableConnection",
+		"dotnet": "Settlements.EnableConnectionAsync",
+		"go": "Settlements.EnableConnection",
+		"java": "settlements.enableConnection",
+		"ruby": "settlements.enable_connection"
+	},
+	"DELETE /v1/settlement_connections/{origin}": {
+		"python": "settlements.disable_connection",
+		"php": "settlements->disableConnection",
+		"dotnet": "Settlements.DisableConnectionAsync",
+		"go": "Settlements.DisableConnection",
+		"java": "settlements.disableConnection",
+		"ruby": "settlements.disable_connection"
+	},
+	"POST /v1/settlement_connections/{origin}/run": {
+		"python": "settlements.run_connection",
+		"php": "settlements->runConnection",
+		"dotnet": "Settlements.RunConnectionAsync",
+		"go": "Settlements.RunConnection",
+		"java": "settlements.runConnection",
+		"ruby": "settlements.run_connection"
+	},
 	"GET /v1/settlement_withholdings": {
 		"python": "settlements.withholdings",
 		"php": "settlements->withholdings",
@@ -1558,6 +1590,302 @@
 		"go": "RepseReturns.Get",
 		"java": "repseReturns.get",
 		"ruby": "repse_returns.get"
+	},
+	"POST /v1/risk_cases": {
+		"python": "risk_cases.create",
+		"php": "riskCases->create",
+		"dotnet": "RiskCases.CreateAsync",
+		"go": "RiskCases.Create",
+		"java": "riskCases.create",
+		"ruby": "risk_cases.create"
+	},
+	"GET /v1/risk_cases": {
+		"python": "risk_cases.list",
+		"php": "riskCases->list",
+		"dotnet": "RiskCases.ListAsync",
+		"go": "RiskCases.List",
+		"java": "riskCases.list",
+		"ruby": "risk_cases.list"
+	},
+	"GET /v1/risk_cases/{id}": {
+		"python": "risk_cases.get",
+		"php": "riskCases->get",
+		"dotnet": "RiskCases.GetAsync",
+		"go": "RiskCases.Get",
+		"java": "riskCases.get",
+		"ruby": "risk_cases.get"
+	},
+	"POST /v1/risk_cases/{id}": {
+		"python": "risk_cases.update",
+		"php": "riskCases->update",
+		"dotnet": "RiskCases.UpdateAsync",
+		"go": "RiskCases.Update",
+		"java": "riskCases.update",
+		"ruby": "risk_cases.update"
+	},
+	"DELETE /v1/risk_cases/{id}": {
+		"python": "risk_cases.delete",
+		"php": "riskCases->delete",
+		"dotnet": "RiskCases.DeleteAsync",
+		"go": "RiskCases.Delete",
+		"java": "riskCases.delete",
+		"ruby": "risk_cases.delete"
+	},
+	"GET /v1/risk_premiums/figures": {
+		"python": "risk_premiums.figures",
+		"php": "riskPremiums->figures",
+		"dotnet": "RiskPremiums.FiguresAsync",
+		"go": "RiskPremiums.Figures",
+		"java": "riskPremiums.figures",
+		"ruby": "risk_premiums.figures"
+	},
+	"POST /v1/risk_premiums/preview": {
+		"python": "risk_premiums.preview",
+		"php": "riskPremiums->preview",
+		"dotnet": "RiskPremiums.PreviewAsync",
+		"go": "RiskPremiums.Preview",
+		"java": "riskPremiums.preview",
+		"ruby": "risk_premiums.preview"
+	},
+	"POST /v1/risk_premiums": {
+		"python": "risk_premiums.create",
+		"php": "riskPremiums->create",
+		"dotnet": "RiskPremiums.CreateAsync",
+		"go": "RiskPremiums.Create",
+		"java": "riskPremiums.create",
+		"ruby": "risk_premiums.create"
+	},
+	"GET /v1/risk_premiums": {
+		"python": "risk_premiums.list",
+		"php": "riskPremiums->list",
+		"dotnet": "RiskPremiums.ListAsync",
+		"go": "RiskPremiums.List",
+		"java": "riskPremiums.list",
+		"ruby": "risk_premiums.list"
+	},
+	"GET /v1/risk_premiums/{id}": {
+		"python": "risk_premiums.get",
+		"php": "riskPremiums->get",
+		"dotnet": "RiskPremiums.GetAsync",
+		"go": "RiskPremiums.Get",
+		"java": "riskPremiums.get",
+		"ruby": "risk_premiums.get"
+	},
+	"DELETE /v1/risk_premiums/{id}": {
+		"python": "risk_premiums.delete",
+		"php": "riskPremiums->delete",
+		"dotnet": "RiskPremiums.DeleteAsync",
+		"go": "RiskPremiums.Delete",
+		"java": "riskPremiums.delete",
+		"ruby": "risk_premiums.delete"
+	},
+	"POST /v1/standing_jobs": {
+		"python": "standing_jobs.create",
+		"php": "standingJobs->create",
+		"dotnet": "StandingJobs.CreateAsync",
+		"go": "StandingJobs.Create",
+		"java": "standingJobs.create",
+		"ruby": "standing_jobs.create"
+	},
+	"GET /v1/standing_jobs": {
+		"python": "standing_jobs.list",
+		"php": "standingJobs->list",
+		"dotnet": "StandingJobs.ListAsync",
+		"go": "StandingJobs.List",
+		"java": "standingJobs.list",
+		"ruby": "standing_jobs.list"
+	},
+	"GET /v1/standing_jobs/positions": {
+		"python": "standing_jobs.positions",
+		"php": "standingJobs->positions",
+		"dotnet": "StandingJobs.PositionsAsync",
+		"go": "StandingJobs.Positions",
+		"java": "standingJobs.positions",
+		"ruby": "standing_jobs.positions"
+	},
+	"POST /v1/standing_jobs/preview": {
+		"python": "standing_jobs.preview",
+		"php": "standingJobs->preview",
+		"dotnet": "StandingJobs.PreviewAsync",
+		"go": "StandingJobs.Preview",
+		"java": "standingJobs.preview",
+		"ruby": "standing_jobs.preview"
+	},
+	"GET /v1/standing_jobs/{id}": {
+		"python": "standing_jobs.get",
+		"php": "standingJobs->get",
+		"dotnet": "StandingJobs.GetAsync",
+		"go": "StandingJobs.Get",
+		"java": "standingJobs.get",
+		"ruby": "standing_jobs.get"
+	},
+	"POST /v1/standing_jobs/{id}": {
+		"python": "standing_jobs.update",
+		"php": "standingJobs->update",
+		"dotnet": "StandingJobs.UpdateAsync",
+		"go": "StandingJobs.Update",
+		"java": "standingJobs.update",
+		"ruby": "standing_jobs.update"
+	},
+	"DELETE /v1/standing_jobs/{id}": {
+		"python": "standing_jobs.delete",
+		"php": "standingJobs->delete",
+		"dotnet": "StandingJobs.DeleteAsync",
+		"go": "StandingJobs.Delete",
+		"java": "standingJobs.delete",
+		"ruby": "standing_jobs.delete"
+	},
+	"POST /v1/employee_documents": {
+		"python": "employee_documents.create",
+		"php": "employeeDocuments->create",
+		"dotnet": "EmployeeDocuments.CreateAsync",
+		"go": "EmployeeDocuments.Create",
+		"java": "employeeDocuments.create",
+		"ruby": "employee_documents.create"
+	},
+	"GET /v1/employee_documents": {
+		"python": "employee_documents.list",
+		"php": "employeeDocuments->list",
+		"dotnet": "EmployeeDocuments.ListAsync",
+		"go": "EmployeeDocuments.List",
+		"java": "employeeDocuments.list",
+		"ruby": "employee_documents.list"
+	},
+	"POST /v1/employee_documents/upload": {
+		"python": "employee_documents.upload",
+		"php": "employeeDocuments->upload",
+		"dotnet": "EmployeeDocuments.UploadAsync",
+		"go": "EmployeeDocuments.Upload",
+		"java": "employeeDocuments.upload",
+		"ruby": "employee_documents.upload"
+	},
+	"GET /v1/employee_documents/required_files": {
+		"python": "employee_documents.get_required_files",
+		"php": "employeeDocuments->getRequiredFiles",
+		"dotnet": "EmployeeDocuments.GetRequiredFilesAsync",
+		"go": "EmployeeDocuments.GetRequiredFiles",
+		"java": "employeeDocuments.getRequiredFiles",
+		"ruby": "employee_documents.get_required_files"
+	},
+	"POST /v1/employee_documents/required_files": {
+		"python": "employee_documents.update_required_files",
+		"php": "employeeDocuments->updateRequiredFiles",
+		"dotnet": "EmployeeDocuments.UpdateRequiredFilesAsync",
+		"go": "EmployeeDocuments.UpdateRequiredFiles",
+		"java": "employeeDocuments.updateRequiredFiles",
+		"ruby": "employee_documents.update_required_files"
+	},
+	"GET /v1/employee_documents/{id}": {
+		"python": "employee_documents.get",
+		"php": "employeeDocuments->get",
+		"dotnet": "EmployeeDocuments.GetAsync",
+		"go": "EmployeeDocuments.Get",
+		"java": "employeeDocuments.get",
+		"ruby": "employee_documents.get"
+	},
+	"POST /v1/employee_documents/{id}": {
+		"python": "employee_documents.update",
+		"php": "employeeDocuments->update",
+		"dotnet": "EmployeeDocuments.UpdateAsync",
+		"go": "EmployeeDocuments.Update",
+		"java": "employeeDocuments.update",
+		"ruby": "employee_documents.update"
+	},
+	"DELETE /v1/employee_documents/{id}": {
+		"python": "employee_documents.delete",
+		"php": "employeeDocuments->delete",
+		"dotnet": "EmployeeDocuments.DeleteAsync",
+		"go": "EmployeeDocuments.Delete",
+		"java": "employeeDocuments.delete",
+		"ruby": "employee_documents.delete"
+	},
+	"POST /v1/employee_documents/{id}/send": {
+		"python": "employee_documents.send",
+		"php": "employeeDocuments->send",
+		"dotnet": "EmployeeDocuments.SendAsync",
+		"go": "EmployeeDocuments.Send",
+		"java": "employeeDocuments.send",
+		"ruby": "employee_documents.send"
+	},
+	"POST /v1/employee_documents/{id}/withdraw": {
+		"python": "employee_documents.withdraw",
+		"php": "employeeDocuments->withdraw",
+		"dotnet": "EmployeeDocuments.WithdrawAsync",
+		"go": "EmployeeDocuments.Withdraw",
+		"java": "employeeDocuments.withdraw",
+		"ruby": "employee_documents.withdraw"
+	},
+	"GET /v1/employee_documents/{id}/file": {
+		"python": "employee_documents.download",
+		"php": "employeeDocuments->download",
+		"dotnet": "EmployeeDocuments.DownloadAsync",
+		"go": "EmployeeDocuments.Download",
+		"java": "employeeDocuments.download",
+		"ruby": "employee_documents.download"
+	},
+	"POST /v1/employee_document_templates": {
+		"python": "employee_document_templates.create",
+		"php": "employeeDocumentTemplates->create",
+		"dotnet": "EmployeeDocumentTemplates.CreateAsync",
+		"go": "EmployeeDocumentTemplates.Create",
+		"java": "employeeDocumentTemplates.create",
+		"ruby": "employee_document_templates.create"
+	},
+	"GET /v1/employee_document_templates": {
+		"python": "employee_document_templates.list",
+		"php": "employeeDocumentTemplates->list",
+		"dotnet": "EmployeeDocumentTemplates.ListAsync",
+		"go": "EmployeeDocumentTemplates.List",
+		"java": "employeeDocumentTemplates.list",
+		"ruby": "employee_document_templates.list"
+	},
+	"GET /v1/employee_document_templates/{id}": {
+		"python": "employee_document_templates.get",
+		"php": "employeeDocumentTemplates->get",
+		"dotnet": "EmployeeDocumentTemplates.GetAsync",
+		"go": "EmployeeDocumentTemplates.Get",
+		"java": "employeeDocumentTemplates.get",
+		"ruby": "employee_document_templates.get"
+	},
+	"POST /v1/employee_document_templates/{id}": {
+		"python": "employee_document_templates.update",
+		"php": "employeeDocumentTemplates->update",
+		"dotnet": "EmployeeDocumentTemplates.UpdateAsync",
+		"go": "EmployeeDocumentTemplates.Update",
+		"java": "employeeDocumentTemplates.update",
+		"ruby": "employee_document_templates.update"
+	},
+	"DELETE /v1/employee_document_templates/{id}": {
+		"python": "employee_document_templates.delete",
+		"php": "employeeDocumentTemplates->delete",
+		"dotnet": "EmployeeDocumentTemplates.DeleteAsync",
+		"go": "EmployeeDocumentTemplates.Delete",
+		"java": "employeeDocumentTemplates.delete",
+		"ruby": "employee_document_templates.delete"
+	},
+	"GET /v1/employees/{id}/contract_data": {
+		"python": "employees.get_contract_data",
+		"php": "employees->getContractData",
+		"dotnet": "Employees.GetContractDataAsync",
+		"go": "Employees.GetContractData",
+		"java": "employees.getContractData",
+		"ruby": "employees.get_contract_data"
+	},
+	"POST /v1/employees/{id}/contract_data": {
+		"python": "employees.update_contract_data",
+		"php": "employees->updateContractData",
+		"dotnet": "Employees.UpdateContractDataAsync",
+		"go": "Employees.UpdateContractData",
+		"java": "employees.updateContractData",
+		"ruby": "employees.update_contract_data"
+	},
+	"GET /v1/employees/{id}/exit_steps": {
+		"python": "employees.get_exit_steps",
+		"php": "employees->getExitSteps",
+		"dotnet": "Employees.GetExitStepsAsync",
+		"go": "Employees.GetExitSteps",
+		"java": "employees.getExitSteps",
+		"ruby": "employees.get_exit_steps"
 	},
 	"GET /v1/payroll_org_chart": {
 		"python": "payroll_org_chart.get",
