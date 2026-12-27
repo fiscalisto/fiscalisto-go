@@ -51,6 +51,98 @@ type APIKeyList struct {
 	URL string `json:"url"`
 }
 
+// APIUsage: Solicitudes y operaciones diarias de la cuenta. Consultarlas no aparta capacidad ni descuenta timbres.
+type APIUsage struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true si los límites diarios son de producción. Las solicitudes de 30 días siempre son de producción.
+	Livemode bool `json:"livemode"`
+	// Solicitudes de producción de toda la cuenta en los últimos 30 días, incluido hoy.
+	LiveRequests APIUsageLiveRequests `json:"live_requests"`
+	// Servicios de producción del mes en curso que usan timbres sin timbrar. Las emisiones de CFDI se cuentan aparte.
+	LiveServices APIUsageLiveServices `json:"live_services"`
+	// Límites de operaciones por día de Ciudad de México.
+	Daily APIUsageDaily `json:"daily"`
+}
+
+// APIUsageDaily: Límites de operaciones por día de Ciudad de México.
+type APIUsageDaily struct {
+	// Día de uso de la API en Ciudad de México.
+	Day string `json:"day"`
+	// Próxima medianoche de Ciudad de México. Solo se renuevan los límites diarios.
+	ResetsAt string `json:"resets_at"`
+	// Contadores diarios del modo de la llave, incluso los que siguen en cero.
+	Metrics []APIUsageDailyMetric `json:"metrics"`
+}
+
+// APIUsageDailyMetric: APIUsageDailyMetric.
+type APIUsageDailyMetric struct {
+	// Nombre del contador, por ejemplo purchase_orders_live para órdenes de compra de producción.
+	Metric string `json:"metric"`
+	// account comparte el límite entre las llaves de la cuenta. sandbox se aplica al entorno de prueba seleccionado. unavailable indica que no hay un entorno seleccionado.
+	//
+	// Valores: account, sandbox, unavailable.
+	Scope string `json:"scope"`
+	// Unidades registradas hoy en este contador. null si no se puede consultar el entorno.
+	Used *int64 `json:"used,omitempty"`
+	// Tope diario de esta operación para el modo de la llave.
+	Limit int64 `json:"limit"`
+	// Unidades disponibles hoy. null si no se puede consultar el entorno.
+	Remaining *int64 `json:"remaining,omitempty"`
+}
+
+// APIUsageLiveRequests: Solicitudes de producción de toda la cuenta en los últimos 30 días, incluido hoy.
+type APIUsageLiveRequests struct {
+	// Días naturales que cuenta la ventana móvil.
+	Days int64 `json:"days"`
+	// Primer día incluido en el uso de producción, en Ciudad de México.
+	From string `json:"from"`
+	// Último día incluido en el uso de producción, en Ciudad de México.
+	Through string `json:"through"`
+	// Solicitudes de producción registradas. Las últimas pueden tardar en aparecer.
+	Used int64 `json:"used"`
+	// Solicitudes incluidas en estos días con las ampliaciones vigentes. null si no hay límite.
+	Limit *int64 `json:"limit,omitempty"`
+	// Solicitudes de producción disponibles antes del límite. null si no hay límite.
+	Remaining *int64 `json:"remaining,omitempty"`
+	// Al pasar el límite, blocked rechaza solicitudes con 429 y throttled reduce el ritmo. unlimited indica que no hay límite de 30 días.
+	//
+	// Valores: blocked, throttled, unlimited.
+	Policy string `json:"policy"`
+	// Solicitudes del plan más las que suman los timbres de la API usados en la ventana, antes de una ampliación.
+	Planned int64 `json:"planned"`
+	// Ampliación vigente de solicitudes de 30 días, si la hay.
+	Manual *APIUsageLiveRequestsManual `json:"manual,omitempty"`
+}
+
+// APIUsageLiveRequestsManual: APIUsageLiveRequestsManual.
+type APIUsageLiveRequestsManual struct {
+	// Límite ampliado de solicitudes en la ventana de producción.
+	Requests int64 `json:"requests"`
+	// Último día de la ampliación, incluido. null si no tiene fecha de fin.
+	Until *string `json:"until,omitempty"`
+}
+
+// APIUsageLiveServices: Servicios de producción del mes en curso que usan timbres sin timbrar. Las emisiones de CFDI se cuentan aparte.
+type APIUsageLiveServices struct {
+	// Mes natural de los servicios medidos, en Ciudad de México (AAAA-MM).
+	Month string `json:"month"`
+	// Uso de cada servicio de producción que se mide en timbres.
+	Items []APIUsageLiveServicesItem `json:"items"`
+}
+
+// APIUsageLiveServicesItem: APIUsageLiveServicesItem.
+type APIUsageLiveServicesItem struct {
+	// Servicio que usa timbres sin emitir un CFDI, como sat_checks.
+	Service string `json:"service"`
+	// Unidades de servicio usadas en el mes. Una operación puede procesar varias unidades.
+	Units int64 `json:"units"`
+	// Timbres correspondientes a estas unidades, incluidos los adicionales de descargas grandes.
+	Stamps int64 `json:"stamps"`
+	// Unidades aún cubiertas por el último grupo de este mes. Cero si se cobra por unidad o si no se ha usado.
+	Included int64 `json:"included"`
+}
+
 // AcceptInpcAdjustmentParams: los campos de «Aceptar un ajuste por INPC».
 type AcceptInpcAdjustmentParams struct {
 	// El factor de actualización a usar (por ejemplo 1.0421), si falta el INPC o se acordó otro.
@@ -245,7 +337,7 @@ type Advance struct {
 	Object string `json:"object"`
 	// Folio fiscal que asigna el SAT (UUID del Timbre Fiscal Digital), en mayúsculas.
 	UUID string `json:"uuid"`
-	// Fecha de emisión (Fecha), hora de la Ciudad de México.
+	// Fecha de emisión (Fecha), en la hora del lugar de expedición.
 	Date string `json:"date"`
 	// La serie (Serie) del anticipo, o null.
 	Series *string `json:"series,omitempty"`
@@ -563,7 +655,7 @@ type AnnualReturnCapturedTaxAccounts struct {
 
 // AnnualReturnCapturedTaxAccountsMovement: AnnualReturnCapturedTaxAccountsMovement.
 type AnnualReturnCapturedTaxAccountsMovement struct {
-	// Fecha de emisión (Fecha), hora de la Ciudad de México.
+	// Fecha de emisión (Fecha), en la hora del lugar de expedición.
 	Date string `json:"date"`
 	// Tipo de comprobante (TipoDeComprobante): I ingreso, E egreso, P pago, T traslado, N nómina.
 	//
@@ -1373,7 +1465,7 @@ type ApplyAdvanceParams struct {
 	Folio *int64 `json:"folio,omitempty"`
 	// Con un folio elegido: true para que los siguientes sigan desde ese número.
 	ContinueSequence *bool `json:"continue_sequence,omitempty"`
-	// Fecha de emisión (Fecha) si no es ahora, AAAA-MM-DDTHH:MM:SS hora de la Ciudad de México: hasta 72 horas antes.
+	// Fecha de emisión (Fecha) si no es ahora, AAAA-MM-DDTHH:MM:SS en la hora del lugar de expedición: la del código postal de la sucursal (branch) o, sin ella, la del emisor. Hasta 72 horas antes. Para facturar en el momento, omítala.
 	Date *string `json:"date,omitempty"`
 	// true para mandar el PDF y el XML por correo al timbrar, con el diseño de Fiscalisto. Por omisión no se envía. A un cliente con «Enviar al timbrar: Nunca» no se le envía aunque sea true: warnings lo dice y POST /v1/invoices/{id}/send sí se la manda.
 	SendEmail *bool `json:"send_email,omitempty"`
@@ -4569,6 +4661,92 @@ type CloseStep struct {
 	Note *string `json:"note,omitempty"`
 }
 
+// CloseSteps: Avance del cierre mensual y cobertura de las descargas del SAT.
+type CloseSteps struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer string `json:"issuer"`
+	// El mes (AAAA-MM).
+	Period string `json:"period"`
+	// true si la contabilidad de este mes está cerrada.
+	Closed bool `json:"closed"`
+	// Último mes cerrado (AAAA-MM), o null.
+	ClosedThrough *string `json:"closed_through,omitempty"`
+	// closed si el mes está cerrado. reason_required si faltan pasos de este RFC. check_in_dashboard si ya completó los pasos de este RFC y debe revisar el cierre en Fiscalisto. Las solicitudes de complemento de la empresa pueden requerir un motivo.
+	//
+	// Valores: closed, reason_required, check_in_dashboard.
+	ClosingReview string `json:"closing_review"`
+	// Pasos completados por una persona o verificados por Fiscalisto.
+	Done int64 `json:"done"`
+	// Pasos que corresponden al RFC en ese mes.
+	Total int64 `json:"total"`
+	// Hay datos para revisar los XML recibidos, aunque la descarga del mes puede estar incompleta.
+	ReceivedXMLAvailable bool `json:"received_xml_available"`
+	// Pasos del cierre en el orden de la app.
+	Steps []CloseStepsStep `json:"steps"`
+	// Cobertura por dirección y formato, en intervalos de fechas incluidos ambos extremos.
+	Coverage []CloseStepsCoverageItem `json:"coverage"`
+}
+
+// CloseStepsCoverageItem: CloseStepsCoverageItem.
+type CloseStepsCoverageItem struct {
+	// issued para emitidas y received para recibidas.
+	//
+	// Valores: issued, received.
+	Direction string `json:"direction"`
+	// Formato de la descarga del SAT.
+	//
+	// Valores: xml, metadata.
+	Format string `json:"format"`
+	// Días cubiertos por las descargas.
+	Covered []CloseStepsCoverageItemCoveredItem `json:"covered"`
+	// Días sin cubrir, incluidos los que faltan por confirmar.
+	Missing []CloseStepsCoverageItemMissingItem `json:"missing"`
+	// Días descargados antes de que el SAT terminara de listarlos.
+	Unconfirmed []CloseStepsCoverageItemUnconfirmedItem `json:"unconfirmed"`
+}
+
+// CloseStepsCoverageItemCoveredItem: CloseStepsCoverageItemCoveredItem.
+type CloseStepsCoverageItemCoveredItem struct {
+	// Primer día incluido (AAAA-MM-DD).
+	From string `json:"from"`
+	// Último día incluido (AAAA-MM-DD).
+	To string `json:"to"`
+}
+
+// CloseStepsCoverageItemMissingItem: CloseStepsCoverageItemMissingItem.
+type CloseStepsCoverageItemMissingItem struct {
+	// Primer día incluido (AAAA-MM-DD).
+	From string `json:"from"`
+	// Último día incluido (AAAA-MM-DD).
+	To string `json:"to"`
+}
+
+// CloseStepsCoverageItemUnconfirmedItem: CloseStepsCoverageItemUnconfirmedItem.
+type CloseStepsCoverageItemUnconfirmedItem struct {
+	// Primer día incluido (AAAA-MM-DD).
+	From string `json:"from"`
+	// Último día incluido (AAAA-MM-DD).
+	To string `json:"to"`
+}
+
+// CloseStepsStep: CloseStepsStep.
+type CloseStepsStep struct {
+	// Clave del paso para POST /v1/accounting/close_steps.
+	Step string `json:"step"`
+	// Nombre del paso en Cierre del mes.
+	Title string `json:"title"`
+	// true si quedó hecho.
+	Done bool `json:"done"`
+	// true si Fiscalisto lo verificó automáticamente.
+	AutoVerified bool `json:"auto_verified"`
+	// Lo que falta saber para decir si se debe, o null.
+	ToConfirm *string `json:"to_confirm,omitempty"`
+}
+
 // ClosedPeriod: Hasta qué mes está cerrada la contabilidad del emisor: lo capturado (pólizas a mano y de banco, bajas de activos, saldos iniciales) con fecha en un mes cerrado no se registra, corrige ni borra.
 type ClosedPeriod struct {
 	// Qué tipo de objeto es («invoice», «customer»…).
@@ -4709,6 +4887,70 @@ type CollectionReminderCustomer struct {
 	LegalName *string `json:"legal_name,omitempty"`
 }
 
+// CollectionReminderHistoryEntry: Un registro de Cobranza automática en la pestaña Lo que hizo.
+type CollectionReminderHistoryEntry struct {
+	// Identifica el registro aunque filtre por cliente. Para continuar, pase el último id en starting_after con los mismos filtros.
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El emisor (iss_…).
+	Issuer string `json:"issuer"`
+	// recorded indica que se registró el aviso. Con not_sent, vea el motivo en reason. Con failed, el intento falló pero el correo pudo salir. Revise el historial del cliente antes de volver a enviar el aviso.
+	//
+	// Valores: recorded, not_sent, failed.
+	Status string `json:"status"`
+	// Día del registro en la empresa (AAAA-MM-DD).
+	Date string `json:"date"`
+	// Cuándo se registró la solicitud. Con not_sent o failed solo se conoce el día y este campo vale null.
+	RecordedAt *string `json:"recorded_at,omitempty"`
+	// Estado de la solicitud de cobro. También se considera resuelta cuando ya no queda ninguna factura vigente por cobrar. No confirma el pago ni la entrega del correo. Con not_sent o failed, vale null.
+	//
+	// Valores: open, resolved, canceled.
+	RequestStatus *string `json:"request_status,omitempty"`
+	// Último estado que reportó el proveedor para el correo principal, sin contar las copias. Sin seguimiento, incluso si el correo está retenido, vale null.
+	//
+	// Valores: sent, delayed, delivered, opened, bounced, complained.
+	EmailStatus *string `json:"email_status,omitempty"`
+	// Correo o WhatsApp manual. Con not_sent o failed, vale null.
+	//
+	// Valores: email, whatsapp.
+	Channel *string `json:"channel,omitempty"`
+	// Cliente (Receptor): el id de uno de su catálogo (cus_…) o sus datos en un objeto.
+	Customer CollectionReminderHistoryEntryCustomer `json:"customer"`
+	// Qué mensaje: before_due antes de que venza, due_today el día que vence, overdue ya vencida, thank_you gracias por su pago.
+	//
+	// Valores: before_due, due_today, overdue, thank_you.
+	Message string `json:"message"`
+	// Cuántas facturas incluía el aviso.
+	InvoiceCount int64 `json:"invoice_count"`
+	// Motivo de la omisión o del intento fallido. Con recorded, vale null.
+	//
+	// Valores: off, paused, no_email, no_whatsapp, below_minimum, missing_fx, recently, whatsapp, no_mail, failed.
+	Reason *string `json:"reason,omitempty"`
+}
+
+// CollectionReminderHistoryEntryCustomer: Cliente (Receptor): el id de uno de su catálogo (cus_…) o sus datos en un objeto.
+type CollectionReminderHistoryEntryCustomer struct {
+	// RFC (Rfc), 12 caracteres una persona moral y 13 una física.
+	TaxID string `json:"tax_id"`
+	// Nombre o razón social tal como está en la constancia de situación fiscal, sin el régimen de capital (sin «S.A. de C.V.»).
+	LegalName *string `json:"legal_name,omitempty"`
+}
+
+// CollectionReminderHistoryEntryList: Una página de la lista.
+type CollectionReminderHistoryEntryList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []CollectionReminderHistoryEntry `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
 // CollectionReminderInvoice: CollectionReminderInvoice.
 type CollectionReminderInvoice struct {
 	// Folio fiscal que asigna el SAT (UUID del Timbre Fiscal Digital), en mayúsculas.
@@ -4717,7 +4959,7 @@ type CollectionReminderInvoice struct {
 	Series *string `json:"series,omitempty"`
 	// El folio de la factura, si tiene.
 	Folio *string `json:"folio,omitempty"`
-	// Fecha de emisión (Fecha), hora de la Ciudad de México.
+	// Fecha de emisión (Fecha), en la hora del lugar de expedición.
 	Date string `json:"date"`
 	// Total en la moneda del comprobante (Total).
 	Total *float64 `json:"total,omitempty"`
@@ -7691,7 +7933,7 @@ type CreateInvitationParams struct {
 	Email string `json:"email"`
 	// El rol (id de GET /v1/roles, como admin, contador, facturista o uno suyo). owner es Propietario: solo un propietario da o quita ese rol.
 	Role string `json:"role"`
-	// true: todos los permisos, incluidos los que se agreguen después (además de los del rol).
+	// true: todos los permisos, incluidos los que se agreguen después (además de los del rol), menos nomina:medico (certificados médicos), que se da aparte.
 	AllPermissions *bool `json:"all_permissions,omitempty"`
 	// Permisos además de los del rol (GET /v1/permissions).
 	PermissionsAdded []string `json:"permissions_added,omitempty"`
@@ -7805,7 +8047,7 @@ type CreateInvoiceBatchParamsInvoice struct {
 	Folio *int64 `json:"folio,omitempty"`
 	// Con un folio elegido: true para que los siguientes sigan desde ese número.
 	ContinueSequence *bool `json:"continue_sequence,omitempty"`
-	// Fecha de emisión (Fecha) si no es ahora, AAAA-MM-DDTHH:MM:SS hora de la Ciudad de México: hasta 72 horas antes.
+	// Fecha de emisión (Fecha) si no es ahora, AAAA-MM-DDTHH:MM:SS en la hora del lugar de expedición: la del código postal de la sucursal (branch) o, sin ella, la del emisor. Hasta 72 horas antes. Para facturar en el momento, omítala.
 	Date *string `json:"date,omitempty"`
 	// true para mandar el PDF y el XML por correo al timbrar, con el diseño de Fiscalisto. Por omisión no se envía. A un cliente con «Enviar al timbrar: Nunca» no se le envía aunque sea true: warnings lo dice y POST /v1/invoices/{id}/send sí se la manda.
 	SendEmail *bool `json:"send_email,omitempty"`
@@ -9629,7 +9871,7 @@ type CreateRecurringInvoiceParamsInvoice struct {
 	Folio *int64 `json:"folio,omitempty"`
 	// Con un folio elegido: true para que los siguientes sigan desde ese número.
 	ContinueSequence *bool `json:"continue_sequence,omitempty"`
-	// Fecha de emisión (Fecha) si no es ahora, AAAA-MM-DDTHH:MM:SS hora de la Ciudad de México: hasta 72 horas antes.
+	// Fecha de emisión (Fecha) si no es ahora, AAAA-MM-DDTHH:MM:SS en la hora del lugar de expedición: la del código postal de la sucursal (branch) o, sin ella, la del emisor. Hasta 72 horas antes. Para facturar en el momento, omítala.
 	Date *string `json:"date,omitempty"`
 	// true para mandar el PDF y el XML por correo al timbrar, con el diseño de Fiscalisto. Por omisión no se envía. A un cliente con «Enviar al timbrar: Nunca» no se le envía aunque sea true: warnings lo dice y POST /v1/invoices/{id}/send sí se la manda.
 	SendEmail *bool `json:"send_email,omitempty"`
@@ -10669,7 +10911,7 @@ type CreateRoleParams struct {
 	Name string `json:"name"`
 	// Descripción.
 	Description *string `json:"description,omitempty"`
-	// true: todos los permisos, incluidos los que se agreguen después.
+	// true: todos los permisos, incluidos los que se agreguen después, menos nomina:medico (certificados médicos), que se nombra en permissions.
 	AllPermissions *bool `json:"all_permissions,omitempty"`
 	// Sus permisos (GET /v1/permissions). Los que otro necesita se agregan solos (timbrar pide ver facturas).
 	Permissions []string `json:"permissions,omitempty"`
@@ -11043,7 +11285,7 @@ type CreateSalesOrderParams struct {
 	Customer StringOr[CreateSalesOrderParamsCustomer] `json:"customer,omitzero"`
 	// Los conceptos, como en POST /v1/invoices (hasta 200). Obligatorios salvo con quote.
 	Items []CreateSalesOrderParamsItem `json:"items,omitempty"`
-	// Confirmarlo en el mismo paso (por omisión false: queda en draft). Confirmado, aparta lo pedido en el almacén.
+	// Confirmar aparta lo pedido en el almacén y requiere permiso para editar pedidos. Si omite confirm se guarda un borrador, excepto al convertir una cotización con permiso para confirmar.
 	Confirm *bool `json:"confirm,omitempty"`
 	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
 	Metadata map[string]string `json:"metadata,omitempty"`
@@ -13477,7 +13719,7 @@ type EmployeeDocument struct {
 	Employee StringOr[Employee] `json:"employee"`
 	// El nombre del empleado.
 	EmployeeName string `json:"employee_name"`
-	// Qué es: un documento que se firma (contrato, anexo, teletrabajo, aviso, convenio, rescision, constancia, otro, renuncia) o un archivo del expediente (identificacion, curp, domicilio…).
+	// Qué es: un documento que se firma (contrato, anexo, teletrabajo, aviso, convenio, rescision, constancia, otro, renuncia) o un archivo del expediente (identificacion, curp, domicilio…). De un certificado médico (medico) la API solo dice que existe: su nota y sus fechas van en null.
 	//
 	// Valores: contrato, anexo, teletrabajo, aviso, convenio, rescision, constancia, otro, renuncia, identificacion, curp, constancia_fiscal, nss, domicilio, acta, cuenta, infonavit, estudios, licencia, medico, alta_imss, acuse_rescision, convenio_ratificado, aviso_pension, otro_archivo.
 	Kind string `json:"kind"`
@@ -14451,6 +14693,198 @@ type ExpenseReportPayroll struct {
 	Adjustment float64 `json:"adjustment"`
 	// Lo que neto cobra o paga en el recibo por esta comprobación.
 	Net float64 `json:"net"`
+}
+
+// ExpenseReview: Gastos para revisar de un emisor.
+type ExpenseReview struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer string `json:"issuer"`
+	// Meses que se revisan, incluido el mes de la fecha de corte.
+	Months int64 `json:"months"`
+	// Primer día del periodo de avisos.
+	From string `json:"from"`
+	// Último día incluido. Es el 31 de diciembre de un año anterior o la fecha local del emisor al consultar la primera página.
+	Through string `json:"through"`
+	// Moneda de los importes y umbrales.
+	Currency string `json:"currency"`
+	// CFDI recibidos sin tipo de cambio válido en el periodo y los 12 meses previos de comparación. Faltan sus importes en pesos.
+	MissingFx int64 `json:"missing_fx"`
+	// Reglas de la empresa. Un umbral en null no se aplica.
+	Thresholds ExpenseReviewThresholds `json:"thresholds"`
+	// Avisos del mes más reciente al más antiguo, de mayor a menor importe.
+	Items []ExpenseReviewItem `json:"items"`
+	// true si quedan más avisos para la siguiente página.
+	HasMore bool `json:"has_more"`
+	// Cursor para continuar con los mismos filtros y emisor. Es null cuando no quedan avisos.
+	NextCursor *string `json:"next_cursor,omitempty"`
+}
+
+// ExpenseReviewItem: ExpenseReviewItem.
+type ExpenseReviewItem struct {
+	// Clave del aviso en Para revisar.
+	Key string `json:"key"`
+	// Proveedor nuevo, gasto inusual por categoría o proveedor, aumento de precio o de cobro por servicio.
+	//
+	// Valores: new_supplier, category_spike, supplier_spike, price_increase, service_charge_increase.
+	Kind string `json:"kind"`
+	// El mes (AAAA-MM).
+	Month string `json:"month"`
+	// Título del aviso en la app.
+	Title string `json:"title"`
+	// Por qué conviene revisarlo.
+	Detail string `json:"detail"`
+	// RFC del proveedor, o null en un aviso por categoría.
+	SupplierTaxID *string `json:"supplier_tax_id,omitempty"`
+	// Importe sin impuestos en pesos. Para un alza es el precio unitario o el cobro por servicio del último mes de compra.
+	Amount float64 `json:"amount"`
+	// Un CFDI relacionado (sat_…), o null si no hay uno disponible.
+	SATInvoice *string `json:"sat_invoice,omitempty"`
+	// Abierto (open) o revisado (reviewed).
+	//
+	// Valores: open, reviewed.
+	Status string `json:"status"`
+	// Cuándo se revisó, o null si está abierto.
+	ReviewedAt *string `json:"reviewed_at,omitempty"`
+}
+
+// ExpenseReviewThresholds: Reglas de la empresa. Un umbral en null no se aplica.
+type ExpenseReviewThresholds struct {
+	// Factura mínima para revisar a un proveedor nuevo.
+	NewSupplierAmount *float64 `json:"new_supplier_amount,omitempty"`
+	// Gasto mensual mínimo para revisar un aumento inusual.
+	SpikeAmount *float64 `json:"spike_amount,omitempty"`
+	// Cuántas veces debe superar el promedio mensual.
+	SpikeMultiplier *float64 `json:"spike_multiplier,omitempty"`
+	// Alza porcentual por encima de la cual se avisa.
+	PriceIncreasePercent *float64 `json:"price_increase_percent,omitempty"`
+	// Reglas activas que necesitan un monto para empezar a revisar.
+	WaitingFor []string `json:"waiting_for"`
+}
+
+// ExpenseSummary: Gasto de un emisor por fecha del CFDI, con el periodo anterior, las categorías y los principales proveedores.
+type ExpenseSummary struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer string `json:"issuer"`
+	// Moneda, clave ISO 4217 de c_Moneda (MXN, USD, EUR…). Por omisión MXN.
+	Currency string `json:"currency"`
+	// Gasto del periodo elegido. Las fechas incluyen ambos extremos.
+	Current ExpenseSummaryCurrent `json:"current"`
+	// Gasto del periodo de comparación. Las fechas incluyen ambos extremos.
+	Previous ExpenseSummaryPrevious `json:"previous"`
+	// Movimientos de fondos del periodo elegido que se excluyeron del gasto. invoice_count cuenta las facturas de ingreso.
+	ExcludedTransfers ExpenseSummaryExcludedTransfers `json:"excluded_transfers"`
+	// Importes conocidos del periodo elegido por categoría, de mayor a menor.
+	Categories []ExpenseSummaryCategory `json:"categories"`
+	// Gasto de cada mes (AAAA-MM) antes de redondear las categorías. Úselo para conciliar centavos y detectar meses incompletos.
+	MonthlyTotals []ExpenseSummaryMonthlyTotal `json:"monthly_totals"`
+	// Importes conocidos por mes (AAAA-MM) y categoría del periodo elegido. Se omiten las combinaciones sin registros.
+	ByMonth []ExpenseSummaryByMonthItem `json:"by_month"`
+	// Número de proveedores con gasto conocido positivo, antes de limitar la lista a 25.
+	SupplierCount int64 `json:"supplier_count"`
+	// Hasta 25 proveedores con mayor gasto conocido en el periodo elegido. previous_known_value corresponde al periodo de comparación e invoice_count cuenta las facturas de ingreso del periodo elegido.
+	Suppliers []ExpenseSummarySupplier `json:"suppliers"`
+}
+
+// ExpenseSummaryByMonthItem: ExpenseSummaryByMonthItem.
+type ExpenseSummaryByMonthItem struct {
+	// Un solo mes, del 1 al 12 (MesIni y MesFin iguales).
+	Month string `json:"month"`
+	// Categoría del gasto en este mes.
+	Category string `json:"category"`
+	// Gasto neto conocido del mes y la categoría en pesos antes de impuestos.
+	KnownValue float64 `json:"known_value"`
+}
+
+// ExpenseSummaryCategory: ExpenseSummaryCategory.
+type ExpenseSummaryCategory struct {
+	// Nombre.
+	Name string `json:"name"`
+	// Gasto neto conocido de la categoría en pesos antes de impuestos, en el periodo elegido.
+	KnownValue float64 `json:"known_value"`
+}
+
+// ExpenseSummaryCurrent: Gasto del periodo elegido. Las fechas incluyen ambos extremos.
+type ExpenseSummaryCurrent struct {
+	// Primer día del periodo de gasto, incluido.
+	From string `json:"from"`
+	// Último día del periodo de gasto, incluido.
+	Through string `json:"through"`
+	// Importe en pesos. Es null si falta el tipo de cambio de algún CFDI con importe neto distinto de cero.
+	Value *float64 `json:"value,omitempty"`
+	// Importe neto que sí se pudo expresar en pesos, aun si el total está incompleto.
+	KnownValue float64 `json:"known_value"`
+	// Número de CFDI con importe neto distinto de cero que no se pudieron convertir a pesos.
+	MissingExchangeRateCount int64 `json:"missing_exchange_rate_count"`
+	// Id de un CFDI sin tipo de cambio válido para consultar en GET /v1/sat_invoices/{id}. Es null cuando no falta ninguno.
+	ExampleMissingExchangeRateInvoice *string `json:"example_missing_exchange_rate_invoice,omitempty"`
+}
+
+// ExpenseSummaryExcludedTransfers: Movimientos de fondos del periodo elegido que se excluyeron del gasto. invoice_count cuenta las facturas de ingreso.
+type ExpenseSummaryExcludedTransfers struct {
+	// Facturas de ingreso clasificadas como movimientos de fondos en el periodo elegido. No incluye notas de crédito.
+	InvoiceCount int64 `json:"invoice_count"`
+	// Notas de crédito clasificadas como movimientos fuera del gasto en el periodo elegido.
+	CreditNoteCount int64 `json:"credit_note_count"`
+	// Importe en pesos. Es null si falta el tipo de cambio de algún CFDI con importe neto distinto de cero.
+	Value *float64 `json:"value,omitempty"`
+	// Importe neto que sí se pudo expresar en pesos, aun si el total está incompleto.
+	KnownValue float64 `json:"known_value"`
+	// Número de CFDI con importe neto distinto de cero que no se pudieron convertir a pesos.
+	MissingExchangeRateCount int64 `json:"missing_exchange_rate_count"`
+	// Id de un CFDI sin tipo de cambio válido para consultar en GET /v1/sat_invoices/{id}. Es null cuando no falta ninguno.
+	ExampleMissingExchangeRateInvoice *string `json:"example_missing_exchange_rate_invoice,omitempty"`
+}
+
+// ExpenseSummaryMonthlyTotal: ExpenseSummaryMonthlyTotal.
+type ExpenseSummaryMonthlyTotal struct {
+	// Un solo mes, del 1 al 12 (MesIni y MesFin iguales).
+	Month string `json:"month"`
+	// Importe en pesos. Es null si falta el tipo de cambio de algún CFDI con importe neto distinto de cero.
+	Value *float64 `json:"value,omitempty"`
+	// Importe neto que sí se pudo expresar en pesos, aun si el total está incompleto.
+	KnownValue float64 `json:"known_value"`
+	// Número de CFDI con importe neto distinto de cero que no se pudieron convertir a pesos.
+	MissingExchangeRateCount int64 `json:"missing_exchange_rate_count"`
+	// Id de un CFDI sin tipo de cambio válido para consultar en GET /v1/sat_invoices/{id}. Es null cuando no falta ninguno.
+	ExampleMissingExchangeRateInvoice *string `json:"example_missing_exchange_rate_invoice,omitempty"`
+}
+
+// ExpenseSummaryPrevious: Gasto del periodo de comparación. Las fechas incluyen ambos extremos.
+type ExpenseSummaryPrevious struct {
+	// Primer día del periodo de gasto, incluido.
+	From string `json:"from"`
+	// Último día del periodo de gasto, incluido.
+	Through string `json:"through"`
+	// Importe en pesos. Es null si falta el tipo de cambio de algún CFDI con importe neto distinto de cero.
+	Value *float64 `json:"value,omitempty"`
+	// Importe neto que sí se pudo expresar en pesos, aun si el total está incompleto.
+	KnownValue float64 `json:"known_value"`
+	// Número de CFDI con importe neto distinto de cero que no se pudieron convertir a pesos.
+	MissingExchangeRateCount int64 `json:"missing_exchange_rate_count"`
+	// Id de un CFDI sin tipo de cambio válido para consultar en GET /v1/sat_invoices/{id}. Es null cuando no falta ninguno.
+	ExampleMissingExchangeRateInvoice *string `json:"example_missing_exchange_rate_invoice,omitempty"`
+}
+
+// ExpenseSummarySupplier: ExpenseSummarySupplier.
+type ExpenseSummarySupplier struct {
+	// RFC (Rfc), 12 caracteres una persona moral y 13 una física.
+	TaxID string `json:"tax_id"`
+	// Nombre.
+	Name *string `json:"name,omitempty"`
+	// Gasto neto conocido con el proveedor en pesos antes de impuestos, en el periodo elegido.
+	KnownValue float64 `json:"known_value"`
+	// Gasto neto conocido con el proveedor en pesos antes de impuestos, en el periodo de comparación.
+	PreviousKnownValue float64 `json:"previous_known_value"`
+	// Facturas de ingreso del proveedor en el periodo elegido, sin movimientos de fondos ni notas de crédito.
+	InvoiceCount int64 `json:"invoice_count"`
 }
 
 // Export: Las facturas de un emisor en un periodo, en un ZIP o en Excel.
@@ -15729,7 +16163,7 @@ type FxRevaluationDocument struct {
 	Name string `json:"name"`
 	// Su serie y folio, o null si no tiene.
 	SeriesFolio *string `json:"series_folio,omitempty"`
-	// Fecha de emisión (Fecha), hora de la Ciudad de México.
+	// Fecha de emisión (Fecha), en la hora del lugar de expedición.
 	Date string `json:"date"`
 	// Moneda de la factura pagada (MonedaDR).
 	Currency string `json:"currency"`
@@ -15783,7 +16217,7 @@ type GeneralLedgerAccount struct {
 
 // GeneralLedgerAccountMovement: GeneralLedgerAccountMovement.
 type GeneralLedgerAccountMovement struct {
-	// Fecha de emisión (Fecha), hora de la Ciudad de México.
+	// Fecha de emisión (Fecha), en la hora del lugar de expedición.
 	Date string `json:"date"`
 	// La póliza (el mismo id de GET /v1/accounting/journal_entries).
 	JournalEntry string `json:"journal_entry"`
@@ -15937,6 +16371,14 @@ type GetCashForecastParams struct {
 type GetClimateParams struct {
 	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
+}
+
+// GetCloseStepsParams: los campos de «Consultar el avance del cierre mensual».
+type GetCloseStepsParams struct {
+	// El emisor (iss_…).
+	Issuer string `json:"issuer"`
+	// El mes (AAAA-MM).
+	Period string `json:"period"`
 }
 
 // GetClosedPeriodChangesParams: los campos de «Ver qué cambió en un mes cerrado».
@@ -16147,6 +16589,34 @@ type GetExpensePolicyParams struct {
 	Issuer *string `json:"issuer,omitempty"`
 }
 
+// GetExpenseReviewParams: los campos de «Consultar gastos para revisar».
+type GetExpenseReviewParams struct {
+	// El emisor (iss_…).
+	Issuer string `json:"issuer"`
+	// Año del cierre de la consulta, de 2014 al año actual. Para años anteriores, los avisos terminan en diciembre. Se aplican las reglas y marcas de revisión actuales.
+	Year *int64 `json:"year,omitempty"`
+	// Periodo de 3, 6 o 12 meses hasta la fecha de corte. Por omisión 3.
+	//
+	// Valores: 3, 6, 12.
+	Months *int64 `json:"months,omitempty"`
+	// Solo abiertos (open) o solo revisados (reviewed).
+	//
+	// Valores: open, reviewed.
+	Status *string `json:"status,omitempty"`
+	// Cuántos por página, de 1 a 100. Por omisión 10.
+	Limit *int64 `json:"limit,omitempty"`
+	// El next_cursor de la página anterior. Conserve el emisor, el año, los meses y el filtro de estado.
+	StartingAfter *string `json:"starting_after,omitempty"`
+}
+
+// GetExpenseSummaryParams: los campos de «Comparar gastos de un emisor».
+type GetExpenseSummaryParams struct {
+	// El emisor (iss_…).
+	Issuer string `json:"issuer"`
+	// Año de 2014 al año actual del emisor. Si se omite, se toman el mes en curso hasta hoy y los 11 meses anteriores.
+	Year *int64 `json:"year,omitempty"`
+}
+
 // GetFinancialRatiosParams: los campos de «Ver las razones financieras».
 type GetFinancialRatiosParams struct {
 	// El mes (AAAA-MM).
@@ -16299,6 +16769,22 @@ type GetLegalReserveParams struct {
 	Year *int64 `json:"year,omitempty"`
 }
 
+// GetMissingSatDocumentsParams: los campos de «Consultar qué XML faltan del SAT».
+type GetMissingSatDocumentsParams struct {
+	// El emisor (iss_…).
+	Issuer string `json:"issuer"`
+	// Máximo de documentos y de intervalos por separado. De 1 a 500, por omisión 500.
+	Limit *int64 `json:"limit,omitempty"`
+}
+
+// GetMonthlyTaxSummaryParams: los campos de «Consultar la estimación de impuestos del mes».
+type GetMonthlyTaxSummaryParams struct {
+	// El emisor (iss_…).
+	Issuer string `json:"issuer"`
+	// Mes del RFC (AAAA-MM), desde 2014-01 hasta el mes actual.
+	Period string `json:"period"`
+}
+
 // GetNonprofitAnnualReturnParams: los campos de «Calcular la declaración anual de una persona moral con fines no lucrativos».
 type GetNonprofitAnnualReturnParams struct {
 	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
@@ -16405,6 +16891,42 @@ type GetPurchaseApprovalStepsParams struct {
 	Issuer *string `json:"issuer,omitempty"`
 }
 
+// GetPurchaseSpendSummaryParams: los campos de «Consultar compras, recepciones y pagos».
+type GetPurchaseSpendSummaryParams struct {
+	// El emisor (iss_…).
+	Issuer string `json:"issuer"`
+	// Primer día del periodo de compra o pago, incluido.
+	From string `json:"from"`
+	// Último día del periodo de compra o pago, incluido.
+	To string `json:"to"`
+	// ordered para lo pedido sin remanentes cancelados, received para lo recibido de esas órdenes o paid por fecha del pago, anticipo o compra directa.
+	//
+	// Valores: ordered, received, paid.
+	Basis *string `json:"basis,omitempty"`
+	// Ruta o nombre único de la categoría, o sin categoría. No se usa con paid.
+	Category *string `json:"category,omitempty"`
+	// Producto del catálogo (prd_…). No se usa con paid.
+	Product *string `json:"product,omitempty"`
+	// Solo las que llegan a este almacén (whs_…).
+	Warehouse *string `json:"warehouse,omitempty"`
+	// RFC o clave del proveedor. Para distinguir a proveedores con el mismo RFC genérico use supplier_order en su lugar.
+	Supplier *string `json:"supplier,omitempty"`
+	// Una orden (pur_…) de suppliers para consultar a ese proveedor. No se combina con supplier.
+	SupplierOrder *string `json:"supplier_order,omitempty"`
+	// Nombre de una etiqueta de órdenes de compra.
+	Tag *string `json:"tag,omitempty"`
+	// Movimientos del periodo elegido (current) o del anterior (previous). No cambia los totales.
+	//
+	// Valores: current, previous.
+	DetailPeriod *string `json:"detail_period,omitempty"`
+	// Con true, el detalle solo incluye movimientos sin tipo de cambio. Conserva los totales del periodo.
+	MissingFx *bool `json:"missing_fx,omitempty"`
+	// Cuántos elementos saltar en cada lista. Empiece en cero y continúe con next_offset.
+	Offset *int64 `json:"offset,omitempty"`
+	// Cuántos por página, de 1 a 100. Por omisión 10.
+	Limit *int64 `json:"limit,omitempty"`
+}
+
 // GetRepseProfileParams: los campos de «Ver los datos del sujeto obligado».
 type GetRepseProfileParams struct {
 	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
@@ -16485,6 +17007,62 @@ type GetSatDeclarationCalendarParams struct {
 	Issuer *string `json:"issuer,omitempty"`
 	// El ejercicio, como 2026. Por omisión, el actual.
 	Year *int64 `json:"year,omitempty"`
+}
+
+// GetSatInvoiceSummaryParams: los campos de «Resumir facturas del SAT».
+type GetSatInvoiceSummaryParams struct {
+	// El emisor (iss_…).
+	Issuer string `json:"issuer"`
+	// received (por omisión) o issued.
+	//
+	// Valores: received, issued.
+	Direction *string `json:"direction,omitempty"`
+	// Total, subtotal, IVA trasladado (iva), IVA retenido (iva_withheld), ISR retenido (isr_withheld), saldo pendiente (outstanding_balance) o número de CFDI (count). Las notas de crédito se restan salvo en outstanding_balance y count.
+	//
+	// Valores: total, subtotal, iva, iva_withheld, isr_withheld, outstanding_balance, count.
+	Metric *string `json:"metric,omitempty"`
+	// Por mes, año, proveedor en recibidas o cliente en emitidas (counterparty), categoría, tipo de CFDI o forma de pago. Use none para omitir el desglose.
+	//
+	// Valores: month, year, counterparty, category, type, payment_form, none.
+	GroupBy *string `json:"group_by,omitempty"`
+	// Sin type se incluyen ingresos (I) y notas de crédito (E). Para un solo tipo, indique su clave. La nómina emitida (N) requiere nomina:ver. Para pagos (P) y traslados (T) use metric=count porque el total del XML es cero.
+	//
+	// Valores: I, E, P, T, N.
+	Type *string `json:"type,omitempty"`
+	// El RFC de quien la emitió (recibidas) o de quien la recibió (emitidas).
+	CounterpartyTaxID *string `json:"counterparty_tax_id,omitempty"`
+	// Nombre o RFC, completo o en parte, del proveedor (recibidas) o cliente (emitidas). Busca las primeras ocho palabras en cualquier orden, sin distinguir acentos ni mayúsculas. Se combina con counterparty_tax_id.
+	CounterpartySearch *string `json:"counterparty_search,omitempty"`
+	// Moneda de la factura en tres letras mayúsculas, como MXN o USD. El filtro MXN también incluye XXX y los comprobantes sin moneda. Use XXX para pedir solo esa clave.
+	Currency *string `json:"currency,omitempty"`
+	// Con missing, solo ingresos, notas de crédito y recibos de nómina en otra moneda con total distinto de cero y sin tipo de cambio positivo. Se mantienen los filtros de tipo y cancelación.
+	//
+	// Valores: missing.
+	ExchangeRate *string `json:"exchange_rate,omitempty"`
+	// Método de pago (MetodoPago): PUE (en una sola exhibición) o PPD (en parcialidades o diferido).
+	//
+	// Valores: PUE, PPD.
+	PaymentMethod *string `json:"payment_method,omitempty"`
+	// Total mínimo, incluido, en la moneda de cada factura, sin conversión.
+	TotalGte *float64 `json:"total[gte],omitempty"`
+	// Total máximo, incluido, en la moneda de cada factura, sin conversión.
+	TotalLte *float64 `json:"total[lte],omitempty"`
+	// Fecha del CFDI desde este día, incluido (AAAA-MM-DD).
+	DateGte *string `json:"date[gte],omitempty"`
+	// Fecha del CFDI hasta este día, incluido (AAAA-MM-DD).
+	DateLte *string `json:"date[lte],omitempty"`
+	// Categoría de gasto de Fiscalisto, por ejemplo Combustible.
+	//
+	// Valores: Renta y arrendamiento, Servicios profesionales, Nómina y personal, Transporte y fletes, Combustible, Viáticos y viajes, Alimentos y representación, Telecomunicaciones e internet, Energía y agua, Software y suscripciones, Equipo de cómputo, Papelería y oficina, Mantenimiento y reparaciones, Publicidad y marketing, Seguros y fianzas, Comisiones bancarias y financieras, Impuestos y derechos, Compras de mercancía e inventario, Materias primas y producción, Activo fijo y mobiliario, Vehículos, Capacitación, Donativos, Otros gastos.
+	Category *string `json:"category,omitempty"`
+	// Busca todas las palabras en los conceptos del CFDI. El cálculo incluye el comprobante completo.
+	ConceptSearch *string `json:"concept_search,omitempty"`
+	// Solo CFDI pendientes de pago o con pagos parciales.
+	OnlyOutstanding *bool `json:"only_outstanding,omitempty"`
+	// Incluya también los CFDI cancelados en el cálculo.
+	IncludeCanceled *bool `json:"include_canceled,omitempty"`
+	// Máximo de grupos, de 1 a 50. Por omisión son 36 para month y year, y 20 para los demás desgloses.
+	Limit *int64 `json:"limit,omitempty"`
 }
 
 // GetSatRiskCheckParams: los campos de «Revisar como el SAT».
@@ -17385,7 +17963,7 @@ type ImssMovement struct {
 	//
 	// Valores: 08, 07, 02.
 	MovementType string `json:"movement_type"`
-	// Fecha de emisión (Fecha), hora de la Ciudad de México.
+	// Fecha de emisión (Fecha), en la hora del lugar de expedición.
 	Date string `json:"date"`
 	// Salario diario integrado (SalarioDiarioIntegrado): no menor al salario diario.
 	IntegratedDailySalary *float64 `json:"integrated_daily_salary,omitempty"`
@@ -18741,7 +19319,7 @@ type Invitation struct {
 	Email string `json:"email"`
 	// El rol (id de GET /v1/roles).
 	Role string `json:"role"`
-	// true: todos los permisos, incluidos los que se agreguen después.
+	// true: todos los permisos, incluidos los que se agreguen después, menos nomina:medico (certificados médicos), que se da aparte.
 	AllPermissions bool `json:"all_permissions"`
 	// Permisos además de los del rol.
 	PermissionsAdded []string `json:"permissions_added"`
@@ -18817,7 +19395,7 @@ type Invoice struct {
 	Series *string `json:"series,omitempty"`
 	// Folio interno. En una rechazada es el que se intentó: no se gasta, y el siguiente CFDI de la serie lo usa.
 	Folio *string `json:"folio,omitempty"`
-	// Fecha de emisión (Fecha), hora de la Ciudad de México.
+	// Fecha de emisión (Fecha), en la hora del lugar de expedición.
 	Date *string `json:"date,omitempty"`
 	// El cliente (Receptor) como quedó en el CFDI: RFC, nombre, régimen fiscal y código postal (y foreign si es extranjero).
 	Customer InvoiceCustomer `json:"customer"`
@@ -18873,6 +19451,8 @@ type Invoice struct {
 	Email *InvoiceEmail `json:"email,omitempty"`
 	// Por qué el SAT o el PAC no lo aceptaron: mensaje, código del SAT y texto original.
 	Error *InvoiceError `json:"error,omitempty"`
+	// Solo con `status: processing`: por qué sigue sin confirmarse cuando el PAC sí contestó. O rechazó el reenvío mientras se revisa si un envío anterior sin respuesta se timbró, o tiene un CFDI que no se puede distinguir de este. No la mande otra vez: termina en `valid` o `rejected`.
+	ProcessingReason *string `json:"processing_reason,omitempty"`
 	// La factura recurrente (rin_…) que la timbró sola, o null si se timbró con una llamada.
 	RecurringInvoice *StringOr[RecurringInvoice] `json:"recurring_invoice,omitempty"`
 	// Los tickets (`tkt_…`) que factura: el que su cliente facturó en la autofactura, el que su equipo facturó desde la página del ticket o los que asoció a ella. Vacío en las demás; los de una factura global están en GET /v1/tickets con `status=global`.
@@ -19221,7 +19801,7 @@ type InvoiceCreate struct {
 	Folio *int64 `json:"folio,omitempty"`
 	// Con un folio elegido: true para que los siguientes sigan desde ese número.
 	ContinueSequence *bool `json:"continue_sequence,omitempty"`
-	// Fecha de emisión (Fecha) si no es ahora, AAAA-MM-DDTHH:MM:SS hora de la Ciudad de México: hasta 72 horas antes.
+	// Fecha de emisión (Fecha) si no es ahora, AAAA-MM-DDTHH:MM:SS en la hora del lugar de expedición: la del código postal de la sucursal (branch) o, sin ella, la del emisor. Hasta 72 horas antes. Para facturar en el momento, omítala.
 	Date *string `json:"date,omitempty"`
 	// true para mandar el PDF y el XML por correo al timbrar, con el diseño de Fiscalisto. Por omisión no se envía. A un cliente con «Enviar al timbrar: Nunca» no se le envía aunque sea true: warnings lo dice y POST /v1/invoices/{id}/send sí se la manda.
 	SendEmail *bool `json:"send_email,omitempty"`
@@ -20301,7 +20881,7 @@ type InvoiceCreateNotariosNotary struct {
 type InvoiceCreateNotariosOperation struct {
 	// Número de instrumento notarial (NumInstrumentoNotarial).
 	InstrumentNumber int64 `json:"instrument_number"`
-	// Fecha de emisión (Fecha), hora de la Ciudad de México.
+	// Fecha de emisión (Fecha), en la hora del lugar de expedición.
 	Date string `json:"date"`
 	// Importe.
 	Amount float64 `json:"amount"`
@@ -20467,6 +21047,10 @@ type InvoiceDraft struct {
 	Stamping bool `json:"stamping"`
 	// Programado en Fiscalisto («Programar timbrado») para timbrarse solo a esa hora; null si no.
 	ScheduledAt *string `json:"scheduled_at,omitempty"`
+	// Falta elegir la moneda del borrador. Revise los importes antes de timbrar. Un traslado sin importe no necesita moneda.
+	CurrencyPending bool `json:"currency_pending"`
+	// El último intento de timbrado programado falló. Revise el borrador en Fiscalisto antes de volver a intentarlo.
+	ScheduleFailed bool `json:"schedule_failed"`
 	// Al timbrarlo se manda por correo a customer.email.
 	SendEmail bool `json:"send_email"`
 	// Copias del correo al timbrarlo.
@@ -20529,8 +21113,10 @@ type InvoiceList struct {
 	Object string `json:"object"`
 	// Los objetos de esta página.
 	Data []Invoice `json:"data"`
-	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	// Si es true, pida otra página con starting_after. Use next_cursor si aparece o el id del último elemento en los demás casos.
 	HasMore bool `json:"has_more"`
+	// Para seguir con status=draft, envíe este valor en starting_after sin cambiar los filtros. La página puede continuar aunque alguien descarte el último borrador que vio.
+	NextCursor *string `json:"next_cursor,omitempty"`
 	// La ruta de esta lista.
 	URL string `json:"url"`
 }
@@ -20951,7 +21537,7 @@ type InvoicePreview struct {
 	Series *string `json:"series,omitempty"`
 	// El folio que tendría si se timbrara ahora; otra factura timbrada antes puede tomarlo.
 	Folio *string `json:"folio,omitempty"`
-	// Fecha de emisión (Fecha), hora de la Ciudad de México.
+	// Fecha de emisión (Fecha), en la hora del lugar de expedición.
 	Date *string `json:"date,omitempty"`
 	// Cliente (Receptor): el id de uno de su catálogo (cus_…) o sus datos en un objeto.
 	Customer InvoicePreviewCustomer `json:"customer"`
@@ -22121,6 +22707,18 @@ type ListClimateSurveysParams struct {
 	CreatedLt *string `json:"created[lt],omitempty"`
 }
 
+// ListCollectionReminderHistoryParams: los campos de «Consultar el historial de recordatorios de cobro».
+type ListCollectionReminderHistoryParams struct {
+	// Cuántos por página, de 1 a 100. Por omisión 10.
+	Limit *int64 `json:"limit,omitempty"`
+	// El id del último de la página anterior, para la siguiente.
+	StartingAfter *string `json:"starting_after,omitempty"`
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+	// RFC del cliente o su id (cus_…). Si el RFC es genérico, use el id para distinguir al cliente por nombre.
+	Customer *string `json:"customer,omitempty"`
+}
+
 // ListCollectionRemindersParams: los campos de «Listar recordatorios de cobro».
 type ListCollectionRemindersParams struct {
 	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
@@ -22633,7 +23231,7 @@ type ListInvoiceBatchesParams struct {
 type ListInvoicesParams struct {
 	// Cuántos por página, de 1 a 100. Por omisión 10.
 	Limit *int64 `json:"limit,omitempty"`
-	// El id del último de la página anterior, para la siguiente.
+	// Para la siguiente página, envíe next_cursor si está disponible con status=draft. En los demás casos envíe el id del último elemento.
 	StartingAfter *string `json:"starting_after,omitempty"`
 	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
 	Issuer *string `json:"issuer,omitempty"`
@@ -22647,6 +23245,8 @@ type ListInvoicesParams struct {
 	Type *string `json:"type,omitempty"`
 	// RFC del cliente o su id (cus_…).
 	Customer *string `json:"customer,omitempty"`
+	// Nombre o RFC del cliente, completo o en parte (hasta 120 caracteres). Busca las primeras ocho palabras en cualquier orden, también con status=draft. Si envía customer, se aplican ambos filtros.
+	CustomerSearch *string `json:"customer_search,omitempty"`
 	// Método de pago (MetodoPago): PUE (en una sola exhibición) o PPD (en parcialidades o diferido).
 	//
 	// Valores: PUE, PPD.
@@ -23235,6 +23835,18 @@ type ListPurchaseOrdersParams struct {
 	StartingAfter *string `json:"starting_after,omitempty"`
 	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
 	Issuer *string `json:"issuer,omitempty"`
+	// receive para entregas pendientes, invoice para partidas recibidas que esperan factura y approval para solicitudes de aprobación.
+	//
+	// Valores: receive, invoice, approval.
+	Pending *string `json:"pending,omitempty"`
+	// Pagadas, pagadas en parte o sin pagar. Se necesita permiso para ver costos.
+	//
+	// Valores: paid, partial, unpaid.
+	PaymentStatus *string `json:"payment_status,omitempty"`
+	// Nombre del proveedor, RFC o folio de la orden de compra.
+	Search *string `json:"search,omitempty"`
+	// Solo las órdenes con esta etiqueta activa. Indique su nombre.
+	Tag *string `json:"tag,omitempty"`
 	// draft, sent, partially_received, received, closed o canceled.
 	//
 	// Valores: draft, sent, partially_received, received, closed, canceled.
@@ -23581,6 +24193,10 @@ type ListSalesOrdersParams struct {
 	StartingAfter *string `json:"starting_after,omitempty"`
 	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
 	Issuer *string `json:"issuer,omitempty"`
+	// Pedidos por confirmar, entregar, con entrega vencida, por facturar o con saldo por cobrar confirmado.
+	//
+	// Valores: to_confirm, to_deliver, late, to_invoice, to_collect.
+	Queue *string `json:"queue,omitempty"`
 	// Solo los que estén en este estado.
 	//
 	// Valores: draft, confirmed, partially_delivered, delivered, invoiced, paid, closed, canceled.
@@ -23649,6 +24265,8 @@ type ListSatDownloadsParams struct {
 	StartingAfter *string `json:"starting_after,omitempty"`
 	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
 	Issuer *string `json:"issuer,omitempty"`
+	// true para incluir también las descargas de XML de facturas de la aplicación en los emisores propios en producción. En pruebas y para emisores conectados solo aparecen las de la API.
+	IncludeApp *bool `json:"include_app,omitempty"`
 	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
 	CreatedGte *string `json:"created[gte],omitempty"`
 	// Creados después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
@@ -23727,6 +24345,14 @@ type ListSatFindingsParams struct {
 	DateLteValue *string `json:"date_lte,omitempty"`
 }
 
+// ListSatInvoicePaymentsParams: los campos de «Consultar las parcialidades de una factura».
+type ListSatInvoicePaymentsParams struct {
+	// Cuántos por página, de 1 a 100. Por omisión 10.
+	Limit *int64 `json:"limit,omitempty"`
+	// El id del último de la página anterior, para la siguiente.
+	StartingAfter *string `json:"starting_after,omitempty"`
+}
+
 // ListSatInvoicesParams: los campos de «Listar facturas del SAT».
 type ListSatInvoicesParams struct {
 	// Cuántos por página, de 1 a 100. Por omisión 10.
@@ -23739,12 +24365,34 @@ type ListSatInvoicesParams struct {
 	//
 	// Valores: received, issued.
 	Direction *string `json:"direction,omitempty"`
+	// Folio fiscal completo de la factura, sin distinguir mayúsculas de minúsculas.
+	UUID *string `json:"uuid,omitempty"`
+	// Serie exacta del XML. Respete las mayúsculas y minúsculas.
+	Series *string `json:"series,omitempty"`
+	// Folio exacto del XML. Conserve los ceros a la izquierda. Puede combinarlo con series y counterparty_tax_id.
+	Folio *string `json:"folio,omitempty"`
 	// I, E, P, T o N.
 	//
 	// Valores: I, E, P, T, N.
 	Type *string `json:"type,omitempty"`
 	// El RFC de quien la emitió (recibidas) o de quien la recibió (emitidas).
 	CounterpartyTaxID *string `json:"counterparty_tax_id,omitempty"`
+	// Nombre o RFC, completo o en parte, del proveedor (recibidas) o cliente (emitidas). Busca las primeras ocho palabras en cualquier orden, sin distinguir acentos ni mayúsculas. Se combina con counterparty_tax_id.
+	CounterpartySearch *string `json:"counterparty_search,omitempty"`
+	// Moneda de la factura en tres letras mayúsculas, como MXN o USD. El filtro MXN también incluye XXX y los comprobantes sin moneda. Use XXX para pedir solo esa clave.
+	Currency *string `json:"currency,omitempty"`
+	// Con missing, muestra los ingresos, notas de crédito y recibos de nómina en otra moneda con un total distinto de cero y sin tipo de cambio positivo. También pueden aparecer canceladas.
+	//
+	// Valores: missing.
+	ExchangeRate *string `json:"exchange_rate,omitempty"`
+	// Método de pago (MetodoPago): PUE (en una sola exhibición) o PPD (en parcialidades o diferido).
+	//
+	// Valores: PUE, PPD.
+	PaymentMethod *string `json:"payment_method,omitempty"`
+	// Total mínimo, incluido, en la moneda de cada factura, sin conversión.
+	TotalGte *float64 `json:"total[gte],omitempty"`
+	// Total máximo, incluido, en la moneda de cada factura, sin conversión.
+	TotalLte *float64 `json:"total[lte],omitempty"`
 	// Con fecha desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
 	DateGte *string `json:"date[gte],omitempty"`
 	// Con fecha después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
@@ -24149,6 +24797,22 @@ type ListSupplierGroupsParams struct {
 	Metadata map[string]string `json:"metadata,omitempty"`
 }
 
+// ListSupplierInvoiceMessagesParams: los campos de «Leer la conversación de una factura».
+type ListSupplierInvoiceMessagesParams struct {
+	// Cuántos por página, de 1 a 100. Por omisión 10.
+	Limit *int64 `json:"limit,omitempty"`
+	// El id del último de la página anterior, para la siguiente.
+	StartingAfter *string `json:"starting_after,omitempty"`
+	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGte *string `json:"created[gte],omitempty"`
+	// Creados después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedGt *string `json:"created[gt],omitempty"`
+	// Creados hasta, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLte *string `json:"created[lte],omitempty"`
+	// Creados antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CreatedLt *string `json:"created[lt],omitempty"`
+}
+
 // ListSupplierInvoicesParams: los campos de «Listar facturas de proveedores».
 type ListSupplierInvoicesParams struct {
 	// Cuántos por página, de 1 a 100. Por omisión 10.
@@ -24163,6 +24827,14 @@ type ListSupplierInvoicesParams struct {
 	Status *string `json:"status,omitempty"`
 	// Solo las de este proveedor (sup_…).
 	Supplier *string `json:"supplier,omitempty"`
+	// ready sin hallazgos, findings con errores, avisos o diferencias abiertas, o blocked solo con errores que impiden aprobar.
+	//
+	// Valores: ready, findings, blocked.
+	Validation *string `json:"validation,omitempty"`
+	// with_po si la factura indica una orden de compra o without_po si no la indica.
+	//
+	// Valores: with_po, without_po.
+	PurchaseOrder *string `json:"purchase_order,omitempty"`
 	// Llegadas desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
 	ReceivedGte *string `json:"received[gte],omitempty"`
 	// Llegadas después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
@@ -24771,7 +25443,7 @@ type Member struct {
 	Email string `json:"email"`
 	// El rol (id de GET /v1/roles).
 	Role string `json:"role"`
-	// true: todos los permisos, incluidos los que se agreguen después.
+	// true: todos los permisos, incluidos los que se agreguen después, menos nomina:medico (certificados médicos), que se da aparte.
 	AllPermissions bool `json:"all_permissions"`
 	// Permisos además de los del rol.
 	PermissionsAdded []string `json:"permissions_added"`
@@ -24805,6 +25477,266 @@ type MemberList struct {
 type MessageSupplierInvoiceParams struct {
 	// El mensaje (hasta 1,000 caracteres): le llega al proveedor por correo y queda en el historial de la factura.
 	Text string `json:"text"`
+}
+
+// MissingSATDocuments: XML que faltan de un RFC y días pendientes de revisión.
+type MissingSATDocuments struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer string `json:"issuer"`
+	// RFC de su empresa que se revisó.
+	TaxID string `json:"tax_id"`
+	// Lo que puede ver quien creó la llave. Los totales también respetan estos permisos.
+	Scope MissingSATDocumentsScope `json:"scope"`
+	// XML que se sabe que faltan, antes de aplicar limit.
+	Total int64 `json:"total"`
+	// true si faltan más XML de los que aparecen en documents.
+	Truncated bool `json:"truncated"`
+	// XML vigentes que faltan, del más antiguo al más reciente.
+	Documents []MissingSATDocumentsDocument `json:"documents"`
+	// Intervalos que faltan por revisar, antes de aplicar limit. Si hay alguno, pueden faltar más XML aunque total sea cero.
+	UncountedTotal int64 `json:"uncounted_total"`
+	// true si hay más intervalos que los de uncounted_ranges.
+	UncountedTruncated bool `json:"uncounted_truncated"`
+	// Días que quedaron fuera de la bóveda y aún no se han contado.
+	UncountedRanges []MissingSATDocumentsUncountedRange `json:"uncounted_ranges"`
+}
+
+// MissingSATDocumentsDocument: MissingSATDocumentsDocument.
+type MissingSATDocumentsDocument struct {
+	// CFDI emitido (issued), recibido (received) o constancia de retenciones (retention).
+	//
+	// Valores: issued, received, retention.
+	Kind string `json:"kind"`
+	// Folio fiscal del XML que falta.
+	UUID string `json:"uuid"`
+	// Fecha de emisión según el SAT, o null si no la indicó.
+	Date *string `json:"date,omitempty"`
+	// RFC de quien lo emitió, o null.
+	IssuerTaxID *string `json:"issuer_tax_id,omitempty"`
+	// RFC de quien lo recibió, o null.
+	RecipientTaxID *string `json:"recipient_tax_id,omitempty"`
+	// Importe según el SAT, sin conversión de moneda, o null.
+	Amount *float64 `json:"amount,omitempty"`
+	// Estado de la recuperación del XML o de la revisión de estos días.
+	//
+	// Valores: out_of_range, vault_full, upload_xml, efirma_required, retry_pending, scheduled, requested.
+	Status string `json:"status"`
+	// Qué sigue, en español. Use status para decidir en su sistema.
+	NextStep string `json:"next_step"`
+}
+
+// MissingSATDocumentsScope: Lo que puede ver quien creó la llave. Los totales también respetan estos permisos.
+type MissingSATDocumentsScope struct {
+	// Incluye CFDI emitidos.
+	Issued bool `json:"issued"`
+	// Incluye CFDI recibidos.
+	Received bool `json:"received"`
+	// Incluye recibos de nómina emitidos.
+	IssuedPayroll bool `json:"issued_payroll"`
+	// Incluye constancias de retenciones.
+	Retentions bool `json:"retentions"`
+}
+
+// MissingSATDocumentsUncountedRange: MissingSATDocumentsUncountedRange.
+type MissingSATDocumentsUncountedRange struct {
+	// issued para emitidas y received para recibidas.
+	//
+	// Valores: issued, received.
+	Direction string `json:"direction"`
+	// Primer día incluido (AAAA-MM-DD).
+	From string `json:"from"`
+	// Último día incluido (AAAA-MM-DD).
+	To string `json:"to"`
+	// Estado de la recuperación del XML o de la revisión de estos días.
+	//
+	// Valores: out_of_range, vault_full, upload_xml, efirma_required, retry_pending, scheduled, requested.
+	Status string `json:"status"`
+	// Qué sigue, en español. Use status para decidir en su sistema.
+	NextStep string `json:"next_step"`
+}
+
+// MonthlyTaxSummary: Estimación mensual de IVA e ISR según los CFDI disponibles.
+type MonthlyTaxSummary struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer string `json:"issuer"`
+	// Mes del RFC (AAAA-MM), desde 2014-01 hasta el mes actual.
+	Period string `json:"period"`
+	// Moneda, clave ISO 4217 de c_Moneda (MXN, USD, EUR…). Por omisión MXN.
+	Currency string `json:"currency"`
+	// cash indica flujo de efectivo según los CFDI disponibles.
+	Basis string `json:"basis"`
+	// true si el mes está en curso, falta confirmar XML del SAT o faltan datos de pagos o de tipo de cambio. El ISR informa su propio estado.
+	Partial bool `json:"partial"`
+	// Motivos de la estimación parcial, en español.
+	Reasons []string `json:"reasons"`
+	// Documentos del mes que no se sumaron por falta de tipo de cambio.
+	MissingExchangeRateCount int64 `json:"missing_exchange_rate_count"`
+	// Pagos sin desglose de impuestos cuya factura no está disponible.
+	UnresolvedPaymentCount int64 `json:"unresolved_payment_count"`
+	// IVA neto del mes antes de saldos anteriores. Positivo a cargo, negativo a favor y null si partial es true.
+	VatNet *float64 `json:"vat_net,omitempty"`
+	// Avisos de Impuestos para el mes y el ejercicio, en español.
+	Warnings []string `json:"warnings"`
+	// Cobertura de los XML emitidos y recibidos en el periodo.
+	Coverage MonthlyTaxSummaryCoverage `json:"coverage"`
+	// Importes en pesos calculados con los datos disponibles, incluso si partial es true.
+	Known MonthlyTaxSummaryKnown `json:"known"`
+	// Pago provisional de ISR y datos que faltan para estimarlo.
+	IncomeTax MonthlyTaxSummaryIncomeTax `json:"income_tax"`
+}
+
+// MonthlyTaxSummaryCoverage: Cobertura de los XML emitidos y recibidos en el periodo.
+type MonthlyTaxSummaryCoverage struct {
+	// Último día que se revisa en la cobertura del SAT, como máximo ayer. Es null si aún no ha transcurrido un día completo del mes.
+	Through *string `json:"through,omitempty"`
+	// Días que conviene verificar si hay facturas PPD con saldo y no se confirmó la descarga de los XML del 1 al 5 del mes siguiente. Es null si esta revisión no detectó un faltante.
+	PendingPaymentXML *MonthlyTaxSummaryCoveragePendingPaymentXML `json:"pending_payment_xml,omitempty"`
+	// Cobertura de las descargas del SAT para los XML que emitió el RFC seleccionado.
+	Issued MonthlyTaxSummaryCoverageIssued `json:"issued"`
+	// Cobertura de las descargas del SAT para los XML que recibió el RFC seleccionado.
+	Received MonthlyTaxSummaryCoverageReceived `json:"received"`
+}
+
+// MonthlyTaxSummaryCoverageIssued: Cobertura de las descargas del SAT para los XML que emitió el RFC seleccionado.
+type MonthlyTaxSummaryCoverageIssued struct {
+	// Cobertura de los XML del SAT hasta through. Un XML cargado a mano no acredita por sí solo todos los días.
+	//
+	// Valores: complete, partial, missing, future, unknown.
+	State string `json:"state"`
+	// Días cubiertos por las descargas.
+	Covered []MonthlyTaxSummaryCoverageIssuedCoveredItem `json:"covered"`
+	// Días sin cobertura confirmada de XML del SAT.
+	Missing []MonthlyTaxSummaryCoverageIssuedMissingItem `json:"missing"`
+	// Días incluidos en un intento de descarga aún sin confirmar.
+	Unconfirmed []MonthlyTaxSummaryCoverageIssuedUnconfirmedItem `json:"unconfirmed"`
+}
+
+// MonthlyTaxSummaryCoverageIssuedCoveredItem: MonthlyTaxSummaryCoverageIssuedCoveredItem.
+type MonthlyTaxSummaryCoverageIssuedCoveredItem struct {
+	// Primer día incluido (AAAA-MM-DD).
+	From string `json:"from"`
+	// Último día incluido (AAAA-MM-DD).
+	To string `json:"to"`
+}
+
+// MonthlyTaxSummaryCoverageIssuedMissingItem: MonthlyTaxSummaryCoverageIssuedMissingItem.
+type MonthlyTaxSummaryCoverageIssuedMissingItem struct {
+	// Primer día incluido (AAAA-MM-DD).
+	From string `json:"from"`
+	// Último día incluido (AAAA-MM-DD).
+	To string `json:"to"`
+}
+
+// MonthlyTaxSummaryCoverageIssuedUnconfirmedItem: MonthlyTaxSummaryCoverageIssuedUnconfirmedItem.
+type MonthlyTaxSummaryCoverageIssuedUnconfirmedItem struct {
+	// Primer día incluido (AAAA-MM-DD).
+	From string `json:"from"`
+	// Último día incluido (AAAA-MM-DD).
+	To string `json:"to"`
+}
+
+// MonthlyTaxSummaryCoveragePendingPaymentXML: MonthlyTaxSummaryCoveragePendingPaymentXML.
+type MonthlyTaxSummaryCoveragePendingPaymentXML struct {
+	// Primer día del mes siguiente al pago.
+	From string `json:"from"`
+	// Último día de la ventana de complementos que se revisa.
+	Through string `json:"through"`
+	// true si falta confirmar la descarga de complementos emitidos.
+	Issued bool `json:"issued"`
+	// true si falta confirmar la descarga de complementos recibidos.
+	Received bool `json:"received"`
+}
+
+// MonthlyTaxSummaryCoverageReceived: Cobertura de las descargas del SAT para los XML que recibió el RFC seleccionado.
+type MonthlyTaxSummaryCoverageReceived struct {
+	// Cobertura de los XML del SAT hasta through. Un XML cargado a mano no acredita por sí solo todos los días.
+	//
+	// Valores: complete, partial, missing, future, unknown.
+	State string `json:"state"`
+	// Días cubiertos por las descargas.
+	Covered []MonthlyTaxSummaryCoverageReceivedCoveredItem `json:"covered"`
+	// Días sin cobertura confirmada de XML del SAT.
+	Missing []MonthlyTaxSummaryCoverageReceivedMissingItem `json:"missing"`
+	// Días incluidos en un intento de descarga aún sin confirmar.
+	Unconfirmed []MonthlyTaxSummaryCoverageReceivedUnconfirmedItem `json:"unconfirmed"`
+}
+
+// MonthlyTaxSummaryCoverageReceivedCoveredItem: MonthlyTaxSummaryCoverageReceivedCoveredItem.
+type MonthlyTaxSummaryCoverageReceivedCoveredItem struct {
+	// Primer día incluido (AAAA-MM-DD).
+	From string `json:"from"`
+	// Último día incluido (AAAA-MM-DD).
+	To string `json:"to"`
+}
+
+// MonthlyTaxSummaryCoverageReceivedMissingItem: MonthlyTaxSummaryCoverageReceivedMissingItem.
+type MonthlyTaxSummaryCoverageReceivedMissingItem struct {
+	// Primer día incluido (AAAA-MM-DD).
+	From string `json:"from"`
+	// Último día incluido (AAAA-MM-DD).
+	To string `json:"to"`
+}
+
+// MonthlyTaxSummaryCoverageReceivedUnconfirmedItem: MonthlyTaxSummaryCoverageReceivedUnconfirmedItem.
+type MonthlyTaxSummaryCoverageReceivedUnconfirmedItem struct {
+	// Primer día incluido (AAAA-MM-DD).
+	From string `json:"from"`
+	// Último día incluido (AAAA-MM-DD).
+	To string `json:"to"`
+}
+
+// MonthlyTaxSummaryIncomeTax: Pago provisional de ISR y datos que faltan para estimarlo.
+type MonthlyTaxSummaryIncomeTax struct {
+	// Estado del cálculo de ISR. Solo estimated incluye un pago provisional en estimated_payment.
+	//
+	// Valores: unavailable, no_monthly_payment, regime_required, coefficient_required, prior_payments_required, review_required, partial, estimated.
+	Status string `json:"status"`
+	// Régimen elegido en Impuestos, o null sin configurar.
+	Regime *string `json:"regime,omitempty"`
+	// Pago provisional de ISR estimado en pesos. Es null cuando faltan datos o se debe revisar el cálculo.
+	EstimatedPayment *float64 `json:"estimated_payment,omitempty"`
+	// Estimación con los importes disponibles, o null si aún no hay una sola cifra.
+	KnownPayment *float64 `json:"known_payment,omitempty"`
+	// Meses anteriores del año cuyos pagos faltan por capturar, de 1 a 12.
+	PreviousPaymentMonthsMissing []int64 `json:"previous_payment_months_missing"`
+	// Facturas emitidas sin tipo de cambio omitidas de los ingresos nominales acumulados de la persona moral.
+	MissingExchangeRateCount int64 `json:"missing_exchange_rate_count"`
+	// Meses con datos incompletos para el ISR del periodo elegido, en formato AAAA-MM. Pueden incluir meses anteriores aunque el IVA del mes esté completo.
+	IncompletePeriods []string `json:"incomplete_periods"`
+	// Meses cerrados que aún requieren revaluación cambiaria en el cálculo de ISR.
+	PendingRevaluationPeriods []string `json:"pending_revaluation_periods"`
+	// Avisos de ISR para interpretar el cálculo.
+	Warnings []string `json:"warnings"`
+}
+
+// MonthlyTaxSummaryKnown: Importes en pesos calculados con los datos disponibles, incluso si partial es true.
+type MonthlyTaxSummaryKnown struct {
+	// Ingresos cobrados sin IVA que se pudieron calcular.
+	Income float64 `json:"income"`
+	// Gastos pagados sin IVA que se pudieron calcular.
+	Expenses float64 `json:"expenses"`
+	// IVA trasladado cobrado en el mes.
+	VatCharged float64 `json:"vat_charged"`
+	// IVA acreditable del mes calculado en Impuestos.
+	VatCreditable float64 `json:"vat_creditable"`
+	// IVA que le retuvieron sus clientes.
+	VatWithheldByCustomers float64 `json:"vat_withheld_by_customers"`
+	// IVA neto con los datos disponibles, antes de acreditar saldos anteriores.
+	VatNet float64 `json:"vat_net"`
+	// ISR que le retuvieron sus clientes.
+	IncomeTaxWithheldByCustomers float64 `json:"income_tax_withheld_by_customers"`
+	// IVA que retuvo a sus proveedores.
+	VatWithheldFromSuppliers float64 `json:"vat_withheld_from_suppliers"`
+	// ISR que retuvo a sus proveedores.
+	IncomeTaxWithheldFromSuppliers float64 `json:"income_tax_withheld_from_suppliers"`
 }
 
 // NetToGross: Neto a bruto: el salario diario cuyo recibo ordinario de un periodo completo paga un neto, sin faltas, incidencias ni descuentos como Infonavit o préstamos. No guarda nada.
@@ -25939,7 +26871,7 @@ type PaymentPreview struct {
 	Branch *string `json:"branch,omitempty"`
 	// Cliente (Receptor): el id de uno de su catálogo (cus_…) o sus datos en un objeto.
 	Customer PaymentPreviewCustomer `json:"customer"`
-	// Fecha de emisión (Fecha), hora de la Ciudad de México.
+	// Fecha de emisión (Fecha), en la hora del lugar de expedición.
 	Date string `json:"date"`
 	// Forma de pago (FormaPago), clave de c_FormaPago: 01 efectivo, 03 transferencia, 04 tarjeta de crédito, 28 débito, 99 por definir… Obligatoria con PUE; con PPD es 99.
 	PaymentForm string `json:"payment_form"`
@@ -28419,7 +29351,7 @@ type PreviewApplyAdvanceParams struct {
 	Folio *int64 `json:"folio,omitempty"`
 	// Con un folio elegido: true para que los siguientes sigan desde ese número.
 	ContinueSequence *bool `json:"continue_sequence,omitempty"`
-	// Fecha de emisión (Fecha) si no es ahora, AAAA-MM-DDTHH:MM:SS hora de la Ciudad de México: hasta 72 horas antes.
+	// Fecha de emisión (Fecha) si no es ahora, AAAA-MM-DDTHH:MM:SS en la hora del lugar de expedición: la del código postal de la sucursal (branch) o, sin ella, la del emisor. Hasta 72 horas antes. Para facturar en el momento, omítala.
 	Date *string `json:"date,omitempty"`
 	// true para mandar el PDF y el XML por correo al timbrar, con el diseño de Fiscalisto. Por omisión no se envía. A un cliente con «Enviar al timbrar: Nunca» no se le envía aunque sea true: warnings lo dice y POST /v1/invoices/{id}/send sí se la manda.
 	SendEmail *bool `json:"send_email,omitempty"`
@@ -29255,7 +30187,7 @@ type PurchaseApprovalStepsStepGroupRow struct {
 	Max *float64 `json:"max,omitempty"`
 }
 
-// PurchaseOrder: Una orden de compra: lo que se le pide a un proveedor, aprobado si hace falta, enviado, recibido, facturado y pagado.
+// PurchaseOrder: Una orden de compra incluye el proveedor, las partidas y el avance de las entregas. Sin inventario:costos, se omiten los precios, importes, cuotas de IEPS, retenciones y el estado de pago.
 type PurchaseOrder struct {
 	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
 	ID string `json:"id"`
@@ -29304,17 +30236,19 @@ type PurchaseOrder struct {
 	// El IVA que se le retiene, en %.
 	IVAWithholdingRate *float64 `json:"iva_withholding_rate,omitempty"`
 	// Antes de descuentos e impuestos.
-	Subtotal float64 `json:"subtotal"`
+	Subtotal *float64 `json:"subtotal,omitempty"`
 	// Su IVA.
-	Tax float64 `json:"tax"`
+	Tax *float64 `json:"tax,omitempty"`
 	// Lo que se paga: menos descuentos, más IEPS e IVA, menos retenciones.
-	Total float64 `json:"total"`
-	// Lo pagado: su anticipo y los pagos no anulados.
-	AmountPaid float64 `json:"amount_paid"`
+	Total *float64 `json:"total,omitempty"`
+	// Incluye el anticipo, los pagos vigentes y, si registró una compra directa pagada, el pago de esa compra.
+	AmountPaid *float64 `json:"amount_paid,omitempty"`
 	// Sin pagar, en parte o pagada.
 	//
 	// Valores: unpaid, partial, paid.
-	PaymentStatus string `json:"payment_status"`
+	PaymentStatus *string `json:"payment_status,omitempty"`
+	// La compra tiene fecha de pago pero su registro quedó incompleto. Si es true, revise la orden antes de pagar de nuevo.
+	PaymentNeedsReview *bool `json:"payment_needs_review,omitempty"`
 	// Lo que respondió el proveedor en su página: confirmed, o changes (propuso cambios; POST /v1/purchase_orders/{id}/accept_changes los acepta).
 	//
 	// Valores: confirmed, changes.
@@ -29413,7 +30347,7 @@ type PurchaseOrderHistoryEntry struct {
 	PurchaseOrder string `json:"purchase_order"`
 	// Qué pasó: created, edited, approval_requested, approved, rejected, sent, viewed, supplier_confirmed, supplier_proposed_changes, invoice, received, registered, closed, canceled, reopened, payment, payment_voided, comment…
 	Type string `json:"type"`
-	// Lo que se muestra: qué cambió, el comentario, la factura.
+	// El cambio, comentario o factura. Sin inventario:costos, los eventos que pueden incluir importes llevan null.
 	Detail *string `json:"detail,omitempty"`
 	// El motivo de cambio, si se dio.
 	Reason *string `json:"reason,omitempty"`
@@ -29494,7 +30428,7 @@ type PurchaseOrderLine struct {
 	// Lo pedido, en la unidad del producto.
 	Quantity float64 `json:"quantity"`
 	// Precio por unidad antes de impuestos, en la moneda de la orden.
-	UnitPrice float64 `json:"unit_price"`
+	UnitPrice *float64 `json:"unit_price,omitempty"`
 	// Su tasa de IVA.
 	//
 	// Valores: 0, 0.16, 0.08, exempt.
@@ -29513,7 +30447,7 @@ type PurchaseOrderLine struct {
 	QuantityReceived float64 `json:"quantity_received"`
 	// Lo que ha facturado el proveedor.
 	QuantityInvoiced float64 `json:"quantity_invoiced"`
-	// Lo que falta por llegar.
+	// Lo que aún puede llegar. Vale cero si se cerró o canceló la orden o se canceló el resto.
 	QuantityPending float64 `json:"quantity_pending"`
 }
 
@@ -29949,6 +30883,336 @@ type PurchaseScheduleSupplier struct {
 	Name *string `json:"name,omitempty"`
 }
 
+// PurchaseSpendSummary: Compras del emisor por categoría, producto y proveedor o pagos registrados por proveedor, con las órdenes que explican cada importe.
+type PurchaseSpendSummary struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer string `json:"issuer"`
+	// ordered o received por fecha de la orden, o paid por fecha del pago registrado.
+	//
+	// Valores: ordered, received, paid.
+	Basis string `json:"basis"`
+	// Los totales y precios promedio se expresan en pesos mexicanos.
+	Currency string `json:"currency"`
+	// Meses del periodo elegido que tienen movimientos, en orden cronológico.
+	Monthly []PurchaseSpendSummaryMonthlyItem `json:"monthly"`
+	// Periodo elegido con sus fechas, movimientos y cobertura en pesos.
+	Current PurchaseSpendSummaryCurrent `json:"current"`
+	// Periodo anterior comparable y su propia cobertura en pesos.
+	Previous PurchaseSpendSummaryPrevious `json:"previous"`
+	// Cuánto cambió el importe en pesos por cantidad y por precio promedio para los mismos productos. Los exclusivos de cada periodo van por separado. Null en Pagado o si falta conversión.
+	Change *PurchaseSpendSummaryChange `json:"change,omitempty"`
+	// Productos asignados a la categoría consultada, fuera de sus subcategorías. Null si no hay ambos grupos.
+	DirectInCategory *PurchaseSpendSummaryDirectInCategory `json:"direct_in_category,omitempty"`
+	// Categorías en este nivel con movimientos en cualquiera de los dos periodos, antes de paginar.
+	CategoryCount int64 `json:"category_count"`
+	// Productos con movimientos en cualquiera de los dos periodos antes de paginar. En pagos es cero.
+	ProductCount int64 `json:"product_count"`
+	// Proveedores con movimientos en cualquiera de los dos periodos antes de paginar.
+	SupplierCount int64 `json:"supplier_count"`
+	// Categorías del siguiente nivel. Las partidas asignadas directamente a la categoría consultada se ven en products.
+	Categories []PurchaseSpendSummaryCategory `json:"categories"`
+	// Productos y cantidades con precio en pesos. Los pagos no se reparten entre productos.
+	Products []PurchaseSpendSummaryProduct `json:"products"`
+	// Cada proveedor incluye una orden de referencia para consultarlo aunque comparta un RFC genérico.
+	Suppliers []PurchaseSpendSummarySupplier `json:"suppliers"`
+	// Periodo al que corresponden los movimientos de entries.
+	//
+	// Valores: current, previous.
+	DetailPeriod string `json:"detail_period"`
+	// Si es true, entries solo contiene movimientos sin tipo de cambio válido. Los totales conservan todos los movimientos.
+	MissingFxOnly bool `json:"missing_fx_only"`
+	// Total de movimientos del detalle antes de paginar y después de aplicar missing_fx.
+	EntryCount int64 `json:"entry_count"`
+	// Partidas o movimientos de pago con su orden. original conserva la moneda de la orden y amount_mxn es null sin tipo de cambio.
+	Entries []PurchaseSpendSummaryEntry `json:"entries"`
+	// Máximo de filas por lista en esta página.
+	Limit int64 `json:"limit"`
+	// Número de filas omitidas al inicio de cada lista.
+	Offset int64 `json:"offset"`
+	// Envíelo en offset con los mismos filtros y límite. Es null cuando se agotan todas las listas.
+	NextOffset *int64 `json:"next_offset,omitempty"`
+}
+
+// PurchaseSpendSummaryCategory: PurchaseSpendSummaryCategory.
+type PurchaseSpendSummaryCategory struct {
+	// Nombre.
+	Name string `json:"name"`
+	// Ruta completa de la categoría, o null en Sin categoría.
+	Path *string `json:"path,omitempty"`
+	// Productos distintos de este grupo en el periodo elegido.
+	ProductCount int64 `json:"product_count"`
+	// Proveedores distintos de este grupo en el periodo elegido.
+	SupplierCount int64 `json:"supplier_count"`
+	// Importe del grupo en el periodo elegido y su cobertura en pesos.
+	Current PurchaseSpendSummaryCategoryCurrent `json:"current"`
+	// Importe del grupo en el periodo anterior y su cobertura en pesos.
+	Previous PurchaseSpendSummaryCategoryPrevious `json:"previous"`
+}
+
+// PurchaseSpendSummaryCategoryCurrent: Importe del grupo en el periodo elegido y su cobertura en pesos.
+type PurchaseSpendSummaryCategoryCurrent struct {
+	// Total en pesos o null si falta algún tipo de cambio.
+	Value *float64 `json:"value,omitempty"`
+	// Importe que sí se pudo convertir a pesos.
+	Known float64 `json:"known"`
+	// Partidas o pagos sin tipo de cambio válido.
+	MissingFx int64 `json:"missing_fx"`
+}
+
+// PurchaseSpendSummaryCategoryPrevious: Importe del grupo en el periodo anterior y su cobertura en pesos.
+type PurchaseSpendSummaryCategoryPrevious struct {
+	// Total en pesos o null si falta algún tipo de cambio.
+	Value *float64 `json:"value,omitempty"`
+	// Importe que sí se pudo convertir a pesos.
+	Known float64 `json:"known"`
+	// Partidas o pagos sin tipo de cambio válido.
+	MissingFx int64 `json:"missing_fx"`
+}
+
+// PurchaseSpendSummaryChange: PurchaseSpendSummaryChange.
+type PurchaseSpendSummaryChange struct {
+	// Cambio de unidades de cada producto al precio promedio anterior, en pesos.
+	QuantityEffect float64 `json:"quantity_effect"`
+	// Cambio del precio promedio en pesos por las unidades del periodo elegido.
+	PriceEffect float64 `json:"price_effect"`
+	// Total de los productos que solo aparecen en el periodo elegido, en pesos.
+	CurrentOnly float64 `json:"current_only"`
+	// Importe con signo negativo de los productos exclusivos del periodo anterior, en pesos.
+	PreviousOnly float64 `json:"previous_only"`
+	// Importe actual menos el anterior en pesos. Es la suma de los cuatro efectos con signo.
+	Net float64 `json:"net"`
+}
+
+// PurchaseSpendSummaryCurrent: Periodo elegido con sus fechas, movimientos y cobertura en pesos.
+type PurchaseSpendSummaryCurrent struct {
+	// Primer día del periodo, incluido.
+	From string `json:"from"`
+	// Último día del periodo, incluido.
+	To string `json:"to"`
+	// Partidas o pagos del periodo completo, tengan o no tipo de cambio.
+	Entries int64 `json:"entries"`
+	// Total en pesos o null si falta algún tipo de cambio.
+	Value *float64 `json:"value,omitempty"`
+	// Importe que sí se pudo convertir a pesos.
+	Known float64 `json:"known"`
+	// Partidas o pagos sin tipo de cambio válido.
+	MissingFx int64 `json:"missing_fx"`
+}
+
+// PurchaseSpendSummaryDirectInCategory: PurchaseSpendSummaryDirectInCategory.
+type PurchaseSpendSummaryDirectInCategory struct {
+	// Productos distintos de este grupo en el periodo elegido.
+	ProductCount int64 `json:"product_count"`
+	// Proveedores distintos de este grupo en el periodo elegido.
+	SupplierCount int64 `json:"supplier_count"`
+	// Importe del grupo en el periodo elegido y su cobertura en pesos.
+	Current PurchaseSpendSummaryDirectInCategoryCurrent `json:"current"`
+	// Importe del grupo en el periodo anterior y su cobertura en pesos.
+	Previous PurchaseSpendSummaryDirectInCategoryPrevious `json:"previous"`
+}
+
+// PurchaseSpendSummaryDirectInCategoryCurrent: Importe del grupo en el periodo elegido y su cobertura en pesos.
+type PurchaseSpendSummaryDirectInCategoryCurrent struct {
+	// Total en pesos o null si falta algún tipo de cambio.
+	Value *float64 `json:"value,omitempty"`
+	// Importe que sí se pudo convertir a pesos.
+	Known float64 `json:"known"`
+	// Partidas o pagos sin tipo de cambio válido.
+	MissingFx int64 `json:"missing_fx"`
+}
+
+// PurchaseSpendSummaryDirectInCategoryPrevious: Importe del grupo en el periodo anterior y su cobertura en pesos.
+type PurchaseSpendSummaryDirectInCategoryPrevious struct {
+	// Total en pesos o null si falta algún tipo de cambio.
+	Value *float64 `json:"value,omitempty"`
+	// Importe que sí se pudo convertir a pesos.
+	Known float64 `json:"known"`
+	// Partidas o pagos sin tipo de cambio válido.
+	MissingFx int64 `json:"missing_fx"`
+}
+
+// PurchaseSpendSummaryEntry: PurchaseSpendSummaryEntry.
+type PurchaseSpendSummaryEntry struct {
+	// ID de la orden (pur_…) a la que corresponde este movimiento.
+	Order string `json:"order"`
+	// Serie y folio de la orden de compra.
+	Number string `json:"number"`
+	// Estado actual de la orden de compra.
+	OrderStatus string `json:"order_status"`
+	// Fecha de la orden para las partidas o del pago para los desembolsos.
+	Day string `json:"day"`
+	// line identifica una partida. payment, advance y direct distinguen un pago, un anticipo y una compra directa pagada.
+	//
+	// Valores: line, payment, advance, direct.
+	Kind string `json:"kind"`
+	// ID del almacén de la orden (whs_…).
+	Warehouse string `json:"warehouse"`
+	// RFC y nombre del proveedor en la orden de compra.
+	Supplier PurchaseSpendSummaryEntrySupplier `json:"supplier"`
+	// Producto (prd_…) de la partida. En pagos es null.
+	Product *string `json:"product,omitempty"`
+	// Descripción.
+	Description *string `json:"description,omitempty"`
+	// Ruta actual en el catálogo, o null sin categoría o en pagos.
+	Category *string `json:"category,omitempty"`
+	// Unidades pedidas o recibidas en esta partida, o null en pagos.
+	Quantity *float64 `json:"quantity,omitempty"`
+	// Unidad del producto en el catálogo, o null si no está disponible.
+	Unit *string `json:"unit,omitempty"`
+	// Forma de pago registrada, o null para partidas y movimientos sin ese dato.
+	PaymentMethod *string `json:"payment_method,omitempty"`
+	// Moneda de la orden en la que viene original.
+	Currency string `json:"currency"`
+	// Pesos por unidad de la moneda de la orden. Vale 1 para MXN y null si falta una conversión válida.
+	ExchangeRate *float64 `json:"exchange_rate,omitempty"`
+	// Importe de la partida o del pago en la moneda de la orden, antes de convertir.
+	Original float64 `json:"original"`
+	// Importe de este movimiento en pesos, redondeado a centavos. Null sin tipo de cambio válido.
+	AmountMxn *float64 `json:"amount_mxn,omitempty"`
+}
+
+// PurchaseSpendSummaryEntrySupplier: RFC y nombre del proveedor en la orden de compra.
+type PurchaseSpendSummaryEntrySupplier struct {
+	// RFC (Rfc), 12 caracteres una persona moral y 13 una física.
+	TaxID string `json:"tax_id"`
+	// Nombre.
+	Name *string `json:"name,omitempty"`
+}
+
+// PurchaseSpendSummaryMonthlyItem: PurchaseSpendSummaryMonthlyItem.
+type PurchaseSpendSummaryMonthlyItem struct {
+	// Mes del movimiento en formato AAAA-MM.
+	Month string `json:"month"`
+	// Total en pesos o null si falta algún tipo de cambio.
+	Value *float64 `json:"value,omitempty"`
+	// Importe que sí se pudo convertir a pesos.
+	Known float64 `json:"known"`
+	// Partidas o pagos sin tipo de cambio válido.
+	MissingFx int64 `json:"missing_fx"`
+}
+
+// PurchaseSpendSummaryPrevious: Periodo anterior comparable y su propia cobertura en pesos.
+type PurchaseSpendSummaryPrevious struct {
+	// Primer día del periodo, incluido.
+	From string `json:"from"`
+	// Último día del periodo, incluido.
+	To string `json:"to"`
+	// Partidas o pagos del periodo completo, tengan o no tipo de cambio.
+	Entries int64 `json:"entries"`
+	// Total en pesos o null si falta algún tipo de cambio.
+	Value *float64 `json:"value,omitempty"`
+	// Importe que sí se pudo convertir a pesos.
+	Known float64 `json:"known"`
+	// Partidas o pagos sin tipo de cambio válido.
+	MissingFx int64 `json:"missing_fx"`
+}
+
+// PurchaseSpendSummaryProduct: PurchaseSpendSummaryProduct.
+type PurchaseSpendSummaryProduct struct {
+	// ID del producto del catálogo (prd_…).
+	Product string `json:"product"`
+	// Descripción.
+	Description string `json:"description"`
+	// Ruta actual en el catálogo, o null sin categoría o en pagos.
+	Category *string `json:"category,omitempty"`
+	// Unidades con importe en pesos en el periodo elegido.
+	Quantity float64 `json:"quantity"`
+	// Unidades con importe en pesos en el periodo anterior.
+	PreviousQuantity float64 `json:"previous_quantity"`
+	// Desglose del cambio de este producto en pesos, o null si falta conversión.
+	Change *PurchaseSpendSummaryProductChange `json:"change,omitempty"`
+	// Unidad del producto en el catálogo, o null si no está disponible.
+	Unit *string `json:"unit,omitempty"`
+	// Órdenes distintas del periodo elegido con unidades de este producto valoradas en pesos.
+	OrderCount int64 `json:"order_count"`
+	// Proveedores distintos de este grupo en el periodo elegido.
+	SupplierCount int64 `json:"supplier_count"`
+	// Precio promedio por unidad en pesos. Es null sin cantidades comparables, si falta el tipo de cambio o si se agrupan distintos productos.
+	UnitPrice *float64 `json:"unit_price,omitempty"`
+	// Precio promedio por unidad en el periodo anterior con el mismo criterio.
+	PreviousUnitPrice *float64 `json:"previous_unit_price,omitempty"`
+	// Importe del grupo en el periodo elegido y su cobertura en pesos.
+	Current PurchaseSpendSummaryProductCurrent `json:"current"`
+	// Importe del grupo en el periodo anterior y su cobertura en pesos.
+	Previous PurchaseSpendSummaryProductPrevious `json:"previous"`
+}
+
+// PurchaseSpendSummaryProductChange: PurchaseSpendSummaryProductChange.
+type PurchaseSpendSummaryProductChange struct {
+	// Cambio de unidades de cada producto al precio promedio anterior, en pesos.
+	QuantityEffect float64 `json:"quantity_effect"`
+	// Cambio del precio promedio en pesos por las unidades del periodo elegido.
+	PriceEffect float64 `json:"price_effect"`
+	// Total de los productos que solo aparecen en el periodo elegido, en pesos.
+	CurrentOnly float64 `json:"current_only"`
+	// Importe con signo negativo de los productos exclusivos del periodo anterior, en pesos.
+	PreviousOnly float64 `json:"previous_only"`
+	// Importe actual menos el anterior en pesos. Es la suma de los cuatro efectos con signo.
+	Net float64 `json:"net"`
+}
+
+// PurchaseSpendSummaryProductCurrent: Importe del grupo en el periodo elegido y su cobertura en pesos.
+type PurchaseSpendSummaryProductCurrent struct {
+	// Total en pesos o null si falta algún tipo de cambio.
+	Value *float64 `json:"value,omitempty"`
+	// Importe que sí se pudo convertir a pesos.
+	Known float64 `json:"known"`
+	// Partidas o pagos sin tipo de cambio válido.
+	MissingFx int64 `json:"missing_fx"`
+}
+
+// PurchaseSpendSummaryProductPrevious: Importe del grupo en el periodo anterior y su cobertura en pesos.
+type PurchaseSpendSummaryProductPrevious struct {
+	// Total en pesos o null si falta algún tipo de cambio.
+	Value *float64 `json:"value,omitempty"`
+	// Importe que sí se pudo convertir a pesos.
+	Known float64 `json:"known"`
+	// Partidas o pagos sin tipo de cambio válido.
+	MissingFx int64 `json:"missing_fx"`
+}
+
+// PurchaseSpendSummarySupplier: PurchaseSpendSummarySupplier.
+type PurchaseSpendSummarySupplier struct {
+	// ID de una orden (pur_…) que identifica al proveedor aunque comparta un RFC genérico. Envíelo como supplier_order.
+	SupplierOrder string `json:"supplier_order"`
+	// RFC (Rfc), 12 caracteres una persona moral y 13 una física.
+	TaxID string `json:"tax_id"`
+	// Nombre.
+	Name *string `json:"name,omitempty"`
+	// Precio promedio por unidad en pesos. Es null sin cantidades comparables, si falta el tipo de cambio o si se agrupan distintos productos.
+	UnitPrice *float64 `json:"unit_price,omitempty"`
+	// Precio promedio por unidad en el periodo anterior con el mismo criterio.
+	PreviousUnitPrice *float64 `json:"previous_unit_price,omitempty"`
+	// Importe del grupo en el periodo elegido y su cobertura en pesos.
+	Current PurchaseSpendSummarySupplierCurrent `json:"current"`
+	// Importe del grupo en el periodo anterior y su cobertura en pesos.
+	Previous PurchaseSpendSummarySupplierPrevious `json:"previous"`
+}
+
+// PurchaseSpendSummarySupplierCurrent: Importe del grupo en el periodo elegido y su cobertura en pesos.
+type PurchaseSpendSummarySupplierCurrent struct {
+	// Total en pesos o null si falta algún tipo de cambio.
+	Value *float64 `json:"value,omitempty"`
+	// Importe que sí se pudo convertir a pesos.
+	Known float64 `json:"known"`
+	// Partidas o pagos sin tipo de cambio válido.
+	MissingFx int64 `json:"missing_fx"`
+}
+
+// PurchaseSpendSummarySupplierPrevious: Importe del grupo en el periodo anterior y su cobertura en pesos.
+type PurchaseSpendSummarySupplierPrevious struct {
+	// Total en pesos o null si falta algún tipo de cambio.
+	Value *float64 `json:"value,omitempty"`
+	// Importe que sí se pudo convertir a pesos.
+	Known float64 `json:"known"`
+	// Partidas o pagos sin tipo de cambio válido.
+	MissingFx int64 `json:"missing_fx"`
+}
+
 // QueuedInvoice: Una factura «En cola»: se mandó a timbrar cuando el PAC no respondía y Fiscalisto la reintenta sola. Su id es el de la factura (GET /v1/invoices/{id}, status processing).
 type QueuedInvoice struct {
 	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
@@ -29981,6 +31245,8 @@ type QueuedInvoice struct {
 	Attempts int64 `json:"attempts"`
 	// Desde cuándo el PAC no responde a esta empresa, o null si ya responde.
 	PacFailingSince *string `json:"pac_failing_since,omitempty"`
+	// Por qué sigue en cola cuando el PAC sí contestó: rechazó el reenvío mientras se revisa si un envío anterior sin respuesta se timbró, o tiene un CFDI que no se puede distinguir de este. No viene si solo espera al PAC.
+	ProcessingReason *string `json:"processing_reason,omitempty"`
 }
 
 // QueuedInvoiceCustomer: El cliente: su RFC y su nombre.
@@ -30011,6 +31277,8 @@ type Quote struct {
 	Livemode bool `json:"livemode"`
 	// Qué tipo de objeto es («invoice», «customer»…).
 	Object string `json:"object"`
+	// Pedido de la cotización o de una versión anterior (sor_…). En las consultas devuelve null si no hay uno vigente y visible.
+	SalesOrder *string `json:"sales_order,omitempty"`
 	// El emisor (iss_…).
 	Issuer StringOr[Issuer] `json:"issuer"`
 	// Su serie y folio, como lo ve el cliente (COT-12).
@@ -30139,7 +31407,7 @@ type Receivable struct {
 	Currency string `json:"currency"`
 	// Lo que debe en total, en esa moneda.
 	AmountDue float64 `json:"amount_due"`
-	// De eso, lo que ya pasó de su vencimiento (el due_date de cada factura), en esa moneda.
+	// Saldo con vencimiento anterior a hoy. En una PPD, la fecha acordada para esa factura tiene prioridad sobre los días de crédito.
 	AmountOverdue float64 `json:"amount_overdue"`
 	// Cuántas facturas tiene abiertas.
 	OpenInvoices int64 `json:"open_invoices"`
@@ -31009,7 +32277,7 @@ type ResicoAnnualReturnCapturedTaxAccounts struct {
 
 // ResicoAnnualReturnCapturedTaxAccountsMovement: ResicoAnnualReturnCapturedTaxAccountsMovement.
 type ResicoAnnualReturnCapturedTaxAccountsMovement struct {
-	// Fecha de emisión (Fecha), hora de la Ciudad de México.
+	// Fecha de emisión (Fecha), en la hora del lugar de expedición.
 	Date string `json:"date"`
 	// Tipo de comprobante (TipoDeComprobante): I ingreso, E egreso, P pago, T traslado, N nómina.
 	//
@@ -31375,7 +32643,7 @@ type Retention struct {
 	Folio *int64 `json:"folio,omitempty"`
 	// Folio interno (FolioInt): RET1, RET2…
 	InternalFolio *string `json:"internal_folio,omitempty"`
-	// Fecha de emisión (Fecha), hora de la Ciudad de México.
+	// Fecha de emisión (Fecha), en la hora del lugar de expedición.
 	Date *string `json:"date,omitempty"`
 	// Clave de la retención (CveRetenc), c_CveRetenc: 01 servicios profesionales, 05 arrendamiento, 14 dividendos, 16 intereses, 18 pagos al extranjero… Las claves 06, 14 a 24 llevan su complemento, como lo pide el catálogo del SAT (share_sale con 06 y 19, dividends con 14, distributable_remainder con 15, interest, trust_lease, foreign_payment, prize, trust, retirement_plan, mortgage_interest, financial_derivatives); 01, 02, 04 y 05 llevan foreign_payment cuando el receptor es extranjero; la 26 (plataformas tecnológicas) lleva platform, y sus totals y taxes se calculan de las operaciones. 27 y 28 no se pueden emitir aquí.
 	Code string `json:"code"`
@@ -32153,9 +33421,9 @@ type Role struct {
 	Name string `json:"name"`
 	// Descripción.
 	Description *string `json:"description,omitempty"`
-	// true: el rol tiene todos los permisos, incluidos los futuros.
+	// true: el rol tiene todos los permisos, incluidos los futuros, menos nomina:medico (certificados médicos), que se da aparte.
 	AllPermissions bool `json:"all_permissions"`
-	// Sus permisos (vacío con all_permissions).
+	// Sus permisos. Con all_permissions, solo nomina:medico si lo tiene; si no, vacío.
 	Permissions []string `json:"permissions"`
 	// owner: Propietario. starter: uno de los de Fiscalisto (se puede cambiar, no borrar). custom: uno de la empresa.
 	//
@@ -33125,7 +34393,7 @@ type SATDeclarationSummaryObligation struct {
 	Figures map[string]any `json:"figures"`
 }
 
-// SATDownload: Una solicitud al SAT de las facturas emitidas o recibidas de un emisor en un periodo.
+// SATDownload: Una solicitud al SAT de facturas emitidas o recibidas de un emisor, por periodo o por folio fiscal.
 type SATDownload struct {
 	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
 	ID string `json:"id"`
@@ -33135,31 +34403,39 @@ type SATDownload struct {
 	Object string `json:"object"`
 	// El emisor cuyas facturas se piden.
 	Issuer string `json:"issuer"`
+	// Qué inició la descarga. api por la API, manual por solicitud de una persona, scheduled por sincronización automática, sync_now por Sincronizar SAT, history por el historial del RFC o review por revisión de los XML faltantes.
+	//
+	// Valores: api, manual, scheduled, sync_now, history, review.
+	Origin string `json:"origin"`
 	// received (las que le hicieron) o issued (las que emitió).
 	//
 	// Valores: received, issued.
 	Direction string `json:"direction"`
+	// true si se pidió una sola factura por folio fiscal. En las solicitudes de la aplicación, uuid, from y to quedan en null en ese caso.
+	ByUUID bool `json:"by_uuid"`
 	// Desde qué día (incluido).
 	From *string `json:"from,omitempty"`
 	// Hasta qué día (incluido).
 	To *string `json:"to,omitempty"`
-	// El tipo de comprobante pedido, o null si todos.
+	// Tipo de comprobante solicitado por API. null si se pidieron todos o si la solicitud viene de la aplicación.
 	//
 	// Valores: I, E, P, T, N.
 	Type *string `json:"type,omitempty"`
-	// El RFC de la contraparte pedido, o null.
+	// RFC de la contraparte solicitado por API. null si se omitió o si la solicitud viene de la aplicación.
 	CounterpartyTaxID *string `json:"counterparty_tax_id,omitempty"`
-	// El folio fiscal pedido, o null.
+	// Folio fiscal solicitado por API. null si se omitió o si la solicitud viene de la aplicación.
 	UUID *string `json:"uuid,omitempty"`
-	// processing (el SAT la está preparando: de minutos a horas), completed (las facturas ya están en GET /v1/sat_invoices) o failed (el motivo en error).
+	// processing mientras el SAT la prepara, completed al terminar y failed si falla. Abra Descargas en Fiscalisto si aparece ready_in_app. stalled identifica una solicitud de la aplicación sin resultado después de cinco días. Deje de consultar ese id y revise solicitudes más recientes.
 	//
-	// Valores: processing, completed, failed.
+	// Valores: processing, completed, failed, stalled, ready_in_app.
 	Status string `json:"status"`
 	// Cuántas facturas nuevas trajo (las que ya tenía no cuentan). null mientras no termine.
 	NewInvoices *int64 `json:"new_invoices,omitempty"`
-	// Por qué falló, como lo dijo el SAT. null si no falló.
+	// true si la descarga terminó y faltó espacio para guardar todos los XML. false no garantiza que ya tenga todos los CFDI del periodo.
+	Partial bool `json:"partial"`
+	// Motivo de la falla de una solicitud por API. null si no falló o si la solicitud viene de la aplicación.
 	Error *string `json:"error,omitempty"`
-	// De quién es la falla de error, para decidir sin leer el texto. sat_unavailable: el servicio del SAT no está disponible o no respondió (es del SAT; se vuelve a pedir solo). sat_refused: el SAT respondió que no, con su motivo en el mensaje. account: le toca a su cliente (e.firma vencida, sin autorización, su plan). internal: ni lo uno ni lo otro; se vuelve a intentar. null si no falló.
+	// Causa de la falla, incluso en la aplicación. sat_unavailable si el SAT no respondió, sat_refused si rechazó la solicitud, account si requiere atención de su parte o internal si falló Fiscalisto. null si no hay causa registrada.
 	//
 	// Valores: sat_unavailable, sat_refused, account, internal.
 	ErrorCause *string `json:"error_cause,omitempty"`
@@ -33427,6 +34703,124 @@ type SATInvoicePaidOtherwise struct {
 	MoneySource *string `json:"money_source,omitempty"`
 	// true cuando la marcó una regla de Ajustes › Pagos de facturas recibidas.
 	ByRule bool `json:"by_rule"`
+}
+
+// SATInvoicePayment: Un pago aplicado a una factura según un complemento de pago.
+type SATInvoicePayment struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El emisor (iss_…).
+	Issuer string `json:"issuer"`
+	// Factura a la que se aplicó el pago (sat_…).
+	Invoice string `json:"invoice"`
+	// Complemento de pago (sat_…). Use este id para consultar o descargar el comprobante.
+	Receipt string `json:"receipt"`
+	// Folio fiscal del complemento de pago.
+	UUID string `json:"uuid"`
+	// Serie (Serie), hasta 25 caracteres. Cada serie lleva sus propios folios.
+	Series *string `json:"series,omitempty"`
+	// Folio (Folio). Fiscalisto asigna el siguiente de la serie; mande uno solo si debe ser ese.
+	Folio *string `json:"folio,omitempty"`
+	// FechaPago tal como aparece en el XML.
+	PaidAt string `json:"paid_at"`
+	// Forma de pago (FormaPago), clave de c_FormaPago: 01 efectivo, 03 transferencia, 04 tarjeta de crédito, 28 débito, 99 por definir… Obligatoria con PUE; con PPD es 99.
+	PaymentForm *string `json:"payment_form,omitempty"`
+	// Número de parcialidad del documento relacionado (NumParcialidad), o null si no está disponible.
+	Installment *float64 `json:"installment,omitempty"`
+	// Moneda del documento relacionado. Si falta en el vínculo del pago, se usa la moneda de la factura. Los saldos y el importe aplicado están en esa moneda.
+	Currency *string `json:"currency,omitempty"`
+	// Saldo anterior de la factura (ImpSaldoAnt).
+	PreviousBalance *float64 `json:"previous_balance,omitempty"`
+	// Importe aplicado a esta factura. El mismo complemento puede cubrir otras facturas.
+	AmountPaid *float64 `json:"amount_paid,omitempty"`
+	// Saldo que indicaba el complemento después de esta parcialidad. Puede haber cambiado desde entonces.
+	BalanceAfter *float64 `json:"balance_after,omitempty"`
+	// Moneda en que se recibió el pago.
+	PaymentCurrency *string `json:"payment_currency,omitempty"`
+	// EquivalenciaDR del XML en unidades de la moneda de la factura por unidad de la moneda del pago.
+	Equivalence *float64 `json:"equivalence,omitempty"`
+	// Estado del complemento. Un complemento cancelado se conserva como antecedente. null indica que aún se desconoce el estado.
+	//
+	// Valores: active, canceled.
+	SATStatus *string `json:"sat_status,omitempty"`
+	// La cancelación del complemento sigue en trámite.
+	CancellationPending bool `json:"cancellation_pending"`
+}
+
+// SATInvoicePaymentList: Una página de la lista.
+type SATInvoicePaymentList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []SATInvoicePayment `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// SATInvoiceSummary: Resumen de los CFDI de un emisor. El resultado general abarca todas las coincidencias, aunque limit deje grupos fuera.
+type SATInvoiceSummary struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor (iss_…).
+	Issuer string `json:"issuer"`
+	// CFDI recibidos (received) o emitidos (issued) por el emisor.
+	//
+	// Valores: received, issued.
+	Direction string `json:"direction"`
+	// La medida que se calculó para todos los CFDI y para cada grupo.
+	//
+	// Valores: total, subtotal, iva, iva_withheld, isr_withheld, outstanding_balance, count.
+	Metric string `json:"metric"`
+	// Cómo se agruparon los CFDI. Con none solo se devuelve el resultado general.
+	//
+	// Valores: month, year, counterparty, category, type, payment_form, none.
+	GroupBy string `json:"group_by"`
+	// MXN para los importes y null para count.
+	Currency *string `json:"currency,omitempty"`
+	// Cantidad de CFDI, incluidos los que no se pudieron convertir a pesos.
+	InvoiceCount int64 `json:"invoice_count"`
+	// Resultado en pesos. Es null si no hay CFDI o si falta el tipo de cambio de algún importe distinto de cero. Con count es invoice_count, incluso si es cero.
+	Value *float64 `json:"value,omitempty"`
+	// Suma de los importes que se pudieron expresar en pesos. Es cero si se omitieron todos y null si no hay CFDI. Con count es invoice_count.
+	KnownValue *float64 `json:"known_value,omitempty"`
+	// Número de CFDI que se omitieron porque faltaba un tipo de cambio válido para un importe distinto de cero. Con count siempre es cero.
+	MissingExchangeRateCount int64 `json:"missing_exchange_rate_count"`
+	// Id de un CFDI omitido por falta de tipo de cambio (sat_…) para consultarlo en GET /v1/sat_invoices/{id}. Es null si no se omitió ninguno.
+	ExampleMissingExchangeRateInvoice *string `json:"example_missing_exchange_rate_invoice,omitempty"`
+	// Cantidad de grupos antes de aplicar limit. Con group_by=none es cero.
+	GroupCount int64 `json:"group_count"`
+	// true si hay más grupos de los que permite limit.
+	Truncated bool `json:"truncated"`
+	// Los meses o años más recientes en orden cronológico. Los demás grupos van de mayor a menor known_value y los empates se ordenan por key. Con group_by=none la lista queda vacía.
+	Groups []SATInvoiceSummaryGroup `json:"groups"`
+}
+
+// SATInvoiceSummaryGroup: SATInvoiceSummaryGroup.
+type SATInvoiceSummaryGroup struct {
+	// Mes (AAAA-MM), año (AAAA), categoría, tipo de CFDI o forma de pago (? si falta). Con counterparty es una clave opaca que distingue incluso a clientes con el mismo RFC genérico.
+	Key string `json:"key"`
+	// Nombre del proveedor o cliente con counterparty. En los demás grupos es null.
+	Name *string `json:"name,omitempty"`
+	// RFC del proveedor o cliente con counterparty. En los demás grupos es null.
+	TaxID *string `json:"tax_id,omitempty"`
+	// Cantidad de CFDI, incluidos los que no se pudieron convertir a pesos.
+	InvoiceCount int64 `json:"invoice_count"`
+	// Resultado en pesos. Es null si no hay CFDI o si falta el tipo de cambio de algún importe distinto de cero. Con count es invoice_count, incluso si es cero.
+	Value *float64 `json:"value,omitempty"`
+	// Suma de los importes que se pudieron expresar en pesos. Es cero si se omitieron todos y null si no hay CFDI. Con count es invoice_count.
+	KnownValue *float64 `json:"known_value,omitempty"`
+	// Número de CFDI que se omitieron porque faltaba un tipo de cambio válido para un importe distinto de cero. Con count siempre es cero.
+	MissingExchangeRateCount int64 `json:"missing_exchange_rate_count"`
+	// Id de un CFDI omitido por falta de tipo de cambio (sat_…) para consultarlo en GET /v1/sat_invoices/{id}. Es null si no se omitió ninguno.
+	ExampleMissingExchangeRateInvoice *string `json:"example_missing_exchange_rate_invoice,omitempty"`
 }
 
 // SATInvoiceTag: SATInvoiceTag.
@@ -33895,6 +35289,8 @@ type SalesOrder struct {
 	Livemode bool `json:"livemode"`
 	// Qué tipo de objeto es («invoice», «customer»…).
 	Object string `json:"object"`
+	// Saldos por cobrar confirmados, separados por moneda. needs_review cuenta las facturas cuyo saldo requiere revisión.
+	Outstanding SalesOrderOutstanding `json:"outstanding"`
 	// El emisor (iss_…).
 	Issuer StringOr[Issuer] `json:"issuer"`
 	// Su serie y folio (PED-12).
@@ -34077,8 +35473,42 @@ type SalesOrderList struct {
 	Data []SalesOrder `json:"data"`
 	// true si hay más: pida la siguiente con starting_after igual al id del último.
 	HasMore bool `json:"has_more"`
+	// Al elegir issuer, conteos del emisor antes de aplicar queue o paginar. Un pedido puede figurar en varias filas.
+	QueueCounts *SalesOrderListQueueCounts `json:"queue_counts,omitempty"`
 	// La ruta de esta lista.
 	URL string `json:"url"`
+}
+
+// SalesOrderListQueueCounts: Al elegir issuer, conteos del emisor antes de aplicar queue o paginar. Un pedido puede figurar en varias filas.
+type SalesOrderListQueueCounts struct {
+	// Total de pedidos con los demás filtros, sin aplicar queue.
+	All int64 `json:"all"`
+	// Pedidos en borrador por confirmar.
+	ToConfirm int64 `json:"to_confirm"`
+	// Pedidos con cantidades pendientes de entrega.
+	ToDeliver int64 `json:"to_deliver"`
+	// Pedidos con entrega pendiente y fecha prometida vencida.
+	Late int64 `json:"late"`
+	// Pedidos que permiten facturar según su política y lo ya facturado.
+	ToInvoice int64 `json:"to_invoice"`
+	// Pedidos con saldo pendiente confirmado en una o más facturas.
+	ToCollect int64 `json:"to_collect"`
+}
+
+// SalesOrderOutstanding: Saldos por cobrar confirmados, separados por moneda. needs_review cuenta las facturas cuyo saldo requiere revisión.
+type SalesOrderOutstanding struct {
+	// Saldo vigente por moneda de las facturas relacionadas cuyo importe pendiente se pudo confirmar.
+	Balances []SalesOrderOutstandingBalance `json:"balances"`
+	// Número de facturas cuyo saldo no se pudo confirmar y que se excluyen de balances.
+	NeedsReview int64 `json:"needs_review"`
+}
+
+// SalesOrderOutstandingBalance: SalesOrderOutstandingBalance.
+type SalesOrderOutstandingBalance struct {
+	// Moneda, clave ISO 4217 de c_Moneda (MXN, USD, EUR…). Por omisión MXN.
+	Currency string `json:"currency"`
+	// Importe.
+	Amount float64 `json:"amount"`
 }
 
 // Sandbox: Un entorno de prueba: el modo de pruebas propio de una persona, con su emisor, llaves, webhooks y eventos aparte.
@@ -36983,6 +38413,12 @@ type SupplierInvoice struct {
 	Livemode bool `json:"livemode"`
 	// Qué tipo de objeto es («invoice», «customer»…).
 	Object string `json:"object"`
+	// En las consultas, blocked indica un impedimento, findings un aviso o una diferencia abierta y ready que no hay hallazgos. No sustituye a la aprobación.
+	//
+	// Valores: blocked, findings, ready.
+	Validation *string `json:"validation,omitempty"`
+	// Comprobaciones con aviso o error y cómo resolverlas cuando hay una indicación.
+	Findings []SupplierInvoiceFinding `json:"findings,omitempty"`
 	// El emisor de su cuenta (iss_…) que la recibió.
 	Issuer StringOr[Issuer] `json:"issuer"`
 	// El proveedor (sup_…) que la mandó.
@@ -37107,12 +38543,60 @@ type SupplierInvoiceDifferencesLine struct {
 	ClaimedAt *string `json:"claimed_at,omitempty"`
 }
 
+// SupplierInvoiceFinding: SupplierInvoiceFinding.
+type SupplierInvoiceFinding struct {
+	// fail indica una falla y warn un aviso que requiere revisión.
+	//
+	// Valores: fail, warn.
+	Level string `json:"level"`
+	// Identificador de la revisión del portal que produjo el hallazgo.
+	Code string `json:"code"`
+	// Qué observó el portal al revisar esta factura.
+	Message string `json:"message"`
+	// Cómo atender el hallazgo, o null si no hay una indicación específica.
+	Fix *string `json:"fix,omitempty"`
+}
+
 // SupplierInvoiceList: Una página de la lista.
 type SupplierInvoiceList struct {
 	// Qué tipo de objeto es («invoice», «customer»…).
 	Object string `json:"object"`
 	// Los objetos de esta página.
 	Data []SupplierInvoice `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
+}
+
+// SupplierInvoiceMessage: Un mensaje de la conversación que comparten la empresa y el proveedor sobre una factura.
+type SupplierInvoiceMessage struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El emisor (iss_…).
+	Issuer string `json:"issuer"`
+	// ID de la factura del portal (spi_…) a la que pertenece el mensaje.
+	SupplierInvoice string `json:"supplier_invoice"`
+	// buyer si escribió la empresa compradora y supplier si respondió el proveedor.
+	//
+	// Valores: buyer, supplier.
+	Sender string `json:"sender"`
+	// Texto del mensaje compartido con el proveedor.
+	Text string `json:"text"`
+	// Cuándo se creó, ISO 8601 con la hora de la Ciudad de México (-06:00).
+	CreatedAt *string `json:"created_at,omitempty"`
+}
+
+// SupplierInvoiceMessageList: Una página de la lista.
+type SupplierInvoiceMessageList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []SupplierInvoiceMessage `json:"data"`
 	// true si hay más: pida la siguiente con starting_after igual al id del último.
 	HasMore bool `json:"has_more"`
 	// La ruta de esta lista.
@@ -38261,7 +39745,7 @@ type UnlinkSettlementInvoiceParams struct {
 
 // UpdateAccountParams: los campos de «Cambiar la versión de la API».
 type UpdateAccountParams struct {
-	// La versión de la API de la cuenta: la que reciben sus solicitudes sin Fiscalisto-Version y sus webhooks sin api_version propio. Pruebe antes la nueva con el encabezado.
+	// La versión de la API de la cuenta: la que reciben sus solicitudes sin Fiscalisto-Version y sus webhooks sin api_version propio. Pruebe antes la nueva con el encabezado. Si hay otro cambio en curso, espere el plazo de Retry-After antes de reintentar.
 	APIVersion string `json:"api_version"`
 }
 
@@ -39819,7 +41303,7 @@ type UpdateInvoiceParams struct {
 	Folio *int64 `json:"folio,omitempty"`
 	// Con un folio elegido: true para que los siguientes sigan desde ese número.
 	ContinueSequence *bool `json:"continue_sequence,omitempty"`
-	// Fecha de emisión (Fecha) si no es ahora, AAAA-MM-DDTHH:MM:SS hora de la Ciudad de México: hasta 72 horas antes.
+	// Fecha de emisión (Fecha) si no es ahora, AAAA-MM-DDTHH:MM:SS en la hora del lugar de expedición: la del código postal de la sucursal (branch) o, sin ella, la del emisor. Hasta 72 horas antes. Para facturar en el momento, omítala.
 	Date *string `json:"date,omitempty"`
 	// true para mandar el PDF y el XML por correo al timbrar, con el diseño de Fiscalisto. Por omisión no se envía. A un cliente con «Enviar al timbrar: Nunca» no se le envía aunque sea true: warnings lo dice y POST /v1/invoices/{id}/send sí se la manda.
 	SendEmail *bool `json:"send_email,omitempty"`
@@ -40899,7 +42383,7 @@ type UpdateInvoiceParamsNotariosNotary struct {
 type UpdateInvoiceParamsNotariosOperation struct {
 	// Número de instrumento notarial (NumInstrumentoNotarial).
 	InstrumentNumber int64 `json:"instrument_number"`
-	// Fecha de emisión (Fecha), hora de la Ciudad de México.
+	// Fecha de emisión (Fecha), en la hora del lugar de expedición.
 	Date string `json:"date"`
 	// Importe.
 	Amount float64 `json:"amount"`
@@ -41337,7 +42821,7 @@ type UpdateManualEntryParamsLine struct {
 type UpdateMemberParams struct {
 	// El rol (id de GET /v1/roles, como admin, contador, facturista o uno suyo). owner es Propietario: solo un propietario da o quita ese rol.
 	Role *string `json:"role,omitempty"`
-	// true: todos los permisos, incluidos los que se agreguen después (además de los del rol).
+	// true: todos los permisos, incluidos los que se agreguen después (además de los del rol), menos nomina:medico (certificados médicos), que se da aparte.
 	AllPermissions *bool `json:"all_permissions,omitempty"`
 	// Permisos además de los del rol (GET /v1/permissions).
 	PermissionsAdded []string `json:"permissions_added,omitempty"`
@@ -42223,7 +43707,7 @@ type UpdateRecurringInvoiceParamsInvoice struct {
 	Folio *int64 `json:"folio,omitempty"`
 	// Con un folio elegido: true para que los siguientes sigan desde ese número.
 	ContinueSequence *bool `json:"continue_sequence,omitempty"`
-	// Fecha de emisión (Fecha) si no es ahora, AAAA-MM-DDTHH:MM:SS hora de la Ciudad de México: hasta 72 horas antes.
+	// Fecha de emisión (Fecha) si no es ahora, AAAA-MM-DDTHH:MM:SS en la hora del lugar de expedición: la del código postal de la sucursal (branch) o, sin ella, la del emisor. Hasta 72 horas antes. Para facturar en el momento, omítala.
 	Date *string `json:"date,omitempty"`
 	// true para mandar el PDF y el XML por correo al timbrar, con el diseño de Fiscalisto. Por omisión no se envía. A un cliente con «Enviar al timbrar: Nunca» no se le envía aunque sea true: warnings lo dice y POST /v1/invoices/{id}/send sí se la manda.
 	SendEmail *bool `json:"send_email,omitempty"`
@@ -42529,7 +44013,7 @@ type UpdateRoleParams struct {
 	Issuer *string `json:"issuer,omitempty"`
 	// Descripción.
 	Description *string `json:"description,omitempty"`
-	// true: todos los permisos, incluidos los que se agreguen después.
+	// true: todos los permisos, incluidos los que se agreguen después, menos nomina:medico (certificados médicos), que se nombra en permissions.
 	AllPermissions *bool `json:"all_permissions,omitempty"`
 	// Sus permisos (GET /v1/permissions). Los que otro necesita se agregan solos (timbrar pide ver facturas).
 	Permissions []string `json:"permissions,omitempty"`

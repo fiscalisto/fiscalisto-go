@@ -10,10 +10,11 @@ import (
 // Page es una página de una lista: Data y HasMore. Pida la siguiente con Next, o recorra todo
 // con el método …AutoPaging del recurso.
 type Page[T any] struct {
-	Object  string `json:"object"`
-	Data    []T    `json:"data"`
-	HasMore bool   `json:"has_more"`
-	URL     string `json:"url"`
+	Object     string  `json:"object"`
+	Data       []T     `json:"data"`
+	HasMore    bool    `json:"has_more"`
+	NextCursor *string `json:"next_cursor,omitempty"`
+	URL        string  `json:"url"`
 
 	next func(ctx context.Context, cursor string) (*Page[T], error)
 	// forward: the list was asked with ending_before, so the next page is the newer one, after
@@ -29,6 +30,9 @@ func (p *Page[T]) Next(ctx context.Context) (*Page[T], error) {
 	}
 	if p.forward {
 		return p.next(ctx, idOf(p.Data[0]))
+	}
+	if p.NextCursor != nil && *p.NextCursor != "" {
+		return p.next(ctx, *p.NextCursor)
 	}
 	return p.next(ctx, idOf(p.Data[len(p.Data)-1]))
 }

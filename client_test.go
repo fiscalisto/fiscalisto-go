@@ -188,6 +188,66 @@ func TestListAutoPaging(t *testing.T) {
 	}
 }
 
+type pageReply struct {
+	query, body string
+}
+
+func testPagingClient(t *testing.T, pages ...pageReply) *Client {
+	t.Helper()
+	var calls atomic.Int32
+	t.Cleanup(func() {
+		if got := int(calls.Load()); got != len(pages) {
+			t.Errorf("llamadas: %d, esperadas: %d", got, len(pages))
+		}
+	})
+	return testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		i := int(calls.Add(1)) - 1
+		if i >= len(pages) {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		if r.URL.RawQuery != pages[i].query {
+			t.Errorf("query: %s, esperada: %s", r.URL.RawQuery, pages[i].query)
+		}
+		_, _ = io.WriteString(w, pages[i].body)
+	})
+}
+
+func TestDraftAutoPagingUsesCursorAndKeepsFilters(t *testing.T) {
+	c := testPagingClient(t,
+		pageReply{"limit=1&starting_after=inv_3&status=draft", `{"data":[{"id":"inv_2"}],"has_more":true,"next_cursor":"draft+/="}`},
+		pageReply{"limit=1&starting_after=draft%2B%2F%3D&status=draft", `{"data":[{"id":"inv_1"}],"has_more":false,"next_cursor":"ignored"}`},
+	)
+	params := &ListInvoicesParams{Limit: Int64(1), Status: String("draft"), StartingAfter: String("inv_3")}
+	var ids []string
+	for inv, err := range c.Invoices.ListAutoPaging(context.Background(), params) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, inv.ID)
+	}
+	if strings.Join(ids, ",") != "inv_2,inv_1" {
+		t.Fatalf("ids: %v", ids)
+	}
+}
+
+func TestEndingBeforeUsesFirstIDAndStopsOnEmptyPage(t *testing.T) {
+	c := testPagingClient(t,
+		pageReply{"ending_before=evt_0", `{"data":[{"id":"evt_2"},{"id":"evt_1"}],"has_more":true,"next_cursor":"ignored"}`},
+		pageReply{"ending_before=evt_2", `{"data":[],"has_more":true,"next_cursor":"ignored"}`},
+	)
+	var ids []string
+	for event, err := range c.Events.ListAutoPaging(context.Background(), &ListEventsParams{EndingBefore: String("evt_0")}) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, event.ID)
+	}
+	if strings.Join(ids, ",") != "evt_1,evt_2" {
+		t.Fatalf("ids: %v", ids)
+	}
+}
+
 func TestBytes(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v1/invoices/inv_1/pdf" {

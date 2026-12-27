@@ -627,6 +627,21 @@ func (s *AccountService) Update(ctx context.Context, params *UpdateAccountParams
 	return out, nil
 }
 
+// Usage: Consultar el uso y los límites de la API
+//
+// Muestra cuántas solicitudes y operaciones quedan en la cuenta. Los límites diarios siguen el modo de la llave. La ventana móvil siempre cuenta producción. Use una llave con lectura de Cuenta y sin límite de emisores. Quien la creó debe ser miembro activo, poder ver el plan y tener acceso a todos los RFC y sucursales. Si un asistente abrió la cuenta, primero complete el registro. En producción, esta consulta también cuenta para la cuota de solicitudes.
+//
+// GET /v1/usage
+//
+// https://fiscalisto.com/docs/api/referencia/cuenta/get-api-usage
+func (s *AccountService) Usage(ctx context.Context, opts ...RequestOption) (*APIUsage, error) {
+	out := new(APIUsage)
+	if err := s.c.do(ctx, "GET", "/v1/usage", nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // TestDataService: Cuenta (client.TestData).
 type TestDataService struct{ c *Client }
 
@@ -1822,6 +1837,22 @@ func (s *CollectionRemindersService) List(ctx context.Context, params *ListColle
 	return out, nil
 }
 
+// History: Consultar el historial de recordatorios de cobro
+//
+// Avisos registrados, avisos omitidos e intentos fallidos, del día más reciente al más antiguo. El registro no confirma envío, entrega ni lectura. Consulte email_status para ver el seguimiento del correo principal. En WhatsApp, usted manda el mensaje. La consulta no envía avisos ni cambia su estado.
+//
+// GET /v1/collection_reminders/history
+//
+// https://fiscalisto.com/docs/api/referencia/cuentas-por-cobrar/list-collection-reminder-history
+func (s *CollectionRemindersService) History(ctx context.Context, params *ListCollectionReminderHistoryParams, opts ...RequestOption) (*Page[CollectionReminderHistoryEntry], error) {
+	return list[CollectionReminderHistoryEntry](ctx, s.c, "/v1/collection_reminders/history", params, "", opts)
+}
+
+// HistoryAutoPaging: Consultar el historial de recordatorios de cobro, todos, página por página: for x, err := range …
+func (s *CollectionRemindersService) HistoryAutoPaging(ctx context.Context, params *ListCollectionReminderHistoryParams, opts ...RequestOption) iter.Seq2[CollectionReminderHistoryEntry, error] {
+	return listAll[CollectionReminderHistoryEntry](ctx, s.c, "/v1/collection_reminders/history", params, opts)
+}
+
 // Whatsapp: Mandar un recordatorio por WhatsApp
 //
 // Como «Mandar por WhatsApp» en Próximos: el recordatorio de un cliente sin correo pero con WhatsApp (reason whatsapp en GET /v1/collection_reminders). Fiscalisto no lo envía: contesta el enlace de WhatsApp con el mensaje escrito para que usted lo mande, y queda registrado como enviado (no vuelve a salir). En una empresa, lo hace la persona que creó la llave si puede enviar facturas (facturar:enviar).
@@ -2479,7 +2510,7 @@ type CreditNotesService struct{ c *Client }
 
 // Create: Timbrar una nota de crédito
 //
-// Un egreso (tipo E) relacionado 01 (o 03, devolución) a una factura, con su IVA y retenciones. Mande amount (antes de impuestos, repartido entre toda la factura), total (con impuestos) o items (las unidades o el descuento de ciertos conceptos). Nunca acredita más de lo que queda de la factura ni de cada concepto.
+// Un egreso (tipo E) relacionado 01 (o 03, devolución) a una factura, con su IVA y retenciones. Mande amount (antes de impuestos, repartido entre toda la factura), total (con impuestos) o items (las unidades o el descuento de ciertos conceptos). Nunca acredita más de lo que queda de la factura ni de cada concepto. Los importes de amount, total e items[].amount se redondean a la moneda de la factura. Las diferencias de 0.000001 o más se informan en warnings.
 //
 // POST /v1/credit_notes
 //
@@ -2494,7 +2525,7 @@ func (s *CreditNotesService) Create(ctx context.Context, params *CreateCreditNot
 
 // Preview: Revisar una nota de crédito sin timbrar
 //
-// El mismo cuerpo y las mismas revisiones que POST /v1/credit_notes, sin timbrar: los conceptos, los impuestos y el total de la nota, y el XML sin sellar. No pide Idempotency-Key y sirve con una llave de solo lectura.
+// El mismo cuerpo y las mismas revisiones que POST /v1/credit_notes, sin timbrar: los conceptos, los impuestos y el total de la nota, y el XML sin sellar. No pide Idempotency-Key y sirve con una llave de solo lectura. Los importes de amount, total e items[].amount se redondean a la moneda de la factura. Las diferencias de 0.000001 o más se informan en warnings.
 //
 // POST /v1/credit_notes/preview
 //
@@ -4449,7 +4480,7 @@ func (s *EmployeeDocumentsService) ListAutoPaging(ctx context.Context, params *L
 
 // Upload: Subir un archivo al expediente
 //
-// Guarda un archivo del empleado, como su identificación, o un documento que ya se firmó en papel. Uno en papel queda con el estado paper, nunca como firmado en Fiscalisto.
+// Guarda un archivo del empleado, como su identificación, o un documento que ya se firmó en papel. Uno en papel queda con el estado paper, nunca como firmado en Fiscalisto. Los certificados médicos (medico) se suben en la app: ninguna llave los abre, guarda ni quita.
 //
 // POST /v1/employee_documents/upload
 //
@@ -4569,7 +4600,7 @@ func (s *EmployeeDocumentsService) Withdraw(ctx context.Context, id string, para
 
 // Download: Descargar un documento
 //
-// El PDF con las firmas y la huella del texto, el mismo que descarga el empleado. De un archivo subido, ese archivo.
+// El PDF con las firmas y la huella del texto, el mismo que descarga el empleado. De un archivo subido, ese archivo, menos los certificados médicos: ninguna llave los abre.
 //
 // GET /v1/employee_documents/{id}/file
 //
@@ -5734,7 +5765,7 @@ type TaxIdsService struct{ c *Client }
 
 // Validate: Validar los datos fiscales de un cliente
 //
-// Antes de timbrar: si el RFC, el nombre, el régimen, el código postal y el uso van a pasar. Sin cif_id revisa lo que se puede revisar sin el SAT (formato, régimen para ese tipo de persona, código postal en el catálogo, uso para el régimen, nombre sin «S.A. de C.V.») y las listas del SAT. Con el idCIF de la constancia lee el registro del SAT y compara nombre, código postal y régimen, como hará el PAC. No usa timbres.
+// Valida RFC, nombre, régimen, código postal, uso del CFDI y listas del SAT sin usar timbres. Con cif_id compara también nombre, código postal y régimen con la constancia del cliente. En producción, esa consulta usa 1 timbre por cada grupo de hasta 10 intentos al mes. Si se usa una respuesta guardada o Fiscalisto la bloquea por el límite horario, no consume una consulta de constancia. Un intento que llega al SAT cuenta aunque el SAT no responda.
 //
 // POST /v1/tax_ids/validate
 //
@@ -8704,7 +8735,7 @@ func (s *PurchaseOrdersService) Bulk(ctx context.Context, params *BulkPurchaseOr
 
 // Create: Crear una orden de compra
 //
-// Una orden en borrador (status draft) para un proveedor (por su RFC), con lo que se le pide: cada producto de su catálogo con cantidad y precio antes de impuestos. Sin iva_rate ni IEPS, cada línea toma los de su producto; sin retenciones, las del proveedor. Si pasa del monto de las reglas de Configurar compras, o un precio sube más de lo permitido, necesita aprobación antes de enviarse (approval). En un emisor de la API, enciende Órdenes de compra si estaban apagadas; en una empresa se encienden en Compras › Configurar compras (si no, 400 inventory_refused). No la envía: POST /v1/purchase_orders/{id}/send.
+// Una orden en borrador (status draft) para un proveedor (por su RFC), con lo que se le pide: cada producto de su catálogo con cantidad y precio antes de impuestos. Sin iva_rate ni IEPS, cada línea toma los de su producto; sin retenciones, las del proveedor. Si pasa del monto de las reglas de Configurar compras, o un precio sube más de lo permitido, necesita aprobación antes de enviarse (approval). En un emisor de la API, enciende Órdenes de compra si estaban apagadas; en una empresa se encienden en Compras › Configurar compras (si no, 400 inventory_refused). No la envía: POST /v1/purchase_orders/{id}/send. Cuenta para el límite diario de órdenes de compra. Consulte purchase_orders_live o purchase_orders_test en GET /v1/usage.
 //
 // POST /v1/purchase_orders
 //
@@ -8719,7 +8750,7 @@ func (s *PurchaseOrdersService) Create(ctx context.Context, params *CreatePurcha
 
 // List: Listar órdenes de compra
 //
-// Las órdenes del emisor, las más recientes primero.
+// Las órdenes del emisor, las más recientes primero. Los importes se omiten cuando la persona que creó la llave no puede ver costos.
 //
 // GET /v1/purchase_orders
 //
@@ -8731,6 +8762,21 @@ func (s *PurchaseOrdersService) List(ctx context.Context, params *ListPurchaseOr
 // ListAutoPaging: Listar órdenes de compra, todos, página por página: for x, err := range …
 func (s *PurchaseOrdersService) ListAutoPaging(ctx context.Context, params *ListPurchaseOrdersParams, opts ...RequestOption) iter.Seq2[PurchaseOrder, error] {
 	return listAll[PurchaseOrder](ctx, s.c, "/v1/purchase_orders", params, opts)
+}
+
+// SpendSummary: Consultar compras, recepciones y pagos
+//
+// Consulte lo pedido o recibido en órdenes enviadas durante el periodo, en pesos sin impuestos y a precios de la orden. Para pagos registrados use paid. Cada movimiento conserva su orden y su moneda. Necesita ver compras y costos.
+//
+// GET /v1/purchase_orders/spend_summary
+//
+// https://fiscalisto.com/docs/api/referencia/ordenes-de-compra/get-purchase-spend-summary
+func (s *PurchaseOrdersService) SpendSummary(ctx context.Context, params *GetPurchaseSpendSummaryParams, opts ...RequestOption) (*PurchaseSpendSummary, error) {
+	out := new(PurchaseSpendSummary)
+	if err := s.c.do(ctx, "GET", "/v1/purchase_orders/spend_summary", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // Get: Ver una orden de compra
@@ -10133,7 +10179,7 @@ type SatListsService struct{ c *Client }
 
 // Get: Revisar un RFC en las listas del SAT
 //
-// Si el RFC aparece en la lista 69-B (operaciones simuladas), 69-B Bis o del art. 69 (no localizados, créditos firmes, exigibles, cancelados, sentencias, CSD sin efectos). Las listas se actualizan cada día con los archivos del SAT. No usa timbres.
+// Busca el RFC en las listas de los artículos 69 (incluye no localizados, adeudos y CSD sin efectos), 69-B (operaciones simuladas) y 69-B Bis (pérdidas fiscales). Se actualizan a diario. En producción, esta consulta y la revisión por lote comparten el consumo de 1 timbre por cada grupo de hasta 10 RFC revisados al mes. En pruebas no usa timbres.
 //
 // GET /v1/sat_lists/{tax_id}
 //
@@ -10148,7 +10194,7 @@ func (s *SatListsService) Get(ctx context.Context, taxId string, opts ...Request
 
 // Check: Revisar varios RFC en las listas del SAT
 //
-// Hasta 1,000 RFC en una solicitud, en el mismo orden en que los mandó (sin repetidos). No usa timbres.
+// Revisa hasta 1,000 RFC en la misma solicitud y los devuelve en el orden recibido, sin duplicados. En producción, cada RFC distinto del lote cuenta una vez hacia el consumo de 1 timbre por cada grupo de hasta 10 RFC revisados al mes. El contador se comparte con la consulta individual. En pruebas no usa timbres.
 //
 // POST /v1/sat_lists/check
 //
@@ -10562,7 +10608,7 @@ func (s *SatDownloadsService) Create(ctx context.Context, params *CreateSatDownl
 
 // List: Listar descargas del SAT
 //
-// Las descargas pedidas al SAT, las más recientes primero, con su estado.
+// Las solicitudes más recientes primero. Por omisión solo muestra las de la API. Una llave restringida necesita lectura de sat_downloads. En un RFC de su empresa, quien creó la llave debe trabajar con ese RFC y tener sat:ver.
 //
 // GET /v1/sat_downloads
 //
@@ -10576,9 +10622,24 @@ func (s *SatDownloadsService) ListAutoPaging(ctx context.Context, params *ListSa
 	return listAll[SATDownload](ctx, s.c, "/v1/sat_downloads", params, opts)
 }
 
+// Missing: Consultar qué XML faltan del SAT
+//
+// Solo para un emisor propio (type own) en producción. Muestra los CFDI y las retenciones vigentes que el SAT ya listó y cuyo XML falta, además de los días pendientes de revisión. Respeta los permisos de quien creó la llave. No consulta al SAT ni inicia descargas.
+//
+// GET /v1/sat_downloads/missing
+//
+// https://fiscalisto.com/docs/api/referencia/descargas-del-sat/get-missing-sat-documents
+func (s *SatDownloadsService) Missing(ctx context.Context, params *GetMissingSatDocumentsParams, opts ...RequestOption) (*MissingSATDocuments, error) {
+	out := new(MissingSATDocuments)
+	if err := s.c.do(ctx, "GET", "/v1/sat_downloads/missing", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // Get: Ver una descarga del SAT
 //
-// Una descarga del SAT: su periodo, su estado y cuántos CFDI trajo. Al terminar llega sat_download.completed.
+// Consulte el periodo, estado y número de facturas nuevas con el id de la lista, también para descargas de la aplicación. Solo las solicitudes por API generan los eventos sat_download.completed y sat_download.failed.
 //
 // GET /v1/sat_downloads/{id}
 //
@@ -10628,6 +10689,51 @@ func (s *SatInvoicesService) ListAutoPaging(ctx context.Context, params *ListSat
 	return listAll[SATInvoice](ctx, s.c, "/v1/sat_invoices", params, opts)
 }
 
+// Summary: Resumir facturas del SAT
+//
+// Suma importes en pesos o cuenta los CFDI guardados de un emisor sin recorrer las páginas de la lista, pedir otra descarga ni consultar a la IA. La llave necesita lectura de sat_downloads. En un RFC de su empresa, quien la creó necesita recibidas:ver o emitidas:ver según la dirección. El resultado general incluye todas las coincidencias aunque se limite el desglose.
+//
+// GET /v1/sat_invoices/summary
+//
+// https://fiscalisto.com/docs/api/referencia/descargas-del-sat/get-sat-invoice-summary
+func (s *SatInvoicesService) Summary(ctx context.Context, params *GetSatInvoiceSummaryParams, opts ...RequestOption) (*SATInvoiceSummary, error) {
+	out := new(SATInvoiceSummary)
+	if err := s.c.do(ctx, "GET", "/v1/sat_invoices/summary", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ExpenseSummary: Comparar gastos de un emisor
+//
+// El mismo cálculo de Resumen de gastos, en pesos y sin impuestos. Resta las notas de crédito y separa los movimientos de fondos. Cada periodo indica si faltan tipos de cambio.
+//
+// GET /v1/sat_invoices/expense_summary
+//
+// https://fiscalisto.com/docs/api/referencia/descargas-del-sat/get-expense-summary
+func (s *SatInvoicesService) ExpenseSummary(ctx context.Context, params *GetExpenseSummaryParams, opts ...RequestOption) (*ExpenseSummary, error) {
+	out := new(ExpenseSummary)
+	if err := s.c.do(ctx, "GET", "/v1/sat_invoices/expense_summary", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ExpenseReview: Consultar gastos para revisar
+//
+// Los avisos de Resumen de gastos › Para revisar de un emisor, con los montos que configuró la empresa. Incluye abiertos y revisados. Consultarlos no cambia su estado.
+//
+// GET /v1/sat_invoices/expense_review
+//
+// https://fiscalisto.com/docs/api/referencia/descargas-del-sat/get-expense-review
+func (s *SatInvoicesService) ExpenseReview(ctx context.Context, params *GetExpenseReviewParams, opts ...RequestOption) (*ExpenseReview, error) {
+	out := new(ExpenseReview)
+	if err := s.c.do(ctx, "GET", "/v1/sat_invoices/expense_review", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // Get: Ver una factura del SAT
 //
 // Un CFDI que trajo una descarga del SAT, con sus importes y su estado ante el SAT.
@@ -10656,6 +10762,22 @@ func (s *SatInvoicesService) Update(ctx context.Context, id string, params *Upda
 		return nil, err
 	}
 	return out, nil
+}
+
+// Payments: Consultar las parcialidades de una factura
+//
+// Un renglón por pago aplicado a esta factura emitida o recibida (sat_…), del más antiguo al más reciente. Incluye los complementos importados y los cancelados. No incluye notas de crédito ni pagos sin complemento.
+//
+// GET /v1/sat_invoices/{id}/payments
+//
+// https://fiscalisto.com/docs/api/referencia/descargas-del-sat/list-sat-invoice-payments
+func (s *SatInvoicesService) Payments(ctx context.Context, id string, params *ListSatInvoicePaymentsParams, opts ...RequestOption) (*Page[SATInvoicePayment], error) {
+	return list[SATInvoicePayment](ctx, s.c, "/v1/sat_invoices/"+url.PathEscape(id)+"/payments", params, "", opts)
+}
+
+// PaymentsAutoPaging: Consultar las parcialidades de una factura, todos, página por página: for x, err := range …
+func (s *SatInvoicesService) PaymentsAutoPaging(ctx context.Context, id string, params *ListSatInvoicePaymentsParams, opts ...RequestOption) iter.Seq2[SATInvoicePayment, error] {
+	return listAll[SATInvoicePayment](ctx, s.c, "/v1/sat_invoices/"+url.PathEscape(id)+"/payments", params, opts)
 }
 
 // MarkPaid: Marcar como pagada una factura recibida
@@ -10882,7 +11004,7 @@ func (s *ApprovalRequestsService) Get(ctx context.Context, id string, opts ...Re
 
 // Approve: Aprobar
 //
-// Como «Aprobar y timbrar» o «Aprobar y cancelar» en la app. Con pasos de aprobación, aprueba el paso que espera y pasa al siguiente; el último timbra la factura (como la persona que la pidió) o manda la cancelación al SAT. La llave solo aprueba un paso que no nombra a nadie: uno con personas contesta 403 approval_not_allowed y lo aprueban ellas en la app. Si timbrar pide confirmar un aviso (posible duplicado, cliente en la lista 69-B), contesta 409 approval_needs_confirmation con warnings: repítala con sus claves en acknowledged. Si el PAC no contesta, 202: quedó aprobada y se timbra sola.
+// Como «Aprobar y timbrar» o «Aprobar y cancelar» en la app. Con pasos de aprobación, aprueba el paso que espera y pasa al siguiente; el último timbra la factura (como la persona que la pidió) o manda la cancelación al SAT. La llave solo aprueba un paso que no nombra a nadie: uno con personas contesta 403 approval_not_allowed y lo aprueban ellas en la app. Si timbrar pide confirmar un aviso (posible duplicado, cliente en la lista 69-B), contesta 409 approval_needs_confirmation con warnings: repítala con sus claves en acknowledged. Si el PAC no contesta, 202: quedó aprobada y se timbra sola. Si ya se está timbrando, o un envío anterior sin respuesta aún se revisa, 409 request_in_progress: repítala cuando diga Retry-After.
 //
 // POST /v1/approval_requests/{id}/approve
 //
@@ -11081,6 +11203,22 @@ func (s *SupplierInvoicesService) Reopen(ctx context.Context, id string, opts ..
 		return nil, err
 	}
 	return out, nil
+}
+
+// ListMessages: Leer la conversación de una factura
+//
+// Mensajes de la empresa y las respuestas del proveedor en esta factura, del más reciente al más antiguo. Se excluyen las notas internas.
+//
+// GET /v1/supplier_invoices/{id}/messages
+//
+// https://fiscalisto.com/docs/api/referencia/portal-de-proveedores/list-supplier-invoice-messages
+func (s *SupplierInvoicesService) ListMessages(ctx context.Context, id string, params *ListSupplierInvoiceMessagesParams, opts ...RequestOption) (*Page[SupplierInvoiceMessage], error) {
+	return list[SupplierInvoiceMessage](ctx, s.c, "/v1/supplier_invoices/"+url.PathEscape(id)+"/messages", params, "", opts)
+}
+
+// ListMessagesAutoPaging: Leer la conversación de una factura, todos, página por página: for x, err := range …
+func (s *SupplierInvoicesService) ListMessagesAutoPaging(ctx context.Context, id string, params *ListSupplierInvoiceMessagesParams, opts ...RequestOption) iter.Seq2[SupplierInvoiceMessage, error] {
+	return listAll[SupplierInvoiceMessage](ctx, s.c, "/v1/supplier_invoices/"+url.PathEscape(id)+"/messages", params, opts)
 }
 
 // Message: Escribirle al proveedor sobre una factura
@@ -12075,6 +12213,36 @@ func (s *AccountingService) VatRefund(ctx context.Context, params *GetVatRefundP
 func (s *AccountingService) Deadlines(ctx context.Context, params *GetTaxDeadlinesParams, opts ...RequestOption) (*TaxDeadlines, error) {
 	out := new(TaxDeadlines)
 	if err := s.c.do(ctx, "GET", "/v1/accounting/deadlines", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// MonthlyTaxSummary: Consultar la estimación de impuestos del mes
+//
+// Consulta Impuestos para un emisor y un mes, con los CFDI cobrados y pagados y la cobertura del SAT. Revise partial y el estado del ISR antes de usar las cifras. La consulta no presenta declaraciones ni cambia la contabilidad.
+//
+// GET /v1/accounting/monthly_tax_summary
+//
+// https://fiscalisto.com/docs/api/referencia/contabilidad/get-monthly-tax-summary
+func (s *AccountingService) MonthlyTaxSummary(ctx context.Context, params *GetMonthlyTaxSummaryParams, opts ...RequestOption) (*MonthlyTaxSummary, error) {
+	out := new(MonthlyTaxSummary)
+	if err := s.c.do(ctx, "GET", "/v1/accounting/monthly_tax_summary", nil, params, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// CloseSteps: Consultar el avance del cierre mensual
+//
+// Muestra los pasos del mes, el último mes cerrado y los días cubiertos por las descargas del SAT para un solo emisor. La consulta no marca pasos, cierra la contabilidad ni solicita descargas.
+//
+// GET /v1/accounting/close_steps
+//
+// https://fiscalisto.com/docs/api/referencia/contabilidad/get-close-steps
+func (s *AccountingService) CloseSteps(ctx context.Context, params *GetCloseStepsParams, opts ...RequestOption) (*CloseSteps, error) {
+	out := new(CloseSteps)
+	if err := s.c.do(ctx, "GET", "/v1/accounting/close_steps", nil, params, false, out, opts); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -14034,7 +14202,7 @@ func (s *RecurringInvoicesService) Skip(ctx context.Context, id string, opts ...
 
 // Run: Timbrar ahora la que toca
 //
-// Timbra el periodo que ya toca (next_invoice_on es hoy o antes) sin esperar su hora. Si no toca aún, 409 recurring_not_due. Si la hora llega mientras tanto, no se timbra dos veces: es el mismo periodo.
+// Timbra el periodo que ya toca (next_invoice_on es hoy o antes) sin esperar su hora. Si no toca aún, 409 recurring_not_due. Si la hora llega mientras tanto, no se timbra dos veces: es el mismo periodo. Si ya se está timbrando, o un envío anterior sin respuesta aún se revisa, 409 request_in_progress: repítala cuando diga Retry-After.
 //
 // POST /v1/recurring_invoices/{id}/run
 //
@@ -14314,7 +14482,7 @@ func (s *QuotesService) Reject(ctx context.Context, id string, params *RejectQuo
 
 // Invoice: Facturar una cotización
 //
-// Timbra la factura con los conceptos de la cotización y los datos fiscales del cliente, y la deja facturada (invoice). Si no estaba aceptada, la marca aceptada. Una en otra moneda va al tipo de cambio de hoy. Sin los datos fiscales del cliente, 400 quote_customer_missing; rechazada o vencida, 400 quote_not_invoiceable. Si ya se facturó, contesta esa factura.
+// Timbra la factura con los conceptos de la cotización y los datos fiscales del cliente, y la deja facturada (invoice). Si no estaba aceptada, la marca aceptada. Una en otra moneda va al tipo de cambio de hoy. Sin los datos fiscales del cliente, 400 quote_customer_missing; rechazada o vencida, 400 quote_not_invoiceable. Si ya se facturó, contesta esa factura; si esa se rechazó o se descartó sin timbrarse, la timbra de nuevo.
 //
 // POST /v1/quotes/{id}/invoice
 //
@@ -14452,7 +14620,7 @@ type SalesOrdersService struct{ c *Client }
 
 // Create: Crear un pedido
 //
-// Lo que su cliente le pidió, con los conceptos y las condiciones de pago de una factura (se revisan con las mismas reglas, así que cada factura que sale de él timbra). customer es un cliente de su catálogo o uno con sus datos fiscales (se agrega a sus clientes). Con quote (quo_…) lo hace de una cotización. Queda en draft, o confirmado con confirm: true (llega sales_order.confirmed y se aparta lo pedido en el almacén).
+// Indique customer o una cotización en quote (quo_…). Para convertir una cotización necesita cotizaciones:ver y lectura de quotes. Si aún no está aceptada, necesita también cotizaciones:editar y escritura de quotes. Se usa la versión vigente y se revisa su sucursal. Envíe primero una revisión en borrador si el cliente ya tenía una versión anterior. Para confirmar con confirm: true necesita pedidos:editar. Sin ese permiso, omita confirm para guardar un borrador.
 //
 // POST /v1/sales_orders
 //
@@ -14771,7 +14939,7 @@ type WebhookEndpointsService struct{ c *Client }
 
 // Create: Crear un webhook
 //
-// La respuesta trae el secreto de firma (secret) una sola vez.
+// La respuesta trae el secreto de firma (secret) una sola vez. Las suscripciones a purchase_order.* exigen permiso para leer órdenes y costos de todos los RFC y sucursales. Si falta, «*» omite esos eventos y pedirlos por nombre devuelve 403.
 //
 // POST /v1/webhook_endpoints
 //
@@ -14911,7 +15079,7 @@ type EventsService struct{ c *Client }
 
 // List: Listar eventos
 //
-// Los de los últimos 30 días, los más recientes primero. Para leer hacia adelante sin perder ninguno (lo que llegó después del último que procesó), mande ending_before con ese evento y repita con el primero de data mientras has_more sea true.
+// Los de los últimos 30 días, los más recientes primero. Para leer hacia adelante sin perder ninguno (lo que llegó después del último que procesó), mande ending_before con ese evento y repita con el primero de data mientras has_more sea true. Los eventos purchase_order.* incluyen importes y solo se muestran con lectura de órdenes y acceso a los costos de todas las sucursales del RFC.
 //
 // GET /v1/events
 //

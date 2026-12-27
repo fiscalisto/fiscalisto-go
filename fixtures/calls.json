@@ -95,6 +95,14 @@
 		"java": "balance.get",
 		"ruby": "balance.get"
 	},
+	"GET /v1/usage": {
+		"python": "account.usage",
+		"php": "account->usage",
+		"dotnet": "Account.UsageAsync",
+		"go": "Account.Usage",
+		"java": "account.usage",
+		"ruby": "account.usage"
+	},
 	"POST /v1/issuers": {
 		"python": "issuers.create",
 		"php": "issuers->create",
@@ -422,6 +430,14 @@
 		"go": "CollectionReminders.List",
 		"java": "collectionReminders.list",
 		"ruby": "collection_reminders.list"
+	},
+	"GET /v1/collection_reminders/history": {
+		"python": "collection_reminders.history",
+		"php": "collectionReminders->history",
+		"dotnet": "CollectionReminders.HistoryAsync",
+		"go": "CollectionReminders.History",
+		"java": "collectionReminders.history",
+		"ruby": "collection_reminders.history"
 	},
 	"POST /v1/collection_reminders/whatsapp": {
 		"python": "collection_reminders.whatsapp",
@@ -4095,6 +4111,14 @@
 		"java": "purchaseOrders.list",
 		"ruby": "purchase_orders.list"
 	},
+	"GET /v1/purchase_orders/spend_summary": {
+		"python": "purchase_orders.spend_summary",
+		"php": "purchaseOrders->spendSummary",
+		"dotnet": "PurchaseOrders.SpendSummaryAsync",
+		"go": "PurchaseOrders.SpendSummary",
+		"java": "purchaseOrders.spendSummary",
+		"ruby": "purchase_orders.spend_summary"
+	},
 	"GET /v1/purchase_orders/{id}": {
 		"python": "purchase_orders.get",
 		"php": "purchaseOrders->get",
@@ -5015,6 +5039,14 @@
 		"java": "satDownloads.list",
 		"ruby": "sat_downloads.list"
 	},
+	"GET /v1/sat_downloads/missing": {
+		"python": "sat_downloads.missing",
+		"php": "satDownloads->missing",
+		"dotnet": "SatDownloads.MissingAsync",
+		"go": "SatDownloads.Missing",
+		"java": "satDownloads.missing",
+		"ruby": "sat_downloads.missing"
+	},
 	"GET /v1/sat_downloads/{id}": {
 		"python": "sat_downloads.get",
 		"php": "satDownloads->get",
@@ -5039,6 +5071,30 @@
 		"java": "satInvoices.list",
 		"ruby": "sat_invoices.list"
 	},
+	"GET /v1/sat_invoices/summary": {
+		"python": "sat_invoices.summary",
+		"php": "satInvoices->summary",
+		"dotnet": "SatInvoices.SummaryAsync",
+		"go": "SatInvoices.Summary",
+		"java": "satInvoices.summary",
+		"ruby": "sat_invoices.summary"
+	},
+	"GET /v1/sat_invoices/expense_summary": {
+		"python": "sat_invoices.expense_summary",
+		"php": "satInvoices->expenseSummary",
+		"dotnet": "SatInvoices.ExpenseSummaryAsync",
+		"go": "SatInvoices.ExpenseSummary",
+		"java": "satInvoices.expenseSummary",
+		"ruby": "sat_invoices.expense_summary"
+	},
+	"GET /v1/sat_invoices/expense_review": {
+		"python": "sat_invoices.expense_review",
+		"php": "satInvoices->expenseReview",
+		"dotnet": "SatInvoices.ExpenseReviewAsync",
+		"go": "SatInvoices.ExpenseReview",
+		"java": "satInvoices.expenseReview",
+		"ruby": "sat_invoices.expense_review"
+	},
 	"GET /v1/sat_invoices/{id}": {
 		"python": "sat_invoices.get",
 		"php": "satInvoices->get",
@@ -5054,6 +5110,14 @@
 		"go": "SatInvoices.Update",
 		"java": "satInvoices.update",
 		"ruby": "sat_invoices.update"
+	},
+	"GET /v1/sat_invoices/{id}/payments": {
+		"python": "sat_invoices.payments",
+		"php": "satInvoices->payments",
+		"dotnet": "SatInvoices.PaymentsAsync",
+		"go": "SatInvoices.Payments",
+		"java": "satInvoices.payments",
+		"ruby": "sat_invoices.payments"
 	},
 	"POST /v1/sat_invoices/{id}/mark_paid": {
 		"python": "sat_invoices.mark_paid",
@@ -5350,6 +5414,14 @@
 		"go": "SupplierInvoices.Reopen",
 		"java": "supplierInvoices.reopen",
 		"ruby": "supplier_invoices.reopen"
+	},
+	"GET /v1/supplier_invoices/{id}/messages": {
+		"python": "supplier_invoices.list_messages",
+		"php": "supplierInvoices->listMessages",
+		"dotnet": "SupplierInvoices.ListMessagesAsync",
+		"go": "SupplierInvoices.ListMessages",
+		"java": "supplierInvoices.listMessages",
+		"ruby": "supplier_invoices.list_messages"
 	},
 	"POST /v1/supplier_invoices/{id}/messages": {
 		"python": "supplier_invoices.message",
@@ -5942,6 +6014,22 @@
 		"go": "Accounting.Deadlines",
 		"java": "accounting.deadlines",
 		"ruby": "accounting.deadlines"
+	},
+	"GET /v1/accounting/monthly_tax_summary": {
+		"python": "accounting.monthly_tax_summary",
+		"php": "accounting->monthlyTaxSummary",
+		"dotnet": "Accounting.MonthlyTaxSummaryAsync",
+		"go": "Accounting.MonthlyTaxSummary",
+		"java": "accounting.monthlyTaxSummary",
+		"ruby": "accounting.monthly_tax_summary"
+	},
+	"GET /v1/accounting/close_steps": {
+		"python": "accounting.close_steps",
+		"php": "accounting->closeSteps",
+		"dotnet": "Accounting.CloseStepsAsync",
+		"go": "Accounting.CloseSteps",
+		"java": "accounting.closeSteps",
+		"ruby": "accounting.close_steps"
 	},
 	"POST /v1/accounting/close_steps": {
 		"python": "accounting.set_close_step",
