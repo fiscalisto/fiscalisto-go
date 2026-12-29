@@ -283,6 +283,8 @@ type services struct {
 	// Descargas del SAT.
 	SatInvoices *SatInvoicesService
 	// Descargas del SAT.
+	SatCancellations *SatCancellationsService
+	// Descargas del SAT.
 	SatRetentions *SatRetentionsService
 	// Facturas.
 	StampQueue *StampQueueService
@@ -302,6 +304,8 @@ type services struct {
 	PayoutMandates *PayoutMandatesService
 	// Declaraciones del SAT.
 	SatDeclarations *SatDeclarationsService
+	// Declaraciones del SAT.
+	SatViewers *SatViewersService
 	// Declaraciones del SAT.
 	SatRefreshes *SatRefreshesService
 	// Autofactura.
@@ -534,6 +538,7 @@ func (s *services) init(c *Client) {
 	s.SatDownloads = &SatDownloadsService{c}
 	s.InvoiceUploads = &InvoiceUploadsService{c}
 	s.SatInvoices = &SatInvoicesService{c}
+	s.SatCancellations = &SatCancellationsService{c}
 	s.SatRetentions = &SatRetentionsService{c}
 	s.StampQueue = &StampQueueService{c}
 	s.ApprovalRequests = &ApprovalRequestsService{c}
@@ -544,6 +549,7 @@ func (s *services) init(c *Client) {
 	s.PayeeAccounts = &PayeeAccountsService{c}
 	s.PayoutMandates = &PayoutMandatesService{c}
 	s.SatDeclarations = &SatDeclarationsService{c}
+	s.SatViewers = &SatViewersService{c}
 	s.SatRefreshes = &SatRefreshesService{c}
 	s.Tickets = &TicketsService{c}
 	s.GlobalInvoices = &GlobalInvoicesService{c}
@@ -10893,6 +10899,40 @@ func (s *SatInvoicesService) Cancel(ctx context.Context, id string, params *Canc
 	return out, nil
 }
 
+// SatCancellationsService: Descargas del SAT (client.SatCancellations).
+type SatCancellationsService struct{ c *Client }
+
+// Refresh: Consultar los CFDI cancelados de un emisor en el SAT
+//
+// Le pide al SAT, con la e.firma guardada del emisor, la lista de los CFDI cancelados que emitió y la de los que recibió; llegan a GET /v1/sat_cancellations, y las facturas guardadas que aparecen ahí quedan como canceladas. En producción usa 1 timbre por las dos listas. Contesta 202 en cuanto la acepta (status processing). El SAT suele tardar de minutos a horas, y hasta 72: sat_refresh.completed o sat_refresh.failed dicen cómo terminó, y GET /v1/sat_refreshes/{id} también. Su timbre se aparta al aceptarla (sin timbres contesta 402 de inmediato), se usa cuando llegan las dos listas y regresa si falla alguna. Hay una consulta a la vez por emisor: mientras sigue en proceso, o antes de 10 minutos de la anterior, contesta sat_refresh_too_soon sin usar timbres. En pruebas no se le pregunta al SAT: deja un CFDI recibido cancelado de ejemplo al instante.
+//
+// POST /v1/sat_cancellations/refresh
+//
+// https://fiscalisto.com/docs/api/referencia/descargas-del-sat/refresh-sat-cancellations
+func (s *SatCancellationsService) Refresh(ctx context.Context, params *RefreshSatCancellationsParams, opts ...RequestOption) (*SATRefresh, error) {
+	out := new(SATRefresh)
+	if err := s.c.do(ctx, "POST", "/v1/sat_cancellations/refresh", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// List: Listar CFDI cancelados en el SAT
+//
+// Los CFDI que el emisor recibió o emitió y que el SAT reporta como cancelados, del detectado más recientemente al más antiguo, también los que no tienen XML en Fiscalisto. Fiscalisto le pide esa lista al SAT una vez por semana con la e.firma guardada, sin timbres; para tenerla al día, pídala con POST /v1/sat_cancellations/refresh. Abarca los CFDI emitidos desde el ejercicio más antiguo que aún se puede cancelar. Leerla no usa timbres.
+//
+// GET /v1/sat_cancellations
+//
+// https://fiscalisto.com/docs/api/referencia/descargas-del-sat/list-sat-cancellations
+func (s *SatCancellationsService) List(ctx context.Context, params *ListSatCancellationsParams, opts ...RequestOption) (*Page[SATCancellation], error) {
+	return list[SATCancellation](ctx, s.c, "/v1/sat_cancellations", params, "", opts)
+}
+
+// ListAutoPaging: Listar CFDI cancelados en el SAT, todos, página por página: for x, err := range …
+func (s *SatCancellationsService) ListAutoPaging(ctx context.Context, params *ListSatCancellationsParams, opts ...RequestOption) iter.Seq2[SATCancellation, error] {
+	return listAll[SATCancellation](ctx, s.c, "/v1/sat_cancellations", params, opts)
+}
+
 // SatRetentionsService: Descargas del SAT (client.SatRetentions).
 type SatRetentionsService struct{ c *Client }
 
@@ -11480,7 +11520,7 @@ type SatDeclarationsService struct{ c *Client }
 
 // Refresh: Consultar las declaraciones de un emisor en el SAT
 //
-// Entra al SAT con la e.firma guardada del emisor y trae las declaraciones que presentó: provisionales o definitivas (desde 2022), la anual de persona moral (desde 2019) y las del servicio anterior Declaraciones y pagos, con su PDF, su acuse y sus cifras. La primera consulta trae todos los años que el SAT conserva; las siguientes, este año y el anterior. Solo consulta: nunca presenta ni firma nada. En producción usa 1 timbre por consulta y se puede hacer una vez cada 10 minutos por emisor. Contesta 202 en cuanto la acepta (status processing) y consulta al SAT en segundo plano: sat_refresh.completed o sat_refresh.failed dicen cómo terminó, y GET /v1/sat_refreshes/{id} también. Su timbre se aparta al aceptarla (sin timbres contesta 402 de inmediato), se usa cuando el SAT contesta y regresa si no contesta. Si al terminar queda algo por bajar (result.pending), sigue solo en la siguiente hora sin otro timbre. En pruebas no se le pregunta al SAT: trae declaraciones de ejemplo al instante (la consulta ya viene completed y también llega sat_refresh.completed).
+// Entra al SAT con la e.firma guardada del emisor y trae las declaraciones que presentó: provisionales o definitivas (desde 2022), la anual de persona moral (desde 2019) y las del servicio anterior Declaraciones y pagos, con su PDF, su acuse y sus cifras. La primera consulta trae todos los años que el SAT conserva; las siguientes, este año y el anterior. Solo consulta: nunca presenta ni firma nada. Los visores del SAT (ingresos, nómina y precarga de la anual) se piden aparte, con POST /v1/sat_viewers/refresh. En producción usa 1 timbre por consulta y se puede hacer una vez cada 10 minutos por emisor. Contesta 202 en cuanto la acepta (status processing) y consulta al SAT en segundo plano: sat_refresh.completed o sat_refresh.failed dicen cómo terminó, y GET /v1/sat_refreshes/{id} también. Su timbre se aparta al aceptarla (sin timbres contesta 402 de inmediato), se usa cuando el SAT contesta y regresa si no contesta. Si al terminar queda algo por bajar (result.pending), sigue solo en la siguiente hora sin otro timbre. En pruebas no se le pregunta al SAT: trae declaraciones de ejemplo al instante (la consulta ya viene completed y también llega sat_refresh.completed).
 //
 // POST /v1/sat_declarations/refresh
 //
@@ -11526,7 +11566,7 @@ func (s *SatDeclarationsService) Calendar(ctx context.Context, params *GetSatDec
 
 // AnnualPreload: Ver la precarga de la anual de una persona física
 //
-// Lo que el SAT precargará en la declaración anual de un emisor persona física, de sus visores: los sueldos o asimilados y el ISR que le retuvieron, por patrón, y las deducciones personales que toma de sus facturas, con las que podrían deducirse y no toma, y por qué. Se lee con la e.firma en cada consulta (POST /v1/sat_declarations/refresh), del ejercicio anterior y del actual; no usa timbres. Un emisor persona moral recibe parameter_invalid.
+// Lo que el SAT precargará en la declaración anual de un emisor persona física, de sus visores: los sueldos o asimilados y el ISR que le retuvieron, por patrón, y las deducciones personales que toma de sus facturas, con las que podrían deducirse y no toma, y por qué. Trae lo que leyó la última consulta de visores (POST /v1/sat_viewers/refresh), del ejercicio anterior y del actual; leerlo no usa timbres. Un emisor persona moral recibe parameter_invalid.
 //
 // GET /v1/sat_declarations/annual_preload
 //
@@ -11541,7 +11581,7 @@ func (s *SatDeclarationsService) AnnualPreload(ctx context.Context, params *GetS
 
 // Income: Ver los ingresos de una persona moral según el SAT
 //
-// Lo que el SAT suma de los CFDI de ingreso que el emisor emitió, mes por mes, de su visor de ingresos: subtotal, descuentos y cuántos están vigentes y cancelados. Solo las cifras del SAT, sin compararlas con las facturas guardadas. Se lee con la e.firma en una consulta (POST /v1/sat_declarations/refresh), a lo más una vez cada 5 días; no usa timbres. Hoy el SAT lo ofrece al régimen general de personas morales (601): status dice si hay cifras. Un emisor persona física recibe parameter_invalid.
+// Lo que el SAT suma de los CFDI de ingreso que el emisor emitió, mes por mes, de su visor de ingresos: subtotal, descuentos y cuántos están vigentes y cancelados. Solo las cifras del SAT, sin compararlas con las facturas guardadas. Trae lo que leyó la última consulta de visores (POST /v1/sat_viewers/refresh); leerlo no usa timbres. Hoy el SAT lo ofrece al régimen general de personas morales (601): status dice si hay cifras. Un emisor persona física recibe parameter_invalid.
 //
 // GET /v1/sat_declarations/income
 //
@@ -11556,7 +11596,7 @@ func (s *SatDeclarationsService) Income(ctx context.Context, params *GetSatIncom
 
 // Payroll: Ver la nómina de un patrón según el SAT
 //
-// Lo que el SAT suma de los recibos de nómina que el emisor timbró como patrón, mes por mes, de su visor de nómina: lo pagado, los trabajadores y el ISR retenido en los recibos junto al que enteró en sus declaraciones. Sueldos y asimilados van por separado. Solo las cifras del SAT, sin compararlas con los recibos guardados. Se lee con la e.firma en una consulta (POST /v1/sat_declarations/refresh), del ejercicio anterior y del actual, a lo más una vez cada 5 días; no usa timbres. En un RFC de su propia empresa se lee solo si Fiscalisto tiene recibos de nómina que emitió en esos años.
+// Lo que el SAT suma de los recibos de nómina que el emisor timbró como patrón, mes por mes, de su visor de nómina: lo pagado, los trabajadores y el ISR retenido en los recibos junto al que enteró en sus declaraciones. Sueldos y asimilados van por separado. Solo las cifras del SAT, sin compararlas con los recibos guardados. Trae lo que leyó la última consulta de visores (POST /v1/sat_viewers/refresh), del ejercicio anterior y del actual; leerlo no usa timbres.
 //
 // GET /v1/sat_declarations/payroll
 //
@@ -11629,12 +11669,30 @@ func (s *SatDeclarationsService) FinancialStatements(ctx context.Context, id str
 	return string(b), err
 }
 
+// SatViewersService: Declaraciones del SAT (client.SatViewers).
+type SatViewersService struct{ c *Client }
+
+// Refresh: Consultar los visores de un emisor en el SAT
+//
+// Entra al SAT con la e.firma guardada del emisor y lee sus visores: en una persona moral, el de ingresos y el de nómina del patrón; en una persona física, los de deducciones personales, nómina del trabajador y nómina del patrón. result.viewers dice cuáles trajeron cifras, y cada uno se lee sin timbres: income en GET /v1/sat_declarations/income, payroll en GET /v1/sat_declarations/payroll y annual_preload en GET /v1/sat_declarations/annual_preload. En producción usa 1 timbre por todos y se lee una vez al día por emisor: si la pide otra vez el mismo día (hora de la Ciudad de México), contesta la misma consulta sin usar otro timbre ni avisar de nuevo. Contesta 202 en cuanto la acepta (status processing) y termina en unos minutos: sat_refresh.completed o sat_refresh.failed dicen cómo, y GET /v1/sat_refreshes/{id} también. Su timbre se aparta al aceptarla (sin timbres contesta 402 de inmediato) y regresa si algún visor no contesta o si ninguno tiene cifras de ese RFC. Cuando el SAT no contesta puede pedirla otra vez a los 10 minutos; antes responde sat_refresh_too_soon. En pruebas no se le pregunta al SAT: trae cifras de ejemplo al instante.
+//
+// POST /v1/sat_viewers/refresh
+//
+// https://fiscalisto.com/docs/api/referencia/declaraciones-del-sat/refresh-sat-viewers
+func (s *SatViewersService) Refresh(ctx context.Context, params *RefreshSatViewersParams, opts ...RequestOption) (*SATRefresh, error) {
+	out := new(SATRefresh)
+	if err := s.c.do(ctx, "POST", "/v1/sat_viewers/refresh", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // SatRefreshesService: Declaraciones del SAT (client.SatRefreshes).
 type SatRefreshesService struct{ c *Client }
 
 // List: Listar consultas al SAT
 //
-// Las consultas al SAT que pidió (declaraciones, opinión de cumplimiento, constancia y buzón), de la más reciente a la más antigua, con cómo van. No usa timbres.
+// Las consultas al SAT que pidió (declaraciones, opinión de cumplimiento, constancia, buzón, CFDI cancelados y visores), de la más reciente a la más antigua, con cómo van. No usa timbres.
 //
 // GET /v1/sat_refreshes
 //

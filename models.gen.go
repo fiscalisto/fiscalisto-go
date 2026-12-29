@@ -24415,6 +24415,36 @@ type ListSandboxesParams struct {
 	CreatedLt *string `json:"created[lt],omitempty"`
 }
 
+// ListSatCancellationsParams: los campos de «Listar CFDI cancelados en el SAT».
+type ListSatCancellationsParams struct {
+	// Cuántos por página, de 1 a 100. Por omisión 10.
+	Limit *int64 `json:"limit,omitempty"`
+	// El id del último de la página anterior, para la siguiente.
+	StartingAfter *string `json:"starting_after,omitempty"`
+	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
+	Issuer *string `json:"issuer,omitempty"`
+	// received (por omisión) o issued.
+	//
+	// Valores: received, issued.
+	Direction *string `json:"direction,omitempty"`
+	// Solo los que Fiscalisto detectó (detected_at) desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	DetectedAtGte *string `json:"detected_at[gte],omitempty"`
+	// Solo los que Fiscalisto detectó (detected_at) después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	DetectedAtGt *string `json:"detected_at[gt],omitempty"`
+	// Solo los que Fiscalisto detectó (detected_at) hasta, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	DetectedAtLte *string `json:"detected_at[lte],omitempty"`
+	// Solo los que Fiscalisto detectó (detected_at) antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	DetectedAtLt *string `json:"detected_at[lt],omitempty"`
+	// Solo los cancelados en el SAT (canceled_at) desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CanceledAtGte *string `json:"canceled_at[gte],omitempty"`
+	// Solo los cancelados en el SAT (canceled_at) después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CanceledAtGt *string `json:"canceled_at[gt],omitempty"`
+	// Solo los cancelados en el SAT (canceled_at) hasta, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CanceledAtLte *string `json:"canceled_at[lte],omitempty"`
+	// Solo los cancelados en el SAT (canceled_at) antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
+	CanceledAtLt *string `json:"canceled_at[lt],omitempty"`
+}
+
 // ListSatDeclarationsParams: los campos de «Listar declaraciones del SAT».
 type ListSatDeclarationsParams struct {
 	// Cuántos por página, de 1 a 100. Por omisión 10.
@@ -24653,7 +24683,7 @@ type ListSatRefreshesParams struct {
 	Issuer *string `json:"issuer,omitempty"`
 	// Solo las de un documento.
 	//
-	// Valores: declarations, compliance_opinion, tax_status_certificate, sat_mailbox.
+	// Valores: declarations, compliance_opinion, tax_status_certificate, sat_mailbox, cancellations, viewers.
 	Document *string `json:"document,omitempty"`
 	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
 	CreatedGte *string `json:"created[gte],omitempty"`
@@ -31813,8 +31843,20 @@ type ReferClimateTraumaticEventParams struct {
 	Note *string `json:"note,omitempty"`
 }
 
+// RefreshSatCancellationsParams: los campos de «Consultar los CFDI cancelados de un emisor en el SAT».
+type RefreshSatCancellationsParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+}
+
 // RefreshSatDeclarationsParams: los campos de «Consultar las declaraciones de un emisor en el SAT».
 type RefreshSatDeclarationsParams struct {
+	// El emisor (iss_…). Por omisión, su único emisor.
+	Issuer *string `json:"issuer,omitempty"`
+}
+
+// RefreshSatViewersParams: los campos de «Consultar los visores de un emisor en el SAT».
+type RefreshSatViewersParams struct {
 	// El emisor (iss_…). Por omisión, su único emisor.
 	Issuer *string `json:"issuer,omitempty"`
 }
@@ -34215,7 +34257,7 @@ type SATAnnualPreloadPayroll struct {
 
 // SATAnnualPreloadPayrollConcept: SATAnnualPreloadPayrollConcept.
 type SATAnnualPreloadPayrollConcept struct {
-	// La clave del SAT: PIRA1 ingresos por asimilados, PISR1 ISR retenido, y las de sueldos y salarios.
+	// La clave del SAT: PIRA1 ingresos por asimilados, PISR1 ISR retenido, y las de sueldos y salarios. Vacía si el SAT no la muestra: guíese por `title`.
 	Code string `json:"code"`
 	// El grupo en que el SAT la muestra.
 	Group string `json:"group"`
@@ -34317,6 +34359,70 @@ type SATAnnualPreloadPersonalDeductionsTakenItem struct {
 	Invoices int64 `json:"invoices"`
 	// La suma, en pesos.
 	Total float64 `json:"total"`
+}
+
+// SATCancellation: Un CFDI del emisor que el SAT reporta como cancelado, tenga o no su XML en Fiscalisto.
+type SATCancellation struct {
+	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
+	ID string `json:"id"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// El emisor de su cuenta (iss_…) que emitió o recibió este CFDI.
+	Issuer StringOr[Issuer] `json:"issuer"`
+	// El folio fiscal (UUID del timbre).
+	UUID string `json:"uuid"`
+	// received (se lo hicieron al emisor) o issued (lo emitió).
+	//
+	// Valores: received, issued.
+	Direction string `json:"direction"`
+	// Tipo de comprobante: I (ingreso), E (egreso), P (pago), T (traslado) o N (nómina). null si el SAT no lo dice.
+	//
+	// Valores: I, E, P, T, N.
+	Type *string `json:"type,omitempty"`
+	// La fecha de emisión, como la da el SAT.
+	Date *string `json:"date,omitempty"`
+	// Quien lo emitió.
+	IssuedBy SATCancellationIssuedBy `json:"issued_by"`
+	// A quien se lo emitieron.
+	IssuedTo SATCancellationIssuedTo `json:"issued_to"`
+	// El total, en la moneda del CFDI.
+	Total *float64 `json:"total,omitempty"`
+	// La fecha de cancelación, como la da el SAT. null si no la dice.
+	CanceledAt *string `json:"canceled_at,omitempty"`
+	// Cuándo lo vio Fiscalisto en la lista del SAT.
+	DetectedAt *string `json:"detected_at,omitempty"`
+	// La factura (sat_…) si Fiscalisto tiene su XML; null si no lo tiene.
+	SATInvoice *StringOr[SATInvoice] `json:"sat_invoice,omitempty"`
+}
+
+// SATCancellationIssuedBy: Quien lo emitió.
+type SATCancellationIssuedBy struct {
+	// RFC (Rfc), 12 caracteres una persona moral y 13 una física.
+	TaxID *string `json:"tax_id,omitempty"`
+	// Nombre o razón social tal como está en la constancia de situación fiscal, sin el régimen de capital (sin «S.A. de C.V.»).
+	LegalName *string `json:"legal_name,omitempty"`
+}
+
+// SATCancellationIssuedTo: A quien se lo emitieron.
+type SATCancellationIssuedTo struct {
+	// RFC (Rfc), 12 caracteres una persona moral y 13 una física.
+	TaxID *string `json:"tax_id,omitempty"`
+	// Nombre o razón social tal como está en la constancia de situación fiscal, sin el régimen de capital (sin «S.A. de C.V.»).
+	LegalName *string `json:"legal_name,omitempty"`
+}
+
+// SATCancellationList: Una página de la lista.
+type SATCancellationList struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// Los objetos de esta página.
+	Data []SATCancellation `json:"data"`
+	// true si hay más: pida la siguiente con starting_after igual al id del último.
+	HasMore bool `json:"has_more"`
+	// La ruta de esta lista.
+	URL string `json:"url"`
 }
 
 // SATCatalogEntry: Una clave de un catálogo del SAT.
@@ -34763,7 +34869,7 @@ type SATIncome struct {
 	Issuer string `json:"issuer"`
 	// El ejercicio.
 	Year int64 `json:"year"`
-	// available si el SAT dio las cifras de ese ejercicio, no_figures si contestó sin ellas (hoy solo ofrece este visor al régimen 601) o not_read si aún no se consulta (POST /v1/sat_declarations/refresh). Solo available trae meses.
+	// available si el SAT dio las cifras de ese ejercicio, no_figures si contestó sin ellas (hoy solo ofrece este visor al régimen 601) o not_read si aún no se consulta (POST /v1/sat_viewers/refresh). Solo available trae meses.
 	//
 	// Valores: available, no_figures, not_read.
 	Status string `json:"status"`
@@ -35191,7 +35297,7 @@ type SATPayroll struct {
 	Issuer string `json:"issuer"`
 	// El ejercicio.
 	Year int64 `json:"year"`
-	// available si el SAT dio las cifras de ese ejercicio, no_figures si contestó que no tiene nómina de ese RFC o not_read si aún no se lee (POST /v1/sat_declarations/refresh) o el SAT no lo publica todavía.
+	// available si el SAT dio las cifras de ese ejercicio, no_figures si contestó que no tiene nómina de ese RFC o not_read si aún no se lee (POST /v1/sat_viewers/refresh) o el SAT no lo publica todavía.
 	//
 	// Valores: available, no_figures, not_read.
 	Status string `json:"status"`
@@ -35271,7 +35377,7 @@ type SATPayrollTotals struct {
 	SubsidyPaid *float64 `json:"subsidy_paid,omitempty"`
 }
 
-// SATRefresh: Una consulta al SAT de las declaraciones o de un documento del emisor (opinión de cumplimiento, constancia o buzón): se contesta al aceptarla (status processing) y termina sola; sat_refresh.completed o sat_refresh.failed dicen cómo.
+// SATRefresh: Una consulta al SAT de las declaraciones o de otro dato del emisor (opinión de cumplimiento, constancia, buzón, CFDI cancelados o visores): se contesta al aceptarla (status processing) y termina sola; sat_refresh.completed o sat_refresh.failed dicen cómo.
 type SATRefresh struct {
 	// Qué tipo de objeto es («invoice», «customer»…).
 	Object string `json:"object"`
@@ -35281,9 +35387,9 @@ type SATRefresh struct {
 	Livemode bool `json:"livemode"`
 	// El emisor.
 	Issuer string `json:"issuer"`
-	// Qué se consultó: declarations, compliance_opinion, tax_status_certificate o sat_mailbox.
+	// Qué se consultó: declarations, compliance_opinion, tax_status_certificate, sat_mailbox, cancellations (los CFDI cancelados) o viewers (los visores del SAT).
 	//
-	// Valores: declarations, compliance_opinion, tax_status_certificate, sat_mailbox.
+	// Valores: declarations, compliance_opinion, tax_status_certificate, sat_mailbox, cancellations, viewers.
 	Document string `json:"document"`
 	// processing (el SAT se está consultando), completed (lo que trajo está en url) o failed (el SAT no contestó: motivo en error, el timbre regresó).
 	//

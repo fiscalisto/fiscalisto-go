@@ -5175,6 +5175,22 @@
 		"java": "satInvoices.pdf",
 		"ruby": "sat_invoices.pdf"
 	},
+	"POST /v1/sat_cancellations/refresh": {
+		"python": "sat_cancellations.refresh",
+		"php": "satCancellations->refresh",
+		"dotnet": "SatCancellations.RefreshAsync",
+		"go": "SatCancellations.Refresh",
+		"java": "satCancellations.refresh",
+		"ruby": "sat_cancellations.refresh"
+	},
+	"GET /v1/sat_cancellations": {
+		"python": "sat_cancellations.list",
+		"php": "satCancellations->list",
+		"dotnet": "SatCancellations.ListAsync",
+		"go": "SatCancellations.List",
+		"java": "satCancellations.list",
+		"ruby": "sat_cancellations.list"
+	},
 	"GET /v1/sat_retentions": {
 		"python": "sat_retentions.list",
 		"php": "satRetentions->list",
@@ -5574,6 +5590,14 @@
 		"go": "SatDeclarations.Refresh",
 		"java": "satDeclarations.refresh",
 		"ruby": "sat_declarations.refresh"
+	},
+	"POST /v1/sat_viewers/refresh": {
+		"python": "sat_viewers.refresh",
+		"php": "satViewers->refresh",
+		"dotnet": "SatViewers.RefreshAsync",
+		"go": "SatViewers.Refresh",
+		"java": "satViewers.refresh",
+		"ruby": "sat_viewers.refresh"
 	},
 	"GET /v1/sat_refreshes": {
 		"python": "sat_refreshes.list",
