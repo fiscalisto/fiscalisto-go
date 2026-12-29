@@ -236,7 +236,7 @@ const (
 	CodeKeyReadOnly = "key_read_only"
 	// La llave tiene permisos por recurso y no tiene el que pide la ruta: lectura para un GET (o un POST que solo revisa), escritura para lo que cambia algo. El mensaje dice qué recurso y qué permiso.
 	CodeKeyResourceDenied = "key_resource_denied"
-	// La llave está limitada a algunos emisores y la solicitud toca otro (o crea uno nuevo, o usa algo de toda la cuenta como webhooks).
+	// La llave está limitada a algunos emisores y la solicitud toca otro (o crea uno nuevo, o usa algo de toda la cuenta como webhooks). Los eventos de sus emisores sí los lee, en GET /v1/events.
 	CodeKeyRestricted = "key_restricted"
 	// El objeto es del otro modo: una llave fk_test_ solo ve lo de pruebas y una fk_live_ lo de producción.
 	CodeLivemodeMismatch = "livemode_mismatch"

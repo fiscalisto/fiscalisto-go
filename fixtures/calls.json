@@ -5623,6 +5623,14 @@
 		"java": "satDeclarations.income",
 		"ruby": "sat_declarations.income"
 	},
+	"GET /v1/sat_declarations/payroll": {
+		"python": "sat_declarations.payroll",
+		"php": "satDeclarations->payroll",
+		"dotnet": "SatDeclarations.PayrollAsync",
+		"go": "SatDeclarations.Payroll",
+		"java": "satDeclarations.payroll",
+		"ruby": "sat_declarations.payroll"
+	},
 	"GET /v1/sat_declarations/{id}": {
 		"python": "sat_declarations.get",
 		"php": "satDeclarations->get",

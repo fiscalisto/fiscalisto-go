@@ -17245,6 +17245,14 @@ type GetSatInvoiceSummaryParams struct {
 	Limit *int64 `json:"limit,omitempty"`
 }
 
+// GetSatPayrollParams: los campos de «Ver la nómina de un patrón según el SAT».
+type GetSatPayrollParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+	// El ejercicio, como 2025. Por omisión, el actual.
+	Year *int64 `json:"year,omitempty"`
+}
+
 // GetSatRiskCheckParams: los campos de «Revisar como el SAT».
 type GetSatRiskCheckParams struct {
 	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
@@ -35171,6 +35179,96 @@ type SATMailboxMessageList struct {
 	HasMore bool `json:"has_more"`
 	// La ruta de esta lista.
 	URL string `json:"url"`
+}
+
+// SATPayroll: La nómina que un emisor pagó en un ejercicio, mes por mes, como la suma el SAT de sus recibos, con el ISR retenido y el enterado (visor de nómina del patrón).
+type SATPayroll struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor.
+	Issuer string `json:"issuer"`
+	// El ejercicio.
+	Year int64 `json:"year"`
+	// available si el SAT dio las cifras de ese ejercicio, no_figures si contestó que no tiene nómina de ese RFC o not_read si aún no se lee (POST /v1/sat_declarations/refresh) o el SAT no lo publica todavía.
+	//
+	// Valores: available, no_figures, not_read.
+	Status string `json:"status"`
+	// Hasta qué día tiene procesados el SAT los recibos (AAAA-MM-DD), o null si no lo dice.
+	UpdatedOn *string `json:"updated_on,omitempty"`
+	// Cuándo se leyó ese ejercicio en el SAT, o null si aún no se lee.
+	ReadAt *string `json:"read_at,omitempty"`
+	// Lo del ejercicio, sueldos y asimilados juntos, como lo da el SAT. null si no hay cifras.
+	Totals *SATPayrollTotals `json:"totals,omitempty"`
+	// Los sueldos y salarios de cada mes.
+	Salaries []SATPayrollSalary `json:"salaries"`
+	// Los asimilados a salarios de cada mes.
+	AssimilatedSalaries []SATPayrollAssimilatedSalary `json:"assimilated_salaries"`
+	// Cuántos recibos de nómina del ejercicio cuenta el SAT. null si no lo dio.
+	Receipts *SATPayrollReceipts `json:"receipts,omitempty"`
+}
+
+// SATPayrollAssimilatedSalary: SATPayrollAssimilatedSalary.
+type SATPayrollAssimilatedSalary struct {
+	// El mes (1 a 12).
+	Month int64 `json:"month"`
+	// Lo pagado en los recibos, en pesos.
+	Paid *float64 `json:"paid,omitempty"`
+	// El ISR retenido según los recibos, en pesos.
+	ISRWithheld *float64 `json:"isr_withheld,omitempty"`
+	// El ISR enterado en sus declaraciones, en pesos. null si el SAT no muestra ninguno.
+	ISRRemitted *float64 `json:"isr_remitted,omitempty"`
+	// El ISR retenido menos el enterado, en pesos: positivo si retuvo más de lo que enteró. null si el SAT no lo da.
+	ISRDifference *float64 `json:"isr_difference,omitempty"`
+	// Cuántos trabajadores cuenta el SAT.
+	Employees *int64 `json:"employees,omitempty"`
+}
+
+// SATPayrollReceipts: SATPayrollReceipts.
+type SATPayrollReceipts struct {
+	// Los vigentes.
+	Active int64 `json:"active"`
+	// Los cancelados.
+	Canceled int64 `json:"canceled"`
+}
+
+// SATPayrollSalary: SATPayrollSalary.
+type SATPayrollSalary struct {
+	// El mes (1 a 12).
+	Month int64 `json:"month"`
+	// Lo pagado en los recibos, en pesos.
+	Paid *float64 `json:"paid,omitempty"`
+	// El ISR retenido según los recibos, en pesos.
+	ISRWithheld *float64 `json:"isr_withheld,omitempty"`
+	// El ISR enterado en sus declaraciones, en pesos. null si el SAT no muestra ninguno.
+	ISRRemitted *float64 `json:"isr_remitted,omitempty"`
+	// El ISR retenido menos el enterado, en pesos: positivo si retuvo más de lo que enteró. null si el SAT no lo da.
+	ISRDifference *float64 `json:"isr_difference,omitempty"`
+	// Cuántos trabajadores cuenta el SAT.
+	Employees *int64 `json:"employees,omitempty"`
+	// La nómina exenta, en pesos.
+	Exempt *float64 `json:"exempt,omitempty"`
+}
+
+// SATPayrollTotals: SATPayrollTotals.
+type SATPayrollTotals struct {
+	// Lo pagado en los recibos, en pesos.
+	Paid *float64 `json:"paid,omitempty"`
+	// El ISR retenido según los recibos, en pesos.
+	ISRWithheld *float64 `json:"isr_withheld,omitempty"`
+	// El ISR enterado en sus declaraciones, en pesos. null si el SAT no muestra ninguno.
+	ISRRemitted *float64 `json:"isr_remitted,omitempty"`
+	// El ISR retenido menos el enterado, en pesos: positivo si retuvo más de lo que enteró. null si el SAT no lo da.
+	ISRDifference *float64 `json:"isr_difference,omitempty"`
+	// Cuántos trabajadores cuenta el SAT.
+	Employees *int64 `json:"employees,omitempty"`
+	// La nómina exenta, en pesos.
+	Exempt *float64 `json:"exempt,omitempty"`
+	// El subsidio al empleo causado, en pesos.
+	SubsidyCaused *float64 `json:"subsidy_caused,omitempty"`
+	// El subsidio al empleo entregado, en pesos.
+	SubsidyPaid *float64 `json:"subsidy_paid,omitempty"`
 }
 
 // SATRefresh: Una consulta al SAT de las declaraciones o de un documento del emisor (opinión de cumplimiento, constancia o buzón): se contesta al aceptarla (status processing) y termina sola; sat_refresh.completed o sat_refresh.failed dicen cómo.
