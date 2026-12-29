@@ -209,6 +209,18 @@ type Account struct {
 	Key AccountKey `json:"key"`
 	// Los límites que tiene la cuenta ahora, en el modo de la llave. Ver Límites de solicitudes.
 	Limits AccountLimits `json:"limits"`
+	// Solo con una llave de pruebas: qué le falta a la cuenta para facturar en producción. null con una llave de producción, con una limitada a algunos emisores o de un entorno de prueba, o si no se pudo consultar en ese momento.
+	GoLive *AccountGoLive `json:"go_live,omitempty"`
+}
+
+// AccountGoLive: AccountGoLive.
+type AccountGoLive struct {
+	// true si la cuenta ya puede timbrar facturas reales.
+	Ready bool `json:"ready"`
+	// Lo que falta, en orden: issuer (un emisor de producción), certificate (su CSD, o uno vigente), efirma (firmar el contrato con el PAC), tax_profile (su razón social o su código postal), key (una llave fk_live_ que pueda escribir en invoices) y timbres. Es del emisor más avanzado de la cuenta.
+	Missing []string `json:"missing"`
+	// La página del panel donde se completa.
+	URL string `json:"url"`
 }
 
 // AccountKey: La llave con que se hizo la solicitud: id, nombre y emisores a los que se limita.
