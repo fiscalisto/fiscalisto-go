@@ -103,6 +103,14 @@
 		"java": "account.usage",
 		"ruby": "account.usage"
 	},
+	"GET /v1/usage/automations": {
+		"python": "account.automation_usage",
+		"php": "account->automationUsage",
+		"dotnet": "Account.AutomationUsageAsync",
+		"go": "Account.AutomationUsage",
+		"java": "account.automationUsage",
+		"ruby": "account.automation_usage"
+	},
 	"POST /v1/issuers": {
 		"python": "issuers.create",
 		"php": "issuers->create",
@@ -5606,6 +5614,14 @@
 		"go": "SatDeclarations.AnnualPreload",
 		"java": "satDeclarations.annualPreload",
 		"ruby": "sat_declarations.annual_preload"
+	},
+	"GET /v1/sat_declarations/income": {
+		"python": "sat_declarations.income",
+		"php": "satDeclarations->income",
+		"dotnet": "SatDeclarations.IncomeAsync",
+		"go": "SatDeclarations.Income",
+		"java": "satDeclarations.income",
+		"ruby": "sat_declarations.income"
 	},
 	"GET /v1/sat_declarations/{id}": {
 		"python": "sat_declarations.get",

@@ -61,6 +61,8 @@ type APIUsage struct {
 	LiveRequests APIUsageLiveRequests `json:"live_requests"`
 	// Servicios de producción del mes en curso que usan timbres sin timbrar. Las emisiones de CFDI se cuentan aparte.
 	LiveServices APIUsageLiveServices `json:"live_services"`
+	// Saldo de órdenes y pedidos compartido entre todos los canales. null en pruebas o cuando no aplica el saldo.
+	OrderBalance *APIUsageOrderBalance `json:"order_balance,omitempty"`
 	// Límites de operaciones por día de Ciudad de México.
 	Daily APIUsageDaily `json:"daily"`
 }
@@ -141,6 +143,38 @@ type APIUsageLiveServicesItem struct {
 	Stamps int64 `json:"stamps"`
 	// Unidades aún cubiertas por el último grupo de este mes. Cero si se cobra por unidad o si no se ha usado.
 	Included int64 `json:"included"`
+}
+
+// APIUsageOrderBalance: APIUsageOrderBalance.
+type APIUsageOrderBalance struct {
+	// Mes de consumo en Ciudad de México (AAAA-MM).
+	Month string `json:"month"`
+	// Primer día del siguiente mes, cuando se renuevan las operaciones incluidas.
+	ResetsOn string `json:"resets_on"`
+	// Operaciones incluidas este mes entre órdenes de compra y pedidos de venta.
+	Included int64 `json:"included"`
+	// Operaciones usadas o reservadas este mes, incluidas las de prepago.
+	Used int64 `json:"used"`
+	// Operaciones del mes aún disponibles, sin contar el prepago.
+	Remaining int64 `json:"remaining"`
+	// Operaciones prepagadas disponibles. No caducan y se usan al agotar las del mes.
+	Prepaid int64 `json:"prepaid"`
+	// Porcentaje de aviso alcanzado sobre las operaciones incluidas (0, 80 o 100).
+	Threshold int64 `json:"threshold"`
+	// Altas de esta cuenta y sus emisores por canal. Pueden tardar en aparecer. Para consultar el saldo use remaining y prepaid.
+	Channels []APIUsageOrderBalanceChannel `json:"channels"`
+	// Indica si la cuenta admite recargas. Solo un administrador autorizado puede comprar.
+	CanBuy bool `json:"can_buy"`
+}
+
+// APIUsageOrderBalanceChannel: APIUsageOrderBalanceChannel.
+type APIUsageOrderBalanceChannel struct {
+	// Canal donde se guardó el documento, como api, mcp, dashboard, portal, connector o schedule.
+	Channel string `json:"channel"`
+	// Órdenes de compra nuevas registradas por este canal en el mes.
+	Purchases int64 `json:"purchases"`
+	// Pedidos de venta nuevos registrados por este canal en el mes.
+	Sales int64 `json:"sales"`
 }
 
 // AcceptInpcAdjustmentParams: los campos de «Aceptar un ajuste por INPC».
@@ -2701,6 +2735,128 @@ type AutomaticJournalEntryOriginalLine struct {
 	CostCenter *string `json:"cost_center,omitempty"`
 	// Por qué este renglón va a esa cuenta, con el artículo de la ley que lo decide (la categoría y quién la puso, PUE o PPD, la tasa del IVA, una retención…). null en los renglones de una edición a mano y en los de un recibo de nómina.
 	Reason *string `json:"reason,omitempty"`
+}
+
+// AutomationUsage: Estimación de consumo de automatizaciones para el mes en curso.
+type AutomationUsage struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true si la llave es de producción.
+	Livemode bool `json:"livemode"`
+	// Simulación mensual de automatizaciones. Solo para quien administra el plan de la empresa titular en producción. null si no aplica o no está disponible.
+	Simulation *AutomationUsageSimulation `json:"simulation,omitempty"`
+}
+
+// AutomationUsageSimulation: AutomationUsageSimulation.
+type AutomationUsageSimulation struct {
+	// La simulación no descuenta saldo ni genera cobros.
+	Mode string `json:"mode"`
+	// Mes de consumo en Ciudad de México (AAAA-MM).
+	Month string `json:"month"`
+	// Plan de la empresa titular.
+	Plan string `json:"plan"`
+	// Unidades de prepago disponibles por servicio activo, sin reservas.
+	Prepaid *AutomationUsageSimulationPrepaid `json:"prepaid,omitempty"`
+	// Cupo disponible, reservas y recarga proyectada en centavos antes de IVA.
+	Capacity []AutomationUsageSimulationCapacityItem `json:"capacity,omitempty"`
+	// Topes mensuales de ventas de prepago por plataforma o tienda.
+	Limits []AutomationUsageSimulationLimit `json:"limits,omitempty"`
+	// Últimas 20 recargas con las unidades retiradas por devoluciones o disputas.
+	Purchases []AutomationUsageSimulationPurchase `json:"purchases,omitempty"`
+	// Estimación de ventas automatizadas.
+	Sales AutomationUsageSimulationSales `json:"sales"`
+	// Lecturas de documentos con IA. null si no hay una medición confiable.
+	Readings *AutomationUsageSimulationReadings `json:"readings,omitempty"`
+	// Preguntas de IA del plan. El campo used muestra el consumo registrado.
+	Questions AutomationUsageSimulationQuestions `json:"questions"`
+	// Destinatarios estimados de correos opcionales.
+	Mail int64 `json:"mail"`
+	// Ventas automatizadas por integración.
+	Integrations []AutomationUsageSimulationIntegration `json:"integrations"`
+}
+
+// AutomationUsageSimulationCapacityItem: AutomationUsageSimulationCapacityItem.
+type AutomationUsageSimulationCapacityItem struct {
+	// Servicio de ventas o lecturas.
+	Service string `json:"service"`
+	// Unidades disponibles del plan sin reservas.
+	Remaining int64 `json:"remaining"`
+	// Total de unidades en reserva.
+	Held int64 `json:"held"`
+	// Recarga estimada al cierre en centavos de MXN antes de IVA.
+	ForecastCents int64 `json:"forecast_cents"`
+}
+
+// AutomationUsageSimulationIntegration: AutomationUsageSimulationIntegration.
+type AutomationUsageSimulationIntegration struct {
+	// Nombre de la integración.
+	Name string `json:"name"`
+	// Ventas automatizadas de la integración.
+	Count int64 `json:"count"`
+}
+
+// AutomationUsageSimulationLimit: AutomationUsageSimulationLimit.
+type AutomationUsageSimulationLimit struct {
+	// Plataforma o clave opaca de tienda.
+	Integration string `json:"integration"`
+	// Máximo de ventas adicionales al mes.
+	Units int64 `json:"units"`
+}
+
+// AutomationUsageSimulationPrepaid: Unidades de prepago disponibles por servicio activo, sin reservas.
+type AutomationUsageSimulationPrepaid struct {
+	// Ventas adicionales disponibles.
+	Sales *int64 `json:"sales,omitempty"`
+	// Lecturas adicionales disponibles.
+	Readings *int64 `json:"readings,omitempty"`
+}
+
+// AutomationUsageSimulationPurchase: AutomationUsageSimulationPurchase.
+type AutomationUsageSimulationPurchase struct {
+	// Servicio de ventas o lecturas.
+	Service string `json:"service"`
+	// Fecha de compra en UTC.
+	Date string `json:"date"`
+	// Unidades adquiridas en la recarga.
+	Quantity int64 `json:"quantity"`
+	// Unidades retiradas por devolución o disputa.
+	Reversed int64 `json:"reversed"`
+}
+
+// AutomationUsageSimulationQuestions: Preguntas de IA del plan. El campo used muestra el consumo registrado.
+type AutomationUsageSimulationQuestions struct {
+	// Unidades observadas en el mes.
+	Used int64 `json:"used"`
+	// Cupo mensual de referencia para este plan.
+	Included int64 `json:"included"`
+	// Estimación de unidades al cierre del mes.
+	Projected int64 `json:"projected"`
+	// Nivel alcanzado del cupo de referencia (0, 50, 80 o 100 %).
+	Threshold int64 `json:"threshold"`
+}
+
+// AutomationUsageSimulationReadings: AutomationUsageSimulationReadings.
+type AutomationUsageSimulationReadings struct {
+	// Unidades observadas en el mes.
+	Used int64 `json:"used"`
+	// Cupo mensual de referencia para este plan.
+	Included int64 `json:"included"`
+	// Estimación de unidades al cierre del mes.
+	Projected int64 `json:"projected"`
+	// Nivel alcanzado del cupo de referencia (0, 50, 80 o 100 %).
+	Threshold int64 `json:"threshold"`
+}
+
+// AutomationUsageSimulationSales: Estimación de ventas automatizadas.
+type AutomationUsageSimulationSales struct {
+	// Unidades observadas en el mes.
+	Used int64 `json:"used"`
+	// Cupo mensual de referencia para este plan.
+	Included int64 `json:"included"`
+	// Estimación de unidades al cierre del mes.
+	Projected int64 `json:"projected"`
+	// Nivel alcanzado del cupo de referencia (0, 50, 80 o 100 %).
+	Threshold int64 `json:"threshold"`
 }
 
 // BacktestRuleParams: los campos de «Probar una regla en los últimos días».
@@ -11287,7 +11443,7 @@ type CreateSalesOrderParams struct {
 	Items []CreateSalesOrderParamsItem `json:"items,omitempty"`
 	// Confirmar aparta lo pedido en el almacén y requiere permiso para editar pedidos. Si omite confirm se guarda un borrador, excepto al convertir una cotización con permiso para confirmar.
 	Confirm *bool `json:"confirm,omitempty"`
-	// Sus propios datos: hasta 50 llaves de 40 caracteres con valores de texto de hasta 500. No van al CFDI; vuelven en el objeto y en los webhooks.
+	// Al activar ventas automatizadas, envíe store_platform, store_shop y store_order_id al crear el pedido para identificar la misma venta de tienda.
 	Metadata map[string]string `json:"metadata,omitempty"`
 	// true: los conceptos con product y sin unit_price toman el precio del cliente (su lista de precios o la de su grupo, a esa cantidad) y su descuento, como en la app. Por omisión false: el precio del catálogo. No va en lotes ni en facturas recurrentes.
 	UsePriceList *bool `json:"use_price_list,omitempty"`
@@ -11495,11 +11651,15 @@ type CreateSandboxParams struct {
 	Name string `json:"name"`
 }
 
-// CreateSatDownloadParams: los campos de «Pedirle al SAT las facturas de un emisor».
+// CreateSatDownloadParams: los campos de «Pedirle al SAT las facturas o retenciones de un emisor».
 type CreateSatDownloadParams struct {
 	// El emisor (iss_…). Por omisión, su único emisor.
 	Issuer *string `json:"issuer,omitempty"`
-	// received (las facturas que le hicieron al emisor, por omisión) o issued (las que emitió, aunque no haya sido con Fiscalisto).
+	// invoices (facturas, notas de crédito, complementos de pago, traslados y nómina, por omisión) o retentions (constancias de retenciones, que quedan en GET /v1/sat_retentions).
+	//
+	// Valores: invoices, retentions.
+	Document *string `json:"document,omitempty"`
+	// received (los comprobantes que le hicieron al emisor, por omisión) o issued (los que emitió, aunque no haya sido con Fiscalisto).
 	//
 	// Valores: received, issued.
 	Direction *string `json:"direction,omitempty"`
@@ -11507,13 +11667,13 @@ type CreateSatDownloadParams struct {
 	From string `json:"from"`
 	// Hasta qué día (incluido). A lo más un año después de from, y no después de hoy.
 	To string `json:"to"`
-	// Solo un tipo de comprobante: I, E, P, T o N. Por omisión, todos.
+	// Solo un tipo de comprobante: I, E, P, T o N. Por omisión, todos. No se usa con document retentions.
 	//
 	// Valores: I, E, P, T, N.
 	Type *string `json:"type,omitempty"`
 	// Solo las de un RFC: el emisor de las recibidas, o el receptor de las emitidas.
 	CounterpartyTaxID *string `json:"counterparty_tax_id,omitempty"`
-	// Una sola factura, por su folio fiscal (UUID).
+	// Un solo comprobante, por su folio fiscal (UUID). Va sin type ni counterparty_tax_id.
 	UUID *string `json:"uuid,omitempty"`
 }
 
@@ -17006,6 +17166,14 @@ type GetSatDeclarationCalendarParams struct {
 	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
 	Issuer *string `json:"issuer,omitempty"`
 	// El ejercicio, como 2026. Por omisión, el actual.
+	Year *int64 `json:"year,omitempty"`
+}
+
+// GetSatIncomeParams: los campos de «Ver los ingresos de una persona moral según el SAT».
+type GetSatIncomeParams struct {
+	// El emisor (iss_…). Puede omitirse si la llave o la cuenta tienen uno solo.
+	Issuer *string `json:"issuer,omitempty"`
+	// El ejercicio, como 2025. Por omisión, el actual.
 	Year *int64 `json:"year,omitempty"`
 }
 
@@ -34393,7 +34561,7 @@ type SATDeclarationSummaryObligation struct {
 	Figures map[string]any `json:"figures"`
 }
 
-// SATDownload: Una solicitud al SAT de facturas emitidas o recibidas de un emisor, por periodo o por folio fiscal.
+// SATDownload: Una solicitud al SAT de facturas o constancias de retenciones, emitidas o recibidas por un emisor, por periodo o por folio fiscal.
 type SATDownload struct {
 	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
 	ID string `json:"id"`
@@ -34401,23 +34569,27 @@ type SATDownload struct {
 	Livemode bool `json:"livemode"`
 	// Qué tipo de objeto es («invoice», «customer»…).
 	Object string `json:"object"`
-	// El emisor cuyas facturas se piden.
+	// El emisor cuyos comprobantes se piden.
 	Issuer string `json:"issuer"`
 	// Qué inició la descarga. api por la API, manual por solicitud de una persona, scheduled por sincronización automática, sync_now por Sincronizar SAT, history por el historial del RFC o review por revisión de los XML faltantes.
 	//
 	// Valores: api, manual, scheduled, sync_now, history, review.
 	Origin string `json:"origin"`
-	// received (las que le hicieron) o issued (las que emitió).
+	// invoices (facturas y demás CFDI, en GET /v1/sat_invoices) o retentions (constancias de retenciones, en GET /v1/sat_retentions).
+	//
+	// Valores: invoices, retentions.
+	Document string `json:"document"`
+	// received (los comprobantes que le hicieron) o issued (los que emitió).
 	//
 	// Valores: received, issued.
 	Direction string `json:"direction"`
-	// true si se pidió una sola factura por folio fiscal. En las solicitudes de la aplicación, uuid, from y to quedan en null en ese caso.
+	// true si se pidió un solo comprobante por folio fiscal. En las solicitudes de la aplicación, uuid, from y to quedan en null en ese caso.
 	ByUUID bool `json:"by_uuid"`
 	// Desde qué día (incluido).
 	From *string `json:"from,omitempty"`
 	// Hasta qué día (incluido).
 	To *string `json:"to,omitempty"`
-	// Tipo de comprobante solicitado por API. null si se pidieron todos o si la solicitud viene de la aplicación.
+	// Tipo de comprobante solicitado por API. null si se pidieron todos, si se pidieron retenciones o si la solicitud viene de la aplicación.
 	//
 	// Valores: I, E, P, T, N.
 	Type *string `json:"type,omitempty"`
@@ -34429,7 +34601,7 @@ type SATDownload struct {
 	//
 	// Valores: processing, completed, failed, stalled, ready_in_app.
 	Status string `json:"status"`
-	// Cuántas facturas nuevas trajo (las que ya tenía no cuentan). null mientras no termine.
+	// Cuántas facturas nuevas trajo, o constancias si document es retentions (las que ya tenía no cuentan). null mientras no termine.
 	NewInvoices *int64 `json:"new_invoices,omitempty"`
 	// true si la descarga terminó y faltó espacio para guardar todos los XML. false no garantiza que ya tenga todos los CFDI del periodo.
 	Partial bool `json:"partial"`
@@ -34559,6 +34731,42 @@ type SATFindingList struct {
 	HasMore bool `json:"has_more"`
 	// La ruta de esta lista.
 	URL string `json:"url"`
+}
+
+// SATIncome: Los ingresos de una persona moral en un ejercicio, mes por mes, como los suma el SAT de sus CFDI emitidos (visor de ingresos).
+type SATIncome struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor.
+	Issuer string `json:"issuer"`
+	// El ejercicio.
+	Year int64 `json:"year"`
+	// available si el SAT dio las cifras de ese ejercicio, no_figures si contestó sin ellas (hoy solo ofrece este visor al régimen 601) o not_read si aún no se consulta (POST /v1/sat_declarations/refresh). Solo available trae meses.
+	//
+	// Valores: available, no_figures, not_read.
+	Status string `json:"status"`
+	// Hasta qué día tiene procesados el SAT los CFDI (AAAA-MM-DD), o null si no lo dice.
+	UpdatedOn *string `json:"updated_on,omitempty"`
+	// Cuándo dio el SAT esas cifras por última vez o, sin ellas, cuándo se le consultó. null si aún no se consulta.
+	ReadAt *string `json:"read_at,omitempty"`
+	// Los meses que publica el SAT, según la fecha de emisión. Un mes que no viene no equivale a cero: el SAT no dio su cifra.
+	Months []SATIncomeMonth `json:"months"`
+}
+
+// SATIncomeMonth: SATIncomeMonth.
+type SATIncomeMonth struct {
+	// El mes (1 a 12).
+	Month int64 `json:"month"`
+	// El subtotal de sus CFDI de ingreso vigentes, en pesos, antes de descuentos e impuestos, como lo muestra el SAT.
+	Subtotal float64 `json:"subtotal"`
+	// Los descuentos de esos CFDI, en pesos. El subtotal no los resta.
+	Discount float64 `json:"discount"`
+	// Cuántos CFDI vigentes cuenta el SAT.
+	Active int64 `json:"active"`
+	// Cuántos CFDI cancelados cuenta el SAT.
+	Canceled int64 `json:"canceled"`
 }
 
 // SATInvoice: Una factura que el SAT tiene del emisor, emitida o recibida, traída con una descarga.
