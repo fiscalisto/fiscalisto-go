@@ -1110,6 +1110,47 @@ func (s *IssuersService) ComplianceOpinionPDF(ctx context.Context, id string, op
 	return s.c.raw(ctx, "GET", "/v1/issuers/"+url.PathEscape(id)+"/compliance_opinion/pdf", nil, nil, false, opts)
 }
 
+// ImssComplianceOpinion: Ver la opinión de cumplimiento del IMSS
+//
+// La última opinión que trajo del Buzón IMSS: positiva, negativa o sin opinión, con su vigencia y los trabajadores activos. result es null hasta la primera consulta. No usa timbres.
+//
+// GET /v1/issuers/{id}/imss_compliance_opinion
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/get-imss-compliance-opinion
+func (s *IssuersService) ImssComplianceOpinion(ctx context.Context, id string, opts ...RequestOption) (*ImssComplianceOpinion, error) {
+	out := new(ImssComplianceOpinion)
+	if err := s.c.do(ctx, "GET", "/v1/issuers/"+url.PathEscape(id)+"/imss_compliance_opinion", nil, nil, false, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// RefreshImssComplianceOpinion: Pedir la opinión de cumplimiento al IMSS
+//
+// La pide en el Buzón IMSS con la e.firma guardada del emisor (POST /v1/issuers/{id}/efirma con keep_for_downloads: true); llega a GET /v1/issuers/{id}/imss_compliance_opinion. Mande owner_authorized: true para confirmar que el titular de la e.firma lo autorizó. Si el RFC es de una empresa de Fiscalisto, un administrador debe haberlo autorizado además en Cumplimiento SAT. Cada consulta deja una opinión nueva en el historial del IMSS, vigente solo ese día. 1 timbre en producción, una vez cada 10 minutos. Contesta 202 en cuanto la acepta (status processing) y consulta en segundo plano: sat_refresh.completed o sat_refresh.failed dicen cómo terminó, y GET /v1/sat_refreshes/{id} también. Su timbre se aparta al aceptarla (sin timbres contesta 402 de inmediato), se usa cuando el IMSS entrega la opinión, cualquiera que sea su sentido, y regresa si no la entrega. En pruebas da una positiva de ejemplo al instante, sin e.firma.
+//
+// POST /v1/issuers/{id}/imss_compliance_opinion/refresh
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/refresh-imss-compliance-opinion
+func (s *IssuersService) RefreshImssComplianceOpinion(ctx context.Context, id string, params *RefreshImssComplianceOpinionParams, opts ...RequestOption) (*SATRefresh, error) {
+	out := new(SATRefresh)
+	if err := s.c.do(ctx, "POST", "/v1/issuers/"+url.PathEscape(id)+"/imss_compliance_opinion/refresh", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ImssComplianceOpinionPdf: Descargar el PDF de la opinión de cumplimiento del IMSS
+//
+// El PDF de la última opinión, como lo da el IMSS. No usa timbres.
+//
+// GET /v1/issuers/{id}/imss_compliance_opinion/pdf
+//
+// https://fiscalisto.com/docs/api/referencia/cumplimiento-sat/get-imss-compliance-opinion-pdf
+func (s *IssuersService) ImssComplianceOpinionPDF(ctx context.Context, id string, opts ...RequestOption) ([]byte, error) {
+	return s.c.raw(ctx, "GET", "/v1/issuers/"+url.PathEscape(id)+"/imss_compliance_opinion/pdf", nil, nil, false, opts)
+}
+
 // TaxStatusCertificate: Ver la constancia de situación fiscal
 //
 // Lo que dice la última constancia generada: razón social, regímenes, código postal, estatus en el padrón e idCIF. No usa timbres.
@@ -11692,7 +11733,7 @@ type SatRefreshesService struct{ c *Client }
 
 // List: Listar consultas al SAT
 //
-// Las consultas al SAT que pidió (declaraciones, opinión de cumplimiento, constancia, buzón, CFDI cancelados y visores), de la más reciente a la más antigua, con cómo van. No usa timbres.
+// Las consultas al SAT que pidió (declaraciones, opinión de cumplimiento, constancia, buzón, CFDI cancelados, visores y opinión del IMSS), de la más reciente a la más antigua, con cómo van. No usa timbres.
 //
 // GET /v1/sat_refreshes
 //

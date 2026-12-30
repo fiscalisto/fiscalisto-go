@@ -18077,6 +18077,36 @@ type ImportSupplierPricesParamsRow struct {
 	LeadDays *int64 `json:"lead_days,omitempty"`
 }
 
+// ImssComplianceOpinion: La opinión de cumplimiento de obligaciones en materia de seguridad social más reciente del emisor, como la dio el IMSS.
+type ImssComplianceOpinion struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// true en producción (llaves fk_live_), false en pruebas (fk_test_). Lo de pruebas no vale ante el SAT.
+	Livemode bool `json:"livemode"`
+	// El emisor.
+	Issuer string `json:"issuer"`
+	// positive, negative (el IMSS registra créditos fiscales firmes a su cargo) o no_opinion (el IMSS no encontró en sus controles la información del RFC; es lo normal sin registro patronal); null si no se ha consultado.
+	//
+	// Valores: positive, negative, no_opinion.
+	Result *string `json:"result,omitempty"`
+	// Su folio, o null.
+	Folio *string `json:"folio,omitempty"`
+	// Cuándo la emitió el IMSS, o null.
+	IssuedAt *string `json:"issued_at,omitempty"`
+	// Hasta cuándo vale, o null. El IMSS la emite con vigencia solo del día en que se pide.
+	ValidUntil *string `json:"valid_until,omitempty"`
+	// true si sigue vigente en este momento.
+	Valid bool `json:"valid"`
+	// Los trabajadores activos que el IMSS dice que tiene, o null si no lo dice.
+	ActiveWorkers *int64 `json:"active_workers,omitempty"`
+	// true si su PDF está en GET /v1/issuers/{id}/imss_compliance_opinion/pdf.
+	PDF bool `json:"pdf"`
+	// Cuándo se consultó por última vez, o null.
+	CheckedAt *string `json:"checked_at,omitempty"`
+	// Por qué falló la última consulta, o null. La última opinión se conserva.
+	LastError *string `json:"last_error,omitempty"`
+}
+
 // ImssFiles: Los archivos para presentar movimientos en IDSE o importarlos en SUA.
 type ImssFiles struct {
 	// Qué tipo de objeto es («invoice», «customer»…).
@@ -24683,7 +24713,7 @@ type ListSatRefreshesParams struct {
 	Issuer *string `json:"issuer,omitempty"`
 	// Solo las de un documento.
 	//
-	// Valores: declarations, compliance_opinion, tax_status_certificate, sat_mailbox, cancellations, viewers.
+	// Valores: declarations, compliance_opinion, tax_status_certificate, sat_mailbox, cancellations, viewers, imss_compliance_opinion.
 	Document *string `json:"document,omitempty"`
 	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
 	CreatedGte *string `json:"created[gte],omitempty"`
@@ -31843,6 +31873,12 @@ type ReferClimateTraumaticEventParams struct {
 	Note *string `json:"note,omitempty"`
 }
 
+// RefreshImssComplianceOpinionParams: los campos de «Pedir la opinión de cumplimiento al IMSS».
+type RefreshImssComplianceOpinionParams struct {
+	// true: usted confirma que el titular de la e.firma autorizó consultar al IMSS con ella. Obligatorio en cada consulta.
+	OwnerAuthorized bool `json:"owner_authorized"`
+}
+
 // RefreshSatCancellationsParams: los campos de «Consultar los CFDI cancelados de un emisor en el SAT».
 type RefreshSatCancellationsParams struct {
 	// El emisor (iss_…). Por omisión, su único emisor.
@@ -35387,9 +35423,9 @@ type SATRefresh struct {
 	Livemode bool `json:"livemode"`
 	// El emisor.
 	Issuer string `json:"issuer"`
-	// Qué se consultó: declarations, compliance_opinion, tax_status_certificate, sat_mailbox, cancellations (los CFDI cancelados) o viewers (los visores del SAT).
+	// Qué se consultó: declarations, compliance_opinion, tax_status_certificate, sat_mailbox, cancellations (los CFDI cancelados), viewers (los visores del SAT) o imss_compliance_opinion (la opinión de cumplimiento del IMSS).
 	//
-	// Valores: declarations, compliance_opinion, tax_status_certificate, sat_mailbox, cancellations, viewers.
+	// Valores: declarations, compliance_opinion, tax_status_certificate, sat_mailbox, cancellations, viewers, imss_compliance_opinion.
 	Document string `json:"document"`
 	// processing (el SAT se está consultando), completed (lo que trajo está en url) o failed (el SAT no contestó: motivo en error, el timbre regresó).
 	//

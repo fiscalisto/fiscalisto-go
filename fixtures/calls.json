@@ -3431,6 +3431,30 @@
 		"java": "issuers.complianceOpinionPdf",
 		"ruby": "issuers.compliance_opinion_pdf"
 	},
+	"GET /v1/issuers/{id}/imss_compliance_opinion": {
+		"python": "issuers.imss_compliance_opinion",
+		"php": "issuers->imssComplianceOpinion",
+		"dotnet": "Issuers.ImssComplianceOpinionAsync",
+		"go": "Issuers.ImssComplianceOpinion",
+		"java": "issuers.imssComplianceOpinion",
+		"ruby": "issuers.imss_compliance_opinion"
+	},
+	"POST /v1/issuers/{id}/imss_compliance_opinion/refresh": {
+		"python": "issuers.refresh_imss_compliance_opinion",
+		"php": "issuers->refreshImssComplianceOpinion",
+		"dotnet": "Issuers.RefreshImssComplianceOpinionAsync",
+		"go": "Issuers.RefreshImssComplianceOpinion",
+		"java": "issuers.refreshImssComplianceOpinion",
+		"ruby": "issuers.refresh_imss_compliance_opinion"
+	},
+	"GET /v1/issuers/{id}/imss_compliance_opinion/pdf": {
+		"python": "issuers.imss_compliance_opinion_pdf",
+		"php": "issuers->imssComplianceOpinionPdf",
+		"dotnet": "Issuers.ImssComplianceOpinionPdfAsync",
+		"go": "Issuers.ImssComplianceOpinionPDF",
+		"java": "issuers.imssComplianceOpinionPdf",
+		"ruby": "issuers.imss_compliance_opinion_pdf"
+	},
 	"GET /v1/issuers/{id}/tax_status_certificate": {
 		"python": "issuers.tax_status_certificate",
 		"php": "issuers->taxStatusCertificate",
