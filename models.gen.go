@@ -3595,7 +3595,7 @@ type CancellationRequest struct {
 	Status string `json:"status"`
 	// Cuándo vio Fiscalisto la solicitud por primera vez (el SAT no dice cuándo se hizo), o null.
 	RequestedAt *string `json:"requested_at,omitempty"`
-	// El último día para responder (AAAA-MM-DD), 3 días hábiles después de requested_at: sin respuesta, el SAT la da por aceptada. null si ya no está pendiente.
+	// El último día para responder (AAAA-MM-DD), 3 días hábiles después de requested_at: sin respuesta, el SAT la da por aceptada, salvo hidrocarburos y petrolíferos. null si ya no está pendiente.
 	AnswerBy *string `json:"answer_by,omitempty"`
 	// La respuesta que se está mandando en el portal del SAT en este momento (un CFDI que timbró otro PAC tarda uno o dos minutos), o null.
 	//
@@ -3765,7 +3765,7 @@ type CashFlowAnnualReturn struct {
 	ExemptionLimit float64 `json:"exemption_limit"`
 	// Las deducciones autorizadas pagadas en el año, con las inversiones.
 	Deductions float64 `json:"deductions"`
-	// 622: la parte de las deducciones de los ingresos exentos, que no se resta (reglas 3.8.1 y 3.8.2 de la RMF).
+	// 622: la parte de las deducciones de los ingresos exentos, que no se resta (reglas 3.7.1 y 3.7.2 de la RMF 2027).
 	ExemptIncomeDeductions float64 `json:"exempt_income_deductions"`
 	// La deducción de inversiones.
 	Investments CashFlowAnnualReturnInvestments `json:"investments"`
@@ -5303,15 +5303,15 @@ type CompanyFile struct {
 	NoticeDays *int64 `json:"notice_days,omitempty"`
 	// Si sus estatutos permiten resoluciones unánimes fuera de asamblea.
 	WrittenResolutions bool `json:"written_resolutions"`
-	// Cómo identifica a sus beneficiarios controladores (regla 2.8.1.21); null: el modelo de Fiscalisto.
+	// Cómo identifica a sus beneficiarios controladores (regla 2.8.1.20); null: el modelo de Fiscalisto.
 	Procedure *string `json:"procedure,omitempty"`
 	// Capital social hoy, en pesos.
 	ShareCapital float64 `json:"share_capital"`
 	// Quiénes son los socios hoy, según los movimientos de capital.
 	Shareholders []CompanyFileShareholder `json:"shareholders"`
-	// Sus beneficiarios controladores hoy (CFF 32-B Quáter y regla 2.8.1.20).
+	// Sus beneficiarios controladores hoy (CFF 32-B Quáter y regla 2.8.1.19).
 	BeneficialOwners []CompanyFileBeneficialOwner `json:"beneficial_owners"`
-	// Quién la administra, cuyos datos también pide la regla 2.8.1.22.
+	// Quién la administra, cuyos datos también pide la regla 2.8.1.21.
 	Administrators []CompanyFileAdministrator `json:"administrators"`
 	// Las empresas y fideicomisos de la cadena, cuyos datos pide el último párrafo de la regla.
 	Entities []CompanyFileEntity `json:"entities"`
@@ -5337,7 +5337,7 @@ type CompanyFileAdministrator struct {
 	Name string `json:"name"`
 	// Sus cargos.
 	Roles []string `json:"roles"`
-	// Los datos que pide la regla 2.8.1.22 y todavía no tiene.
+	// Los datos que pide la regla 2.8.1.21 y todavía no tiene.
 	Missing []CompanyFileAdministratorMissingItem `json:"missing"`
 }
 
@@ -5347,7 +5347,7 @@ type CompanyFileAdministratorMissingItem struct {
 	Field string `json:"field"`
 	// Cómo se llama en la app.
 	Name string `json:"name"`
-	// La fracción de la regla 2.8.1.22 de la RMF que lo pide.
+	// La fracción de la regla 2.8.1.21 de la RMF 2027 que lo pide.
 	Law string `json:"law"`
 }
 
@@ -5371,7 +5371,7 @@ type CompanyFileBeneficialOwner struct {
 	Indirect bool `json:"indirect"`
 	// Por medio de quién, cada cadena por nombres.
 	Chains [][]string `json:"chains"`
-	// Los datos que pide la regla 2.8.1.22 y todavía no tiene.
+	// Los datos que pide la regla 2.8.1.21 y todavía no tiene.
 	Missing []CompanyFileBeneficialOwnerMissingItem `json:"missing"`
 }
 
@@ -5381,7 +5381,7 @@ type CompanyFileBeneficialOwnerMissingItem struct {
 	Field string `json:"field"`
 	// Cómo se llama en la app.
 	Name string `json:"name"`
-	// La fracción de la regla 2.8.1.22 de la RMF que lo pide.
+	// La fracción de la regla 2.8.1.21 de la RMF 2027 que lo pide.
 	Law string `json:"law"`
 }
 
@@ -5429,7 +5429,7 @@ type CompanyFileEntity struct {
 	LegalParty string `json:"legal_party"`
 	// Su nombre.
 	Name string `json:"name"`
-	// Los datos que pide la regla 2.8.1.22 y todavía no tiene.
+	// Los datos que pide la regla 2.8.1.21 y todavía no tiene.
 	Missing []CompanyFileEntityMissingItem `json:"missing"`
 }
 
@@ -5439,7 +5439,7 @@ type CompanyFileEntityMissingItem struct {
 	Field string `json:"field"`
 	// Cómo se llama en la app.
 	Name string `json:"name"`
-	// La fracción de la regla 2.8.1.22 de la RMF que lo pide.
+	// La fracción de la regla 2.8.1.21 de la RMF 2027 que lo pide.
 	Law string `json:"law"`
 }
 
@@ -18277,6 +18277,10 @@ type IncomeTaxSettings struct {
 	//
 	// Valores: up_to_limit, over_limit.
 	DeductionsLimit *string `json:"deductions_limit,omitempty"`
+	// En 2027, el mes en que presentó su declaración anual de 2026 con ingresos de hasta 50 millones de pesos, o null.
+	SmallAnnualReturnMonth *int64 `json:"small_annual_return_month,omitempty"`
+	// RESICO desde 2027: declara su ISR por trimestre.
+	QuarterlyPayments bool `json:"quarterly_payments"`
 	// Si acredita el IEPS que le trasladan; null: se presume.
 	IEPSCreditable *bool `json:"ieps_creditable,omitempty"`
 	// Lo mismo por clase de bien (A, beer, B, C, D, F, G, H, I, J).
@@ -18739,7 +18743,7 @@ type IndividualAnnualReturnCaptureForeignIncomeItem struct {
 
 // IndividualAnnualReturnCaptureInterest: Intereses (capítulo VI).
 type IndividualAnnualReturnCaptureInterest struct {
-	// Intereses nominales.
+	// Intereses nominales, con su parte exenta. No incluya las constancias totalmente exentas que Fiscalisto ya leyó: se suman aparte para el tope de 20,000 de la regla 3.17.11.
 	Nominal *float64 `json:"nominal,omitempty"`
 	// Intereses reales.
 	Real *float64 `json:"real,omitempty"`
@@ -18933,7 +18937,7 @@ type IndividualAnnualReturnCaptureResico struct {
 	PrimarySector *bool `json:"primary_sector,omitempty"`
 	// Mes (2 a 12) a partir del cual dejó RESICO y pasó a actividad empresarial o arrendamiento (artículo 113-E, tercer párrafo; artículo 113-I; regla 3.13.5 de la RMF).
 	ExitMonth *int64 `json:"exit_month,omitempty"`
-	// Al salir de RESICO a mitad de año: true deja definitivos los pagos de los meses en RESICO y la anual cubre desde exit_month (regla 3.13.5, fr. I, solo si el ejercicio anterior tributó en RESICO); false recalcula todo el año desde enero acreditando lo pagado en RESICO (fr. II). Por omisión: hasta 2026, true solo si Impuestos › ISR del año anterior dice RESICO; desde 2027, true (artículo 113-E, tercer párrafo).
+	// Al salir de RESICO a mitad de año: true deja definitivos los pagos de los meses en RESICO y la anual cubre desde exit_month; false recalcula todo el año desde enero acreditando lo pagado en RESICO. Desde 2027 la ley los deja definitivos (artículo 113-E, tercer párrafo): por omisión, true, y con false el borrador lo advierte. Hasta 2026, true es solo para quien tributó en RESICO el ejercicio anterior (regla 3.13.5, fr. I) y es lo que se usa por omisión si Impuestos › ISR de ese año dice RESICO; si no, false (fr. II).
 	PriorMonthsFinal *bool `json:"prior_months_final,omitempty"`
 }
 
@@ -19145,7 +19149,7 @@ type IndividualAnnualReturnResico struct {
 	AnnualRequired bool `json:"annual_required"`
 	// Mes (2 a 12) a partir del cual dejó RESICO durante el año, o null si siguió en RESICO (artículo 113-E, tercer párrafo; artículo 113-I).
 	ExitMonth *int64 `json:"exit_month,omitempty"`
-	// Al salir de RESICO: true si los pagos de los meses en RESICO quedan definitivos (regla 3.13.5, fr. I; ley desde 2027); false si se recalcula el año completo acreditando lo pagado (fr. II).
+	// Al salir de RESICO: true si los pagos de los meses en RESICO quedan definitivos (desde 2027, por ley: artículo 113-E, tercer párrafo; hasta 2026, regla 3.13.5, fr. I); false si se recalcula el año completo acreditando lo pagado (hasta 2026, fr. II).
 	PriorMonthsFinal bool `json:"prior_months_final"`
 	// Lo que se paga el día payment_date si la anual ya venció; null sin payment_date, a tiempo o sin saldo a cargo. Es un estimado: el portal del SAT da la cifra final.
 	LatePayment *IndividualAnnualReturnResicoLatePayment `json:"late_payment,omitempty"`
@@ -22471,7 +22475,7 @@ type LedgerBankAccountList struct {
 	URL string `json:"url"`
 }
 
-// LegalParty: Una persona, empresa o fideicomiso del expediente, con los datos de la regla 2.8.1.22 de la RMF.
+// LegalParty: Una persona, empresa o fideicomiso del expediente, con los datos de la regla 2.8.1.21 de la RMF 2027.
 type LegalParty struct {
 	// Identificador del objeto, con su prefijo (iss_, inv_, ret_, cus_, prd_, emp_, bat_, brn_, whs_, stm_, adj_, evt_, whe_).
 	ID string `json:"id"`
@@ -32459,7 +32463,7 @@ type ResicoAnnualReturn struct {
 	Income float64 `json:"income"`
 	// Las deducciones autorizadas pagadas en el año, las inversiones con los porcientos del artículo 209 (artículos 208 a 210).
 	Deductions float64 `json:"deductions"`
-	// El inventario que traía del régimen general y se deduce conforme se vende (transitorio 2022, fracción V, y regla 3.13.35 de la RMF 2026).
+	// El inventario que traía del régimen general y se deduce conforme se vende (transitorio 2022, fracción V, y regla 3.13.34 de la RMF 2027).
 	GeneralRegimeInventory ResicoAnnualReturnGeneralRegimeInventory `json:"general_regime_inventory"`
 	// La PTU pagada en el año (artículos 9 y 211).
 	ProfitSharingPaid float64 `json:"profit_sharing_paid"`
@@ -32589,7 +32593,7 @@ type ResicoAnnualReturnCapturedTaxAccountsPendingDividendTaxItem struct {
 	Amount float64 `json:"amount"`
 }
 
-// ResicoAnnualReturnGeneralRegimeInventory: El inventario que traía del régimen general y se deduce conforme se vende (transitorio 2022, fracción V, y regla 3.13.35 de la RMF 2026).
+// ResicoAnnualReturnGeneralRegimeInventory: El inventario que traía del régimen general y se deduce conforme se vende (transitorio 2022, fracción V, y regla 3.13.34 de la RMF 2027).
 type ResicoAnnualReturnGeneralRegimeInventory struct {
 	// Lo pendiente de deducir al empezar el año.
 	Pending float64 `json:"pending"`
@@ -35667,7 +35671,7 @@ type SATReviewNotice struct {
 	NotifiedOn string `json:"notified_on"`
 	// El día en que surte efectos (el hábil siguiente).
 	EffectiveOn string `json:"effective_on"`
-	// Los días hábiles que da, con la prórroga si la pidió; null si la ley no da plazo.
+	// Los días hábiles que da, con la prórroga si la pidió; null si la ley no da plazo o lo da en días naturales (entonces vea due_on y law).
 	BusinessDays *int64 `json:"business_days,omitempty"`
 	// Si pidió la prórroga o presentó el aviso.
 	Extension bool `json:"extension"`
@@ -36617,7 +36621,7 @@ type SaveIndividualAnnualReturnParamsForeignIncomeItem struct {
 
 // SaveIndividualAnnualReturnParamsInterest: Intereses (capítulo VI).
 type SaveIndividualAnnualReturnParamsInterest struct {
-	// Intereses nominales.
+	// Intereses nominales, con su parte exenta. No incluya las constancias totalmente exentas que Fiscalisto ya leyó: se suman aparte para el tope de 20,000 de la regla 3.17.11.
 	Nominal *float64 `json:"nominal,omitempty"`
 	// Intereses reales.
 	Real *float64 `json:"real,omitempty"`
@@ -36811,7 +36815,7 @@ type SaveIndividualAnnualReturnParamsResico struct {
 	PrimarySector *bool `json:"primary_sector,omitempty"`
 	// Mes (2 a 12) a partir del cual dejó RESICO y pasó a actividad empresarial o arrendamiento (artículo 113-E, tercer párrafo; artículo 113-I; regla 3.13.5 de la RMF).
 	ExitMonth *int64 `json:"exit_month,omitempty"`
-	// Al salir de RESICO a mitad de año: true deja definitivos los pagos de los meses en RESICO y la anual cubre desde exit_month (regla 3.13.5, fr. I, solo si el ejercicio anterior tributó en RESICO); false recalcula todo el año desde enero acreditando lo pagado en RESICO (fr. II). Por omisión: hasta 2026, true solo si Impuestos › ISR del año anterior dice RESICO; desde 2027, true (artículo 113-E, tercer párrafo).
+	// Al salir de RESICO a mitad de año: true deja definitivos los pagos de los meses en RESICO y la anual cubre desde exit_month; false recalcula todo el año desde enero acreditando lo pagado en RESICO. Desde 2027 la ley los deja definitivos (artículo 113-E, tercer párrafo): por omisión, true, y con false el borrador lo advierte. Hasta 2026, true es solo para quien tributó en RESICO el ejercicio anterior (regla 3.13.5, fr. I) y es lo que se usa por omisión si Impuestos › ISR de ese año dice RESICO; si no, false (fr. II).
 	PriorMonthsFinal *bool `json:"prior_months_final,omitempty"`
 }
 
@@ -36971,7 +36975,7 @@ type SaveResicoAnnualReturnParams struct {
 	ForeignTaxCredit *float64 `json:"foreign_tax_credit,omitempty"`
 	// Las pérdidas fiscales de ejercicios anteriores pendientes de aplicar (artículo 57), una por ejercicio: se actualizan a junio del año, se aplica primero la más antigua y se pierden a los diez años. Reemplaza las capturadas; si no lo manda, se quedan.
 	Losses []SaveResicoAnnualReturnParamsLoss `json:"losses,omitempty"`
-	// El inventario del régimen general que tenía pendiente de deducir al empezar el año (transitorio 2022, fracción V, y regla 3.13.35 de la RMF 2026). Si no lo manda, se queda el guardado.
+	// El inventario del régimen general que tenía pendiente de deducir al empezar el año (transitorio 2022, fracción V, y regla 3.13.34 de la RMF 2027). Si no lo manda, se queda el guardado.
 	PendingInventory *float64 `json:"pending_inventory,omitempty"`
 	// El costo de lo que vendió este año de ese inventario: se deduce hasta pending_inventory y lo demás pasa al año siguiente. Si no lo manda, se queda el guardado.
 	InventorySold *float64 `json:"inventory_sold,omitempty"`
@@ -39343,7 +39347,7 @@ type TaxDeadlines struct {
 
 // TaxDeadlinesDeadline: TaxDeadlinesDeadline.
 type TaxDeadlinesDeadline struct {
-	// mensual, diot, balanza, cobros_efectivo, anual, informativa, partes_relacionadas, constancias_retenciones…
+	// mensual, isr_trimestral (RESICO por trimestre), diot, balanza, cobros_efectivo, anual, informativa, partes_relacionadas, constancias_retenciones…
 	Obligation string `json:"obligation"`
 	// El paso que la marca en POST /v1/accounting/close_steps.
 	Step string `json:"step"`
@@ -40851,13 +40855,13 @@ type UpdateCompanyFileParams struct {
 	Administration *string `json:"administration,omitempty"`
 	// Las series de acciones: reemplaza la lista. Una con movimientos no se puede quitar.
 	ShareClasses []UpdateCompanyFileParamsShareClass `json:"share_classes,omitempty"`
-	// Dónde se guardan los títulos (regla 2.8.1.22, fracción XVII).
+	// Dónde se guardan los títulos (regla 2.8.1.21, fracción XVII).
 	ShareCustody *string `json:"share_custody,omitempty"`
 	// Días antes de la asamblea que piden sus estatutos para convocar; null: los de la ley.
 	NoticeDays *int64 `json:"notice_days,omitempty"`
 	// true si sus estatutos permiten resoluciones unánimes fuera de asamblea (LGSM 178).
 	WrittenResolutions *bool `json:"written_resolutions,omitempty"`
-	// Cómo identifica la empresa a sus beneficiarios controladores (regla 2.8.1.21); null: el modelo de Fiscalisto.
+	// Cómo identifica la empresa a sus beneficiarios controladores (regla 2.8.1.20); null: el modelo de Fiscalisto.
 	Procedure *string `json:"procedure,omitempty"`
 }
 
@@ -41607,10 +41611,14 @@ type UpdateIncomeTaxSettingsParams struct {
 	AuditedStatements *bool `json:"audited_statements,omitempty"`
 	// corporation o business_activity inscrita en el estímulo de la región fronteriza: el porcentaje de sus ingresos que obtiene ahí, de 0 a 100.
 	BorderRegionPercent *float64 `json:"border_region_percent,omitempty"`
-	// corporation, desde 2027, si su última declaración anual tuvo ingresos de más de 50 millones de pesos: up_to_limit si sus deducciones autorizadas fueron hasta 96.67% de ellos, over_limit si fueron más.
+	// corporation, desde 2027, si su última declaración anual tuvo ingresos de más de 50 millones de pesos: up_to_limit si sus deducciones autorizadas fueron hasta 96.67% de ellos, over_limit si fueron más. Al presentar la anual de 2026 con más de 50 millones, mande el de esa anual: el borrador también puede recalcular los meses anteriores. Si fue de hasta 50 millones, no lo cambie y use small_annual_return_month.
 	//
 	// Valores: up_to_limit, over_limit.
 	DeductionsLimit *string `json:"deductions_limit,omitempty"`
+	// corporation con deductions_limit, solo en 2027: el mes (1 a 12) en que presentó su declaración anual de 2026 con ingresos de hasta 50 millones de pesos. Desde el pago de ese mes ya no se aplican el factor al coeficiente ni el tope a las pérdidas (regla 3.9.3 de la Resolución Miscelánea Fiscal 2027). null lo quita.
+	SmallAnnualReturnMonth *int64 `json:"small_annual_return_month,omitempty"`
+	// resico o resico_corporation, desde 2027: true si declara su ISR por trimestre, a más tardar el 17 de abril, julio, octubre y enero (reglas 3.13.35 y 3.13.36 de la Resolución Miscelánea Fiscal 2027). El IVA y las retenciones siguen siendo mensuales. No aplica con agricultural_only: al pasar de la exención, paga cada mes (regla 3.13.11). En rental, use rental.quarterly.
+	QuarterlyPayments *bool `json:"quarterly_payments,omitempty"`
 	// true: acredita el IEPS que le trasladan, así que no es gasto (artículo 28, fracción XV). Sin decirlo, se presume si cobró IEPS en el año.
 	IEPSCreditable *bool `json:"ieps_creditable,omitempty"`
 	// Lo mismo por clase de bien, por su inciso del artículo 2, fracción I de la Ley del IEPS (A, B, C, D, F, G, H, I, J) y beer la cerveza: manda sobre ieps_creditable en esa clase.

@@ -1556,7 +1556,7 @@ func (s *InvoicesService) MarkPaid(ctx context.Context, id string, params *MarkI
 
 // MarkUnpaid: Marcar por cobrar
 //
-// Una factura PUE que el cliente aún no paga (le paga este mes): queda unpaid hasta POST /v1/invoices/{id}/mark_paid. Si el mes termina sin pago, la ley pide sustituirla por una PPD (regla 2.7.1.39 de la RMF).
+// Una factura PUE que el cliente aún no paga (le paga este mes): queda unpaid hasta POST /v1/invoices/{id}/mark_paid. Si el mes termina sin pago, la ley pide sustituirla por una PPD (regla 2.7.1.38 de la RMF 2027).
 //
 // POST /v1/invoices/{id}/mark_unpaid
 //
@@ -7779,7 +7779,7 @@ type CompanyFileService struct{ c *Client }
 
 // Get: Ver el expediente de la empresa
 //
-// Como Expediente de la empresa: los datos de la sociedad, sus socios y capital social, quiénes son sus beneficiarios controladores hoy y por qué (CFF 32-B Ter y regla 2.8.1.20 de la RMF), qué datos les faltan y sus pendientes, cada uno con su fecha y su artículo. started es false mientras no se ha capturado nada: empiece con POST /v1/company_file/start.
+// Como Expediente de la empresa: los datos de la sociedad, sus socios y capital social, quiénes son sus beneficiarios controladores hoy y por qué (CFF 32-B Ter y regla 2.8.1.19 de la RMF 2027), qué datos les faltan y sus pendientes, cada uno con su fecha y su artículo. started es false mientras no se ha capturado nada: empiece con POST /v1/company_file/start.
 //
 // GET /v1/company_file
 //
@@ -7839,7 +7839,7 @@ func (s *CompanyFileService) Confirm(ctx context.Context, params *ConfirmBenefic
 
 // BeneficialOwnersPdf: Descargar los beneficiarios controladores
 //
-// El PDF que pide el SAT: cada beneficiario controlador con los datos de la regla 2.8.1.22, su cadena y el procedimiento con que se identificó. Con confirmation, como estaba ese día. Queda en la bitácora.
+// El PDF que pide el SAT: cada beneficiario controlador con los datos de la regla 2.8.1.21, su cadena y el procedimiento con que se identificó. Con confirmation, como estaba ese día. Queda en la bitácora.
 //
 // GET /v1/company_file/beneficial_owners/pdf
 //
@@ -7923,7 +7923,7 @@ type LegalPartiesService struct{ c *Client }
 
 // Create: Agregar una persona al expediente
 //
-// Un socio, beneficiario controlador, administrador o empresa de la cadena, con lo que pide la regla 2.8.1.22 de la RMF. Mande lo que tenga: GET /v1/company_file dice qué falta. Lo que tiene de la empresa va en /v1/share_movements, y quién está detrás de una empresa, en /v1/ownership_links.
+// Un socio, beneficiario controlador, administrador o empresa de la cadena, con lo que pide la regla 2.8.1.21 de la RMF 2027. Mande lo que tenga: GET /v1/company_file dice qué falta. Lo que tiene de la empresa va en /v1/share_movements, y quién está detrás de una empresa, en /v1/ownership_links.
 //
 // POST /v1/legal_parties
 //
@@ -8157,7 +8157,7 @@ type CompanyRolesService struct{ c *Client }
 
 // Create: Registrar un cargo
 //
-// Administrador único o gerente, miembro del consejo, secretario, comisario o representante legal. Quien administra es el beneficiario controlador cuando no resulta nadie más (regla 2.8.1.20).
+// Administrador único o gerente, miembro del consejo, secretario, comisario o representante legal. Quien administra es el beneficiario controlador cuando no resulta nadie más (regla 2.8.1.19).
 //
 // POST /v1/company_roles
 //
@@ -11148,7 +11148,7 @@ type CancellationRequestsService struct{ c *Client }
 
 // List: Listar solicitudes de cancelación recibidas
 //
-// Las facturas recibidas cuyo proveedor pidió cancelarlas y esperan su respuesta, las más recientes primero (las que la app muestra para «Responder»). Sin respuesta en 3 días hábiles, el SAT la da por aceptada: responda con POST /v1/cancellation_requests/{id}/answer.
+// Las facturas recibidas cuyo proveedor pidió cancelarlas y esperan su respuesta, las más recientes primero (las que la app muestra para «Responder»). Sin respuesta en 3 días hábiles, el SAT la da por aceptada, salvo hidrocarburos y petrolíferos: responda con POST /v1/cancellation_requests/{id}/answer.
 //
 // GET /v1/cancellation_requests
 //
@@ -13560,7 +13560,7 @@ type CashFlowAnnualReturnsService struct{ c *Client }
 
 // Get: Calcular la declaración anual del sector primario, coordinados o cooperativas
 //
-// El borrador de la declaración anual de las personas morales que calculan con flujo de efectivo: actividades agrícolas, ganaderas, silvícolas y pesqueras (régimen 622, artículo 74 de la Ley del ISR), coordinados del autotransporte (624, artículos 72 y 73) y cooperativas de producción (620, artículos 194 y 195). Ingresos cobrados menos deducciones pagadas, la PTU y las pérdidas de años anteriores dan taxable_profit. El sector primario lleva la exención por socio y la reducción del 30% del ISR (reglas 3.8.1 y 3.8.2 de la RMF 2026). Si cumple por cuenta de sus integrantes, el ISR sale por cada uno. En una cooperativa el ISR es de cada socio: income_tax_determined es false y no se calcula. balance es positivo a cargo y negativo a favor; due_date, el día en que vence. Otro emisor contesta regime_not_applicable. En el año en curso es una estimación de enero al mes actual (o through_month), con estimated en true. Es un papel de trabajo para revisar antes de presentar en el SAT. Como Estados financieros › Declaración anual en la app.
+// El borrador de la declaración anual de las personas morales que calculan con flujo de efectivo: actividades agrícolas, ganaderas, silvícolas y pesqueras (régimen 622, artículo 74 de la Ley del ISR), coordinados del autotransporte (624, artículos 72 y 73) y cooperativas de producción (620, artículos 194 y 195). Ingresos cobrados menos deducciones pagadas, la PTU y las pérdidas de años anteriores dan taxable_profit. El sector primario lleva la exención por socio y la reducción del 30% del ISR (reglas 3.7.1 y 3.7.2 de la RMF 2027). Si cumple por cuenta de sus integrantes, el ISR sale por cada uno. En una cooperativa el ISR es de cada socio: income_tax_determined es false y no se calcula. balance es positivo a cargo y negativo a favor; due_date, el día en que vence. Otro emisor contesta regime_not_applicable. En el año en curso es una estimación de enero al mes actual (o through_month), con estimated en true. Es un papel de trabajo para revisar antes de presentar en el SAT. Como Estados financieros › Declaración anual en la app.
 //
 // GET /v1/accounting/cash_flow_annual_returns/{year}
 //
