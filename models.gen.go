@@ -23875,6 +23875,8 @@ type ListPosGiftCardsParams struct {
 	Kind *string `json:"kind,omitempty"`
 	// Cuántos registros devolver, de 1 a 100. Por omisión 25.
 	Limit *int64 `json:"limit,omitempty"`
+	// El id del último de la página anterior, para la siguiente.
+	StartingAfter *string `json:"starting_after,omitempty"`
 	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
 	CreatedGte *string `json:"created[gte],omitempty"`
 	// Creados después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
@@ -23897,6 +23899,8 @@ type ListPosKdsOrdersParams struct {
 	IncludeBumped *bool `json:"include_bumped,omitempty"`
 	// Cuántos registros devolver, de 1 a 100. Por omisión 25.
 	Limit *int64 `json:"limit,omitempty"`
+	// El id del último de la página anterior, para la siguiente.
+	StartingAfter *string `json:"starting_after,omitempty"`
 	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
 	CreatedGte *string `json:"created[gte],omitempty"`
 	// Creados después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
@@ -23915,6 +23919,8 @@ type ListPosLoyaltyAccountsParams struct {
 	Search *string `json:"search,omitempty"`
 	// Cuántos registros devolver, de 1 a 100. Por omisión 25.
 	Limit *int64 `json:"limit,omitempty"`
+	// El id del último de la página anterior, para la siguiente.
+	StartingAfter *string `json:"starting_after,omitempty"`
 	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
 	CreatedGte *string `json:"created[gte],omitempty"`
 	// Creados después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
@@ -23931,6 +23937,8 @@ type ListPosRegistersParams struct {
 	Issuer *string `json:"issuer,omitempty"`
 	// Cuántos registros devolver, de 1 a 100. Por omisión 25.
 	Limit *int64 `json:"limit,omitempty"`
+	// El id del último de la página anterior, para la siguiente.
+	StartingAfter *string `json:"starting_after,omitempty"`
 	// Creados desde, incluido. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
 	CreatedGte *string `json:"created[gte],omitempty"`
 	// Creados después de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
@@ -23945,8 +23953,10 @@ type ListPosRegistersParams struct {
 type ListPosSessionsParams struct {
 	// Solo los de este emisor (iss_…). Sin él, los de todos los emisores que la llave puede usar, emisor por emisor (cada objeto dice el suyo en issuer); con más de 25, mándelo.
 	Issuer *string `json:"issuer,omitempty"`
-	// Cuántos turnos devolver, de 1 a 100. Por omisión 25.
+	// Cuántos registros devolver, de 1 a 100. Por omisión 25.
 	Limit *int64 `json:"limit,omitempty"`
+	// El id del último de la página anterior, para la siguiente.
+	StartingAfter *string `json:"starting_after,omitempty"`
 }
 
 // ListPriceListsParams: los campos de «Listar listas de precios».
@@ -24167,6 +24177,8 @@ type ListReceivablesParams struct {
 	Issuer *string `json:"issuer,omitempty"`
 	// El RFC incluye todos los nombres que lo comparten. Para elegir uno con RFC genérico, use su id de cliente (cus_…).
 	Customer *string `json:"customer,omitempty"`
+	// Deje fuera las PPD marcadas como pagadas sin complemento o incobrables (mark_paid y mark_uncollectible de /v1/sat_invoices, o Sacar de por cobrar en la app). Sin él, cuentan: el SAT las sigue viendo sin pagar.
+	ExcludeSetAside *bool `json:"exclude_set_aside,omitempty"`
 }
 
 // ListRecurringInvoicesParams: los campos de «Listar facturas recurrentes».
@@ -24653,6 +24665,8 @@ type ListSatInvoicesParams struct {
 	DateLte *string `json:"date[lte],omitempty"`
 	// Con fecha antes de, sin incluirlo. Una fecha ISO 8601: un día (2026-10-01) es ese día en hora de la Ciudad de México; con hora (2026-10-01T09:00:00-06:00), ese segundo.
 	DateLt *string `json:"date[lt],omitempty"`
+	// Solo las PPD abiertas: sin pagar o pagadas en parte. No trae las marcadas con mark_paid o mark_uncollectible.
+	OnlyOutstanding *bool `json:"only_outstanding,omitempty"`
 	// Solo las de este centro de costo (ccn_…), o none para las que no tienen.
 	CostCenter *string `json:"cost_center,omitempty"`
 	// Solo las que llevan esta etiqueta (tag_…).
@@ -25489,18 +25503,24 @@ type MarkPurchaseReceiptInvoicedParams struct {
 	Invoice *string `json:"invoice,omitempty"`
 }
 
-// MarkSatInvoicePaidParams: los campos de «Marcar como pagada una factura recibida».
+// MarkSatInvoicePaidParams: los campos de «Marcar como pagada una factura PPD».
 type MarkSatInvoicePaidParams struct {
-	// El día en que se pagó (AAAA-MM-DD, no después de hoy). En una PPD, si no se indica, queda sin fecha; en una PUE, la fecha de la factura.
+	// El día en que se pagó (AAAA-MM-DD, no después de hoy). En una PPD, si no se indica, queda sin fecha; en una PUE, la fecha de la factura. Una emitida con fecha cuenta como cobrada ese día donde Fiscalisto suma lo cobrado.
 	PaidOn *string `json:"paid_on,omitempty"`
 	// Solo PPD: con qué se pagó, clave c_FormaPago (01 efectivo, 02 cheque nominativo, 03 transferencia…). Una PUE ya dice la suya.
 	//
 	// Valores: 12, 13, 14, 15, 17, 23, 24, 25, 26, 27, 28, 29, 30, 31, 01, 02, 03, 04, 05, 06, 08.
 	PaymentForm *string `json:"payment_form,omitempty"`
-	// De dónde salió el dinero: petty_cash (caja chica), reimbursement (lo pagó una persona y se le reembolsó), bank u other. Obligatorio en una PUE.
+	// De dónde salió el dinero: petty_cash (caja chica), reimbursement (lo pagó una persona y se le reembolsó), bank u other. Solo recibidas; obligatorio en una PUE.
 	//
 	// Valores: petty_cash, reimbursement, bank, other.
 	MoneySource *string `json:"money_source,omitempty"`
+	// Una nota, hasta 500 caracteres.
+	Note *string `json:"note,omitempty"`
+}
+
+// MarkSatInvoiceUncollectibleParams: los campos de «Marcar como incobrable una factura emitida».
+type MarkSatInvoiceUncollectibleParams struct {
 	// Una nota, hasta 500 caracteres.
 	Note *string `json:"note,omitempty"`
 }
@@ -34987,8 +35007,10 @@ type SATInvoice struct {
 	SATStatus *string `json:"sat_status,omitempty"`
 	// Solo emitidas: cómo va su cancelación. Null si nadie la ha pedido o si ya se canceló (sat_status canceled).
 	Cancellation *SATInvoiceCancellation `json:"cancellation,omitempty"`
-	// Solo recibidas, marcadas con mark_paid, en la app o por una regla: without_complement true en una PPD pagada sin complemento de pago (el SAT la sigue viendo sin pagar); false en una PUE, donde solo se anotó de dónde salió el dinero.
+	// Marcadas con mark_paid, en la app o por una regla: without_complement true en una PPD, emitida o recibida, pagada sin complemento de pago (el SAT la sigue viendo sin pagar); false en una PUE recibida, donde solo se anotó de dónde salió el dinero. Null en las demás.
 	PaidOtherwise *SATInvoicePaidOtherwise `json:"paid_otherwise,omitempty"`
+	// true: una PPD marcada como incobrable, con mark_uncollectible o en la app. No cuenta en Por cobrar, pero el SAT la sigue viendo sin pagar.
+	Uncollectible bool `json:"uncollectible"`
 	// Solo en una PUE recibida pagada en efectivo cuando la empresa pide confirmar estos pagos (Ajustes › Pagos de facturas recibidas › Efectivo (PUE)): pending hasta que alguien anote de dónde salió el dinero (mark_paid con money_source), confirmed después. Null en las demás. Sus impuestos no cambian.
 	//
 	// Valores: pending, confirmed.
@@ -35065,7 +35087,7 @@ type SATInvoiceList struct {
 
 // SATInvoicePaidOtherwise: SATInvoicePaidOtherwise.
 type SATInvoicePaidOtherwise struct {
-	// true: una PPD pagada sin complemento, fuera de Por pagar. false: una PUE, ya pagada, con su origen del dinero.
+	// true: una PPD pagada sin complemento, fuera de Por cobrar o de Por pagar. false: una PUE, ya pagada, con su origen del dinero.
 	WithoutComplement bool `json:"without_complement"`
 	// El día en que se pagó (AAAA-MM-DD), si se dijo.
 	PaidOn *string `json:"paid_on,omitempty"`

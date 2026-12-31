@@ -10842,9 +10842,9 @@ func (s *SatInvoicesService) PaymentsAutoPaging(ctx context.Context, id string, 
 	return listAll[SATInvoicePayment](ctx, s.c, "/v1/sat_invoices/"+url.PathEscape(id)+"/payments", params, opts)
 }
 
-// MarkPaid: Marcar como pagada una factura recibida
+// MarkPaid: Marcar como pagada una factura PPD
 //
-// Una factura PPD recibida que la empresa pagó (en efectivo, de caja chica, con un reembolso…) y cuyo proveedor no emitió el complemento de pago: sale de Por pagar como pagada sin complemento, con cuándo, cómo y de dónde se pagó. El SAT la sigue viendo sin pagar: hasta que llegue el complemento, el IVA no se acredita, ni el gasto se deduce si es de los que se deducen al pagarse. En una PUE recibida, que ya está pagada, solo anota de dónde salió el dinero (money_source). Lo marcado se ve en paid_otherwise.
+// Una factura PPD que ya se pagó y nunca tuvo complemento de pago. Emitida: la que su cliente le pagó hace años sin que usted emitiera el complemento; sale de Por cobrar. Recibida: la que la empresa pagó (en efectivo, de caja chica, con un reembolso…) y cuyo proveedor no lo emitió; sale de Por pagar. Queda como pagada sin complemento, con cuándo y cómo se pagó. El SAT la sigue viendo sin pagar: hasta que haya complemento, el IVA de una recibida no se acredita, ni el gasto se deduce si es de los que se deducen al pagarse. En una PUE recibida, que ya está pagada, solo anota de dónde salió el dinero (money_source). Lo marcado se ve en paid_otherwise.
 //
 // POST /v1/sat_invoices/{id}/mark_paid
 //
@@ -10857,9 +10857,24 @@ func (s *SatInvoicesService) MarkPaid(ctx context.Context, id string, params *Ma
 	return out, nil
 }
 
-// MarkUnpaid: Quitar la marca de pagada
+// MarkUncollectible: Marcar como incobrable una factura emitida
 //
-// Deshace mark_paid (o lo que marcó una regla de Pagos de facturas recibidas): una PPD vuelve a Por pagar y una PUE pierde su origen del dinero. Una regla ya no la vuelve a marcar.
+// Una factura PPD emitida que el cliente no va a pagar: sale de Por cobrar, de Inicio y de la cobranza automática, y uncollectible queda en true. El SAT la sigue viendo sin pagar y la marca no la hace deducible. Si después llega su complemento de pago, queda pagada.
+//
+// POST /v1/sat_invoices/{id}/mark_uncollectible
+//
+// https://fiscalisto.com/docs/api/referencia/descargas-del-sat/mark-sat-invoice-uncollectible
+func (s *SatInvoicesService) MarkUncollectible(ctx context.Context, id string, params *MarkSatInvoiceUncollectibleParams, opts ...RequestOption) (*SATInvoice, error) {
+	out := new(SATInvoice)
+	if err := s.c.do(ctx, "POST", "/v1/sat_invoices/"+url.PathEscape(id)+"/mark_uncollectible", params, nil, true, out, opts); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// MarkUnpaid: Quitar la marca de pagada o incobrable
+//
+// Deshace mark_paid y mark_uncollectible (o lo que marcó una regla de Pagos de facturas recibidas): una PPD vuelve a Por cobrar o a Por pagar y una PUE pierde su origen del dinero. Una regla ya no la vuelve a marcar.
 //
 // POST /v1/sat_invoices/{id}/mark_unpaid
 //
@@ -11930,12 +11945,13 @@ type PosService struct{ c *Client }
 // GET /v1/pos/registers
 //
 // https://fiscalisto.com/docs/api/referencia/punto-de-venta/list-pos-registers
-func (s *PosService) ListRegisters(ctx context.Context, params *ListPosRegistersParams, opts ...RequestOption) (*PosRegisterList, error) {
-	out := new(PosRegisterList)
-	if err := s.c.do(ctx, "GET", "/v1/pos/registers", nil, params, false, out, opts); err != nil {
-		return nil, err
-	}
-	return out, nil
+func (s *PosService) ListRegisters(ctx context.Context, params *ListPosRegistersParams, opts ...RequestOption) (*Page[PosRegister], error) {
+	return list[PosRegister](ctx, s.c, "/v1/pos/registers", params, "", opts)
+}
+
+// ListRegistersAutoPaging: Listar cajas de Punto de venta, todos, página por página: for x, err := range …
+func (s *PosService) ListRegistersAutoPaging(ctx context.Context, params *ListPosRegistersParams, opts ...RequestOption) iter.Seq2[PosRegister, error] {
+	return listAll[PosRegister](ctx, s.c, "/v1/pos/registers", params, opts)
 }
 
 // CreateRegister: Crear una caja
@@ -11975,12 +11991,13 @@ func (s *PosService) UpdateRegister(ctx context.Context, id string, params *Upda
 // GET /v1/pos/sessions
 //
 // https://fiscalisto.com/docs/api/referencia/punto-de-venta/list-pos-sessions
-func (s *PosService) ListSessions(ctx context.Context, params *ListPosSessionsParams, opts ...RequestOption) (*PosSessionList, error) {
-	out := new(PosSessionList)
-	if err := s.c.do(ctx, "GET", "/v1/pos/sessions", nil, params, false, out, opts); err != nil {
-		return nil, err
-	}
-	return out, nil
+func (s *PosService) ListSessions(ctx context.Context, params *ListPosSessionsParams, opts ...RequestOption) (*Page[PosSession], error) {
+	return list[PosSession](ctx, s.c, "/v1/pos/sessions", params, "", opts)
+}
+
+// ListSessionsAutoPaging: Listar turnos y cortes de caja, todos, página por página: for x, err := range …
+func (s *PosService) ListSessionsAutoPaging(ctx context.Context, params *ListPosSessionsParams, opts ...RequestOption) iter.Seq2[PosSession, error] {
+	return listAll[PosSession](ctx, s.c, "/v1/pos/sessions", params, opts)
 }
 
 // OpenSession: Abrir un turno de caja
@@ -12080,12 +12097,13 @@ func (s *PosService) GetReport(ctx context.Context, params *GetPosReportParams, 
 // GET /v1/pos/kds
 //
 // https://fiscalisto.com/docs/api/referencia/punto-de-venta/list-pos-kds-orders
-func (s *PosService) ListKdsOrders(ctx context.Context, params *ListPosKdsOrdersParams, opts ...RequestOption) (*PosKdsOrderList, error) {
-	out := new(PosKdsOrderList)
-	if err := s.c.do(ctx, "GET", "/v1/pos/kds", nil, params, false, out, opts); err != nil {
-		return nil, err
-	}
-	return out, nil
+func (s *PosService) ListKdsOrders(ctx context.Context, params *ListPosKdsOrdersParams, opts ...RequestOption) (*Page[PosKdsOrder], error) {
+	return list[PosKdsOrder](ctx, s.c, "/v1/pos/kds", params, "", opts)
+}
+
+// ListKdsOrdersAutoPaging: Listar comandas activas en cocina y barra (KDS), todos, página por página: for x, err := range …
+func (s *PosService) ListKdsOrdersAutoPaging(ctx context.Context, params *ListPosKdsOrdersParams, opts ...RequestOption) iter.Seq2[PosKdsOrder, error] {
+	return listAll[PosKdsOrder](ctx, s.c, "/v1/pos/kds", params, opts)
 }
 
 // CreateKdsOrder: Enviar comanda a la pantalla de cocina o barra (KDS)
@@ -12125,12 +12143,13 @@ func (s *PosService) UpdateKdsOrder(ctx context.Context, id string, params *Upda
 // GET /v1/pos/gift_cards
 //
 // https://fiscalisto.com/docs/api/referencia/punto-de-venta/list-pos-gift-cards
-func (s *PosService) ListGiftCards(ctx context.Context, params *ListPosGiftCardsParams, opts ...RequestOption) (*PosGiftCardList, error) {
-	out := new(PosGiftCardList)
-	if err := s.c.do(ctx, "GET", "/v1/pos/gift_cards", nil, params, false, out, opts); err != nil {
-		return nil, err
-	}
-	return out, nil
+func (s *PosService) ListGiftCards(ctx context.Context, params *ListPosGiftCardsParams, opts ...RequestOption) (*Page[PosGiftCard], error) {
+	return list[PosGiftCard](ctx, s.c, "/v1/pos/gift_cards", params, "", opts)
+}
+
+// ListGiftCardsAutoPaging: Listar tarjetas de regalo y monederos, todos, página por página: for x, err := range …
+func (s *PosService) ListGiftCardsAutoPaging(ctx context.Context, params *ListPosGiftCardsParams, opts ...RequestOption) iter.Seq2[PosGiftCard, error] {
+	return listAll[PosGiftCard](ctx, s.c, "/v1/pos/gift_cards", params, opts)
 }
 
 // CreateGiftCard: Emitir una tarjeta de regalo recargable
@@ -12170,12 +12189,13 @@ func (s *PosService) ReloadGiftCard(ctx context.Context, code string, params *Re
 // GET /v1/pos/loyalty
 //
 // https://fiscalisto.com/docs/api/referencia/punto-de-venta/list-pos-loyalty-accounts
-func (s *PosService) ListLoyaltyAccounts(ctx context.Context, params *ListPosLoyaltyAccountsParams, opts ...RequestOption) (*PosLoyaltyAccountList, error) {
-	out := new(PosLoyaltyAccountList)
-	if err := s.c.do(ctx, "GET", "/v1/pos/loyalty", nil, params, false, out, opts); err != nil {
-		return nil, err
-	}
-	return out, nil
+func (s *PosService) ListLoyaltyAccounts(ctx context.Context, params *ListPosLoyaltyAccountsParams, opts ...RequestOption) (*Page[PosLoyaltyAccount], error) {
+	return list[PosLoyaltyAccount](ctx, s.c, "/v1/pos/loyalty", params, "", opts)
+}
+
+// ListLoyaltyAccountsAutoPaging: Listar cuentas de puntos de lealtad, todos, página por página: for x, err := range …
+func (s *PosService) ListLoyaltyAccountsAutoPaging(ctx context.Context, params *ListPosLoyaltyAccountsParams, opts ...RequestOption) iter.Seq2[PosLoyaltyAccount, error] {
+	return listAll[PosLoyaltyAccount](ctx, s.c, "/v1/pos/loyalty", params, opts)
 }
 
 // CreateLoyaltyAccount: Inscribir un cliente al programa de lealtad

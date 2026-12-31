@@ -5159,6 +5159,14 @@
 		"java": "satInvoices.markPaid",
 		"ruby": "sat_invoices.mark_paid"
 	},
+	"POST /v1/sat_invoices/{id}/mark_uncollectible": {
+		"python": "sat_invoices.mark_uncollectible",
+		"php": "satInvoices->markUncollectible",
+		"dotnet": "SatInvoices.MarkUncollectibleAsync",
+		"go": "SatInvoices.MarkUncollectible",
+		"java": "satInvoices.markUncollectible",
+		"ruby": "sat_invoices.mark_uncollectible"
+	},
 	"POST /v1/sat_invoices/{id}/mark_unpaid": {
 		"python": "sat_invoices.mark_unpaid",
 		"php": "satInvoices->markUnpaid",
