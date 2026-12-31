@@ -5175,6 +5175,14 @@
 		"java": "satInvoices.markUnpaid",
 		"ruby": "sat_invoices.mark_unpaid"
 	},
+	"POST /v1/sat_invoices/bulk": {
+		"python": "sat_invoices.bulk",
+		"php": "satInvoices->bulk",
+		"dotnet": "SatInvoices.BulkAsync",
+		"go": "SatInvoices.Bulk",
+		"java": "satInvoices.bulk",
+		"ruby": "sat_invoices.bulk"
+	},
 	"POST /v1/sat_invoices/{id}/review_findings": {
 		"python": "sat_invoices.review_findings",
 		"php": "satInvoices->reviewFindings",

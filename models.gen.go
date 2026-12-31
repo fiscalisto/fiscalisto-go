@@ -3349,6 +3349,40 @@ type BulkPurchaseOrdersParams struct {
 	NotifySupplier *bool `json:"notify_supplier,omitempty"`
 }
 
+// BulkSatInvoicesParams: los campos de «Marcar varias facturas como pagadas o incobrables».
+type BulkSatInvoicesParams struct {
+	// El emisor (iss_…). Obligatorio si su cuenta tiene varios.
+	Issuer *string `json:"issuer,omitempty"`
+	// issued: facturas emitidas (Por cobrar). received: recibidas (Por pagar).
+	//
+	// Valores: issued, received.
+	Direction string `json:"direction"`
+	// mark_paid: ya se pagaron, sin complemento. mark_uncollectible: no se las van a pagar (solo emitidas). mark_unpaid: quita cualquiera de las dos marcas (solo con ids).
+	//
+	// Valores: mark_paid, mark_uncollectible, mark_unpaid.
+	Action string `json:"action"`
+	// Las facturas (sat_…), hasta 1,000 y de un mismo emisor. Va sin date_lte ni counterparty_tax_id.
+	IDs []string `json:"ids,omitempty"`
+	// En vez de ids: todas las PPD abiertas con fecha de ese día o anterior (AAAA-MM-DD).
+	DateLte *string `json:"date_lte,omitempty"`
+	// Con date_lte: solo las de este cliente o proveedor, por su RFC.
+	CounterpartyTaxID *string `json:"counterparty_tax_id,omitempty"`
+	// true: responde lo que cambiaría, sin cambiar nada.
+	DryRun *bool `json:"dry_run,omitempty"`
+	// mark_paid: el día en que se pagaron (AAAA-MM-DD, no después de hoy), el mismo para todas. Las emitidas cuentan como cobradas ese día donde Fiscalisto suma lo cobrado. Sin él, quedan sin fecha.
+	PaidOn *string `json:"paid_on,omitempty"`
+	// mark_paid: con qué se pagaron, clave c_FormaPago (03 transferencia…).
+	//
+	// Valores: 12, 13, 14, 15, 17, 23, 24, 25, 26, 27, 28, 29, 30, 31, 01, 02, 03, 04, 05, 06, 08.
+	PaymentForm *string `json:"payment_form,omitempty"`
+	// mark_paid, solo recibidas: de dónde salió el dinero: petty_cash, reimbursement, bank u other.
+	//
+	// Valores: petty_cash, reimbursement, bank, other.
+	MoneySource *string `json:"money_source,omitempty"`
+	// mark_paid y mark_uncollectible: una nota para todas, hasta 500 caracteres.
+	Note *string `json:"note,omitempty"`
+}
+
 // CFDISeals: Si los sellos del XML son auténticos, como los revisa el SAT: el Sello del emisor contra la cadena original y su certificado, y el SelloSAT del timbre contra el certificado del SAT.
 type CFDISeals struct {
 	// true si no hay ningún problema: el Sello corresponde a los datos y al certificado del emisor (un CSD de su RFC, vigente en la fecha de emisión) y el timbre es de este comprobante y del SAT.
@@ -35031,6 +35065,44 @@ type SATInvoice struct {
 	SATDownload *StringOr[SATDownload] `json:"sat_download,omitempty"`
 	// Cuándo llegó.
 	DownloadedAt *string `json:"downloaded_at,omitempty"`
+}
+
+// SATInvoiceBulkResult: Lo que pasó con cada factura al marcar varias.
+type SATInvoiceBulkResult struct {
+	// Qué tipo de objeto es («invoice», «customer»…).
+	Object string `json:"object"`
+	// La acción.
+	//
+	// Valores: mark_paid, mark_uncollectible, mark_unpaid.
+	Action string `json:"action"`
+	// De qué lado son las facturas.
+	//
+	// Valores: issued, received.
+	Direction string `json:"direction"`
+	// true: es lo que cambiaría; no se cambió nada.
+	DryRun bool `json:"dry_run"`
+	// Cuántas facturas cambió esta llamada (o cambiaría).
+	Done int64 `json:"done"`
+	// Lo que se debe de esas facturas, en pesos.
+	AmountDue float64 `json:"amount_due"`
+	// Cuántas de esas facturas están en otra moneda sin tipo de cambio: no suman en amount_due.
+	MissingExchangeRateCount int64 `json:"missing_exchange_rate_count"`
+	// Las facturas que cambió (sat_…). Guárdelas: con mark_unpaid se deshace.
+	IDs []string `json:"ids"`
+	// Las de ids que se quedaron como estaban, cada una con su motivo.
+	Skipped []SATInvoiceBulkResultSkippedItem `json:"skipped"`
+	// true: con date_lte quedan más facturas; repita la misma llamada.
+	HasMore bool `json:"has_more"`
+}
+
+// SATInvoiceBulkResultSkippedItem: SATInvoiceBulkResultSkippedItem.
+type SATInvoiceBulkResultSkippedItem struct {
+	// La factura (sat_…).
+	ID string `json:"id"`
+	// already_marked: ya tenía esa marca. marked_otherwise: tiene la otra marca, quítesela antes con mark_unpaid. not_marked: no tenía marca que quitar. other_direction: es del otro lado. not_income: no es de ingreso. not_ppd: es PUE. canceled: está cancelada en el SAT. paid: ya la pagó su complemento. not_open: ya no estaba abierta.
+	//
+	// Valores: already_marked, marked_otherwise, not_marked, other_direction, not_income, not_ppd, canceled, paid, not_open.
+	Reason string `json:"reason"`
 }
 
 // SATInvoiceCancellation: SATInvoiceCancellation.
